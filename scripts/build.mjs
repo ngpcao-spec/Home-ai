@@ -7,6 +7,9 @@ await cp('index.html', 'dist/index.html');
 await cp('provider.html', 'dist/provider.html');
 await cp('provider', 'dist/provider', { recursive: true });
 await cp('admin', 'dist/admin', { recursive: true });
+if (process.env.LAMTHEM_DEMO === 'true') {
+  await cp('lamthem', 'dist/lamthem', { recursive: true });
+}
 await cp('provider-icon.svg', 'dist/provider-icon.svg');
 await cp('src', 'dist/src', { recursive: true });
 // Amazon Location browser API keys are public identifiers, but must be restricted
