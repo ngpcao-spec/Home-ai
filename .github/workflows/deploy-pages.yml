@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      preserve_home_ai:
+        description: Verify that every HOME AI file matches the published site
+        type: boolean
+        default: true
+      publish_lamthem:
+        description: Include the authenticated Làm Thêm application
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -38,8 +47,18 @@ jobs:
           test -n "$AMAZON_LOCATION_API_KEY" || { echo "AMAZON_LOCATION_API_KEY is not configured" >&2; exit 1; }
           test -n "$SUPABASE_URL" || { echo "SUPABASE_URL is not configured" >&2; exit 1; }
           test -n "$SUPABASE_ANON_KEY" || { echo "SUPABASE_ANON_KEY is not configured" >&2; exit 1; }
-          npm run build
+          if [ "$PRESERVE_HOME_AI" = 'true' ]; then
+            published_build="$(node scripts/verify-home-ai-pages.mjs build-id)"
+            GITHUB_SHA="$published_build" npm run build
+            node scripts/verify-home-ai-pages.mjs compare
+          else
+            npm run build
+          fi
         env:
+          # Require byte parity when Làm Thêm first lands on the published HOME AI revision.
+          PRESERVE_HOME_AI: ${{ github.event.before == '17c8b0363f7312d8e4a82e4ffcccc9dfa2bcc0d5' || inputs.preserve_home_ai }}
+          LAMTHEM_AUTH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_lamthem }}
+          LAMTHEM_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           AMAZON_LOCATION_API_KEY: ${{ secrets.AMAZON_LOCATION_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}

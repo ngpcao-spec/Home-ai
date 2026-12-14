@@ -1,12 +1,16 @@
 begin;
 
+set local lock_timeout = '250ms';
+set local statement_timeout = '5s';
+set local idle_in_transaction_session_timeout = '5s';
+
 create schema lamthem;
 
 revoke all on schema lamthem from public, anon, authenticated, service_role;
 grant usage on schema lamthem to authenticated;
 
 create table lamthem.profiles (
-  user_id uuid primary key references auth.users (id) on delete cascade,
+  user_id uuid primary key,
   display_name text check (char_length(display_name) between 1 and 120),
   avatar_url text check (
     char_length(avatar_url) <= 1024
@@ -214,5 +218,11 @@ revoke all on function public.lamthem_update_profile(uuid, integer, text, text, 
 grant execute on function public.lamthem_get_profile() to authenticated;
 grant execute on function public.lamthem_update_profile(uuid, integer, text, text, text, text, integer)
   to authenticated;
+
+-- PostgreSQL needs this lock on the shared Auth table to install the foreign key.
+-- Keep these last so a conflict aborts the entire migration without queuing for Auth.
+lock table only auth.users in share row exclusive mode nowait;
+alter table lamthem.profiles add constraint profiles_user_id_fkey
+  foreign key (user_id) references auth.users (id) on delete cascade;
 
 commit;

@@ -190,4 +190,15 @@ begin
 end;
 $$;
 
+reset role;
+delete from auth.users where id = 'd8e2cd16-6237-4f4b-84d5-c0a800010001';
+do $$
+begin
+  if exists (select 1 from lamthem.profiles where user_id = 'd8e2cd16-6237-4f4b-84d5-c0a800010001')
+    or exists (select 1 from lamthem.private_contacts where user_id = 'd8e2cd16-6237-4f4b-84d5-c0a800010001') then
+    raise exception 'Deleting the Auth user did not remove the profile and private contact';
+  end if;
+end;
+$$;
+
 rollback;
