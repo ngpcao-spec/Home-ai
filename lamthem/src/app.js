@@ -1,4 +1,5 @@
 import { icon } from './components/icons.js';
+import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
 import { availabilityEnd, daySchedule, isSlot, overlaps, shiftDays, shiftMonths, todayInVietnam, vietnamInstant } from './domain/calendar.js';
 import { getDemoData } from './mock/demo-data.js';
 import { renderCalendar } from './screens/calendar.js';
@@ -8,15 +9,8 @@ import { PROFILE_SECTIONS, renderProfile } from './screens/profile.js';
 import {
   availabilitySheet, historySheet, jobSheet, locationSheet, notificationsSheet, profileSheet, searchSheet, slotSheet, weeklySheet,
 } from './screens/sheets.js';
-import { createDemoStore, SCREENS, STORAGE_KEY } from './services/demo-store.js';
+import { createDemoStore, STORAGE_KEY } from './services/demo-store.js';
 import { previewSearch } from './services/search-preview.js';
-
-const tabs = [
-  { id: 'home', label: 'Trang chủ', glyph: 'home' },
-  { id: 'jobs', label: 'Công việc', glyph: 'briefcase' },
-  { id: 'calendar', label: 'Lịch làm việc', glyph: 'calendar' },
-  { id: 'profile', label: 'Cá nhân', glyph: 'person' },
-];
 
 const store = createDemoStore();
 const main = document.querySelector('#screen');
@@ -34,11 +28,7 @@ let request = '';
 let clockTimer;
 let toastTimer;
 
-navigation.innerHTML = `<div class="nav-inner">
-  ${tabs.map(({ id, label, glyph }) => `<a href="#/${id}" data-screen="${id}">
-    <span class="nav-icon">${icon(glyph)}</span><span>${label}</span>
-  </a>`).join('')}
-</div>`;
+renderNavigation(navigation);
 document.querySelector('#header-actions').innerHTML = `<button class="icon-button notification-button" type="button"
   data-action="notifications" aria-label="Thông báo">${icon('bell')}<span class="notification-dot" aria-hidden="true"></span></button>`;
 closeSheetButton.innerHTML = icon('close');
@@ -53,24 +43,17 @@ function renderScreen() {
 }
 
 function showRoute(initial = false) {
-  const candidate = location.hash.slice(2);
-  const next = location.hash.startsWith('#/') && SCREENS.includes(candidate) ? candidate : store.read().screen;
+  const next = tabFromHash(location.hash) ?? store.read().screen;
   if (location.hash !== `#/${next}`) history.replaceState(null, '', `#/${next}`);
   if (next === screen) return;
 
   if (sheet.open) sheet.close();
   screen = next;
   store.update({ screen });
-  document.title = `${tabs.find(tab => tab.id === screen).label} · Làm Thêm`;
+  document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
   renderScreen();
-  for (const link of navigation.querySelectorAll('[data-screen]')) {
-    if (link.dataset.screen === screen) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
-  if (!initial) {
-    window.scrollTo(0, 0);
-    main.focus({ preventScroll: true });
-  }
+  highlightNavigation(navigation, screen);
+  if (!initial) focusScreen(main);
 }
 
 function refreshClock() {
@@ -296,18 +279,7 @@ window.addEventListener('storage', event => {
   if (screen === 'calendar') renderScreen();
 });
 
-const viewport = window.visualViewport;
-const viewportStyles = document.querySelector('#lamthem-styles')?.sheet?.cssRules[0]?.style;
-function syncViewport() {
-  const height = viewport?.height ?? window.innerHeight;
-  const clippedBottom = viewport?.scale === 1 ? Math.max(0, window.innerHeight - height - viewport.offsetTop) : 0;
-  viewportStyles?.setProperty('--viewport-height', `${height}px`);
-  viewportStyles?.setProperty('--viewport-bottom', `${clippedBottom}px`);
-}
-viewport?.addEventListener('resize', syncViewport);
-viewport?.addEventListener('scroll', syncViewport);
-window.addEventListener('resize', syncViewport);
-syncViewport();
+watchViewport();
 
 showRoute(true);
 refreshClock();

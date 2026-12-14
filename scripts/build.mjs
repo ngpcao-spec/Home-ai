@@ -1,5 +1,8 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { VAPID_PUBLIC_KEY } from '../supabase/functions/_shared/provider-push-config.js';
+import { buildLamThem, lamThemBuildConfig } from './build-lamthem.mjs';
+
+const lamThemConfig = lamThemBuildConfig(process.env);
 
 await rm('dist', { force: true, recursive: true });
 await mkdir('dist/src', { recursive: true });
@@ -7,9 +10,7 @@ await cp('index.html', 'dist/index.html');
 await cp('provider.html', 'dist/provider.html');
 await cp('provider', 'dist/provider', { recursive: true });
 await cp('admin', 'dist/admin', { recursive: true });
-if (process.env.LAMTHEM_DEMO === 'true') {
-  await cp('lamthem', 'dist/lamthem', { recursive: true });
-}
+await buildLamThem(lamThemConfig);
 await cp('provider-icon.svg', 'dist/provider-icon.svg');
 await cp('src', 'dist/src', { recursive: true });
 // Amazon Location browser API keys are public identifiers, but must be restricted

@@ -1,0 +1,415 @@
+import config from './auth-config.js';
+import { icon } from './components/icons.js';
+import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
+import { shiftDays, shiftMonths, todayInVietnam } from './domain/calendar.js';
+import { accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
+import { renderCalendar } from './screens/calendar.js';
+import { renderHome } from './screens/home.js';
+import { JOB_TABS, renderJobs } from './screens/jobs.js';
+import { PROFILE_SECTIONS } from './screens/profile.js';
+import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
+import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
+import { escapeHtml } from './utils/html.js';
+
+const main = document.querySelector('#screen');
+const navigation = document.querySelector('#navigation');
+const headerActions = document.querySelector('#header-actions');
+const sheet = document.querySelector('#sheet');
+const sheetTitle = document.querySelector('#sheet-title');
+const sheetBody = document.querySelector('#sheet-body');
+const closeButton = document.querySelector('#sheet-close');
+const toast = document.querySelector('#toast');
+
+const sandbox = config.mode === 'sandbox';
+const returnStore = makeAuthReturnStore(() => window.sessionStorage, sandbox);
+const calendar = { day: todayInVietnam(), mode: 'week' };
+const emptyData = {
+  mode: 'account', invitations: [], accepted: [], posted: [], completed: [], available: [],
+  weekly: Array.from({ length: 7 }, () => []),
+};
+let screen = tabFromHash(location.hash) ?? 'home';
+let jobsTab = 'invitations';
+let loginState = 'checking';
+let loginMessage = '';
+let userId = null;
+let profile = null;
+let profileError = '';
+let profileLoad = null;
+let epoch = 0;
+let signingOut = false;
+let request = '';
+let suspendedDraft = null;
+let toastTimer;
+let auth;
+let profiles;
+
+renderNavigation(navigation);
+closeButton.innerHTML = icon('close');
+headerActions.innerHTML = `<button class="icon-button notification-button" type="button"
+  data-action="notifications" aria-label="Thông báo">${icon('bell')}</button>`;
+watchViewport();
+
+function renderAccount() {
+  navigation.hidden = !userId;
+  headerActions.hidden = !userId;
+  if (!userId) {
+    document.title = 'Làm Thêm';
+    main.innerHTML = renderLogin({ status: loginState, message: loginMessage, sandbox });
+    return;
+  }
+
+  const data = {
+    ...emptyData,
+    today: todayInVietnam(),
+    profile: { city: profile?.city || 'Nha Trang' },
+  };
+  document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
+  if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil: null }, request);
+  if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab);
+  if (screen === 'calendar') main.innerHTML = renderCalendar(data, calendar, []);
+  if (screen === 'profile') {
+    main.innerHTML = renderAccountProfile(profile, { error: profileError, loading: Boolean(profileLoad), sandbox, signingOut });
+  }
+  highlightNavigation(navigation, screen);
+}
+
+function setRoute(next, moveFocus = false) {
+  screen = next;
+  if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
+  renderAccount();
+  if (moveFocus) focusScreen(main);
+  if (userId && screen === 'profile' && !profile && !profileError) void loadProfile();
+}
+
+function showSheet(title, body) {
+  sheetTitle.textContent = title;
+  sheetBody.innerHTML = body;
+  sheetBody.scrollTop = 0;
+  if (!sheet.open) sheet.showModal();
+  closeButton.focus({ preventScroll: true });
+}
+
+function announce(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toastTimer = setTimeout(() => { toast.textContent = ''; }, 4300);
+}
+
+function connectionMessage(error, fallback) {
+  if (!navigator.onLine || error?.name === 'AuthRetryableFetchError' || error?.status === 0
+    || /failed to fetch|networkerror|load failed/i.test(error?.message ?? '')) {
+    return 'Kết nối bị gián đoạn. Hãy thử lại khi có mạng.';
+  }
+  return fallback;
+}
+
+function oauthMessage(error) {
+  if (['access_denied', 'user_cancelled', 'request_canceled'].includes(error)) {
+    return 'Bạn đã hủy đăng nhập Google. Bạn có thể thử lại.';
+  }
+  return 'Phiên đăng nhập Google chưa hoàn tất. Vui lòng thử lại.';
+}
+
+function applySession(session, returnedDraft = null) {
+  const id = session?.user?.id ?? null;
+  if (id === userId) {
+    renderAccount();
+    return;
+  }
+  if (sheet.open) sheet.close();
+
+  if (id) {
+    const draft = returnedDraft ?? suspendedDraft;
+    request = draft?.owner === id && typeof draft.text === 'string' ? draft.text.slice(0, 450) : '';
+    suspendedDraft = null;
+    if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
+  } else {
+    if (!signingOut && userId && request.trim()) suspendedDraft = { owner: userId, text: request };
+    request = '';
+  }
+
+  userId = id;
+  epoch += 1;
+  profile = null;
+  profileError = '';
+  profileLoad = null;
+  toast.textContent = '';
+  renderAccount();
+  if (id && screen === 'profile') void loadProfile();
+}
+
+async function loadProfile(force = false) {
+  if (!userId) return null;
+  if (profileLoad) return profileLoad;
+  if (profile && !force) return profile;
+  const owner = userId;
+  const requestEpoch = epoch;
+  profileError = '';
+  profileLoad = profiles.load(owner).then(loaded => {
+    if (requestEpoch !== epoch) return null;
+    profile = loaded;
+    return loaded;
+  }).catch(error => {
+    if (requestEpoch === epoch) {
+      profileError = connectionMessage(error, 'Không thể tải hồ sơ lúc này. Vui lòng thử lại.');
+    }
+    return null;
+  }).finally(() => {
+    if (requestEpoch === epoch) {
+      profileLoad = null;
+      if (screen === 'profile') renderAccount();
+    }
+  });
+  if (screen === 'profile' && !profile) renderAccount();
+  return profileLoad;
+}
+
+async function restoreAccount() {
+  loginState = 'checking';
+  loginMessage = '';
+  renderAccount();
+  const attempted = readOAuthReturn(location.href);
+  const returned = attempted.hasReturn ? returnStore.take() : null;
+  if (attempted.hasReturn) {
+    history.replaceState(null, '', attempted.cleanUrl);
+    if (NAV_TABS.some(tab => tab.id === returned?.screen)) screen = returned.screen;
+  }
+
+  try {
+    const session = attempted.code && !attempted.error
+      ? await auth.exchange(attempted.code, attempted.flowId)
+      : await auth.restore();
+    loginState = 'ready';
+    if (attempted.hasReturn && (attempted.error || !attempted.code)) loginMessage = oauthMessage(attempted.error);
+    if (!session && returned?.draft) suspendedDraft = returned.draft;
+    applySession(session, returned?.draft);
+    if (session?.user?.id && attempted.code && !attempted.error) void loadProfile();
+    if (session?.user?.id && loginMessage) announce(loginMessage);
+  } catch (error) {
+    loginState = attempted.hasReturn ? 'ready' : 'retry';
+    loginMessage = connectionMessage(error, attempted.hasReturn
+      ? oauthMessage(attempted.error)
+      : 'Không thể kiểm tra phiên đăng nhập.');
+    if (returned?.draft) suspendedDraft = returned.draft;
+    renderAccount();
+  }
+}
+
+async function beginSignIn() {
+  if (!auth || loginState === 'connecting') return;
+  loginMessage = '';
+  loginState = 'connecting';
+  renderAccount();
+  try {
+    const authorization = await auth.beginGoogle();
+    returnStore.save(screen, suspendedDraft);
+    location.assign(authorization);
+  } catch (error) {
+    loginState = 'ready';
+    loginMessage = connectionMessage(error, 'Không thể mở đăng nhập Google. Vui lòng thử lại.');
+    renderAccount();
+  }
+}
+
+async function signOut() {
+  if (signingOut || !userId) return;
+  signingOut = true;
+  renderAccount();
+  try {
+    await auth.signOut();
+    suspendedDraft = null;
+    returnStore.clear();
+    loginState = 'ready';
+    loginMessage = '';
+    applySession(null);
+  } catch (error) {
+    announce(connectionMessage(error, 'Không thể đăng xuất. Vui lòng thử lại.'));
+  } finally {
+    signingOut = false;
+    renderAccount();
+  }
+}
+
+const settingsToFocus = { info: 'name', radius: 'radius', location: 'city' };
+
+async function editProfile(section) {
+  const loaded = await loadProfile();
+  if (!loaded) {
+    if (userId && profileError) {
+      showSheet('Thông tin cá nhân', `<p class="account-message" role="alert">${escapeHtml(profileError)}</p>
+        <button class="button outline" type="button" data-action="profile-section" data-value="${section}">Thử lại</button>`);
+    }
+    return;
+  }
+  const focus = settingsToFocus[section];
+  showSheet('Thông tin cá nhân', profileEditForm(loaded, focus));
+  if (focus !== 'name') sheetBody.querySelector('form').elements[focus]?.scrollIntoView({ block: 'nearest' });
+}
+
+function future(title) {
+  showSheet(title, '<p class="account-message">Tính năng này sẽ có trong phiên bản tiếp theo.</p>');
+}
+
+function chooseJobsTab(next) {
+  jobsTab = next;
+  renderAccount();
+  document.querySelector(`#job-tab-${next}`).focus({ preventScroll: true });
+}
+
+function chooseCalendar(button, day = calendar.day) {
+  calendar.day = day;
+  renderAccount();
+  const controls = [...main.querySelectorAll(`[data-action="${button.dataset.action}"]`)];
+  const next = button.dataset.action === 'calendar-day'
+    ? controls.find(item => item.getAttribute('aria-pressed') === 'true')
+    : controls.find(item => item.dataset.value === button.dataset.value && !item.disabled);
+  (next ?? main.querySelector('.month-toggle'))?.focus({ preventScroll: true });
+}
+
+const actions = {
+  skip: () => main.focus(),
+  close: () => sheet.close(),
+  'sign-in': () => void beginSignIn(),
+  'retry-auth': () => void (auth ? restoreAccount() : startAccount()),
+  'sign-out': () => void signOut(),
+  'retry-profile': () => void loadProfile(true),
+  'reload-profile': async () => {
+    const form = sheetBody.querySelector('form');
+    const loaded = await loadProfile(true);
+    if (!sheet.open || sheetBody.querySelector('form') !== form) return;
+    if (loaded) showSheet('Thông tin cá nhân', profileEditForm(loaded, form.dataset.focus));
+    else form.querySelector('.form-error').textContent = profileError;
+  },
+  'profile-section'(button) {
+    const section = button.dataset.value;
+    if (settingsToFocus[section]) {
+      void editProfile(section);
+      return;
+    }
+    showSheet(PROFILE_SECTIONS.find(item => item.id === section).title, accountSection(section));
+  },
+  location: () => void editProfile('location'),
+  notifications: () => showSheet('Thông báo', '<p class="account-message">Bạn chưa có thông báo nào.</p>'),
+  availability: () => future('Sẵn sàng làm việc'),
+  microphone: () => future('Nhập bằng giọng nói'),
+  'jobs-tab': button => chooseJobsTab(button.dataset.value),
+  history: () => showSheet('Lịch sử công việc', '<p class="account-message">Chưa có công việc hoàn thành.</p>'),
+  'calendar-mode'(button) {
+    calendar.mode = calendar.mode === 'week' ? 'month' : 'week';
+    chooseCalendar(button);
+  },
+  'calendar-step'(button) {
+    const direction = Number(button.dataset.value);
+    const day = calendar.mode === 'week' ? shiftDays(calendar.day, direction * 7) : shiftMonths(calendar.day, direction);
+    chooseCalendar(button, day);
+  },
+  'calendar-today': button => chooseCalendar(button, todayInVietnam()),
+  'calendar-day': button => chooseCalendar(button, button.dataset.value),
+  'add-slot': () => future('Thêm giờ rảnh'),
+  weekly: () => showSheet('Lịch rảnh hằng tuần', '<p class="account-message">Bạn chưa có lịch rảnh hằng tuần.</p>'),
+};
+
+async function saveProfile(form) {
+  const button = form.querySelector('[type="submit"]');
+  if (button.disabled || !profile) return;
+  const invalid = form.querySelector('[aria-invalid="true"]');
+  invalid?.removeAttribute('aria-invalid');
+  const note = form.querySelector('.form-error');
+  note.textContent = '';
+  const input = normalizeProfileInput(Object.fromEntries(new FormData(form)));
+  if (input.error) {
+    note.textContent = input.error;
+    form.elements[input.field].setAttribute('aria-invalid', 'true');
+    form.elements[input.field].focus();
+    return;
+  }
+
+  const requestEpoch = epoch;
+  button.disabled = true;
+  button.textContent = 'Đang lưu…';
+  try {
+    const saved = await profiles.update(profile, input.values);
+    if (epoch !== requestEpoch) return;
+    profile = saved;
+    if (sheetBody.contains(form)) sheet.close();
+    renderAccount();
+    if (screen === 'profile') main.querySelector('[data-value="info"]')?.focus({ preventScroll: true });
+    announce('Đã lưu thay đổi.');
+  } catch (error) {
+    if (epoch !== requestEpoch) return;
+    const conflict = error?.code === '40001' || error?.message === 'LAMTHEM_PROFILE_VERSION_CONFLICT';
+    note.textContent = conflict ? 'Hồ sơ đã thay đổi. Hãy tải lại hồ sơ trước khi lưu.'
+      : connectionMessage(error, 'Không thể lưu thay đổi. Vui lòng kiểm tra thông tin và thử lại.');
+    form.querySelector('.reload-profile').hidden = !conflict;
+  } finally {
+    if (sheetBody.contains(form)) {
+      button.disabled = false;
+      button.textContent = 'Lưu thay đổi';
+    }
+  }
+}
+
+async function startAccount() {
+  try {
+    const services = openLamThemAccount(window.supabase.createClient, config, location.href);
+    auth = services.auth;
+    profiles = createProfileRepository(services.client);
+    await restoreAccount();
+    auth.subscribe((event, session) => {
+      if (event === 'SIGNED_OUT' && userId) {
+        loginMessage = signingOut ? '' : 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.';
+        loginState = 'ready';
+        applySession(null);
+      } else if (session?.user?.id && session.user.id !== userId) {
+        loginState = 'ready';
+        applySession(session);
+      }
+    });
+  } catch (error) {
+    loginState = 'retry';
+    loginMessage = connectionMessage(error, 'Không thể khởi động đăng nhập. Vui lòng thử lại.');
+    renderAccount();
+  }
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-action]');
+  if (button) actions[button.dataset.action]?.(button);
+});
+document.addEventListener('input', event => {
+  if (event.target.id === 'request') request = event.target.value;
+});
+document.addEventListener('submit', event => {
+  const form = event.target;
+  if (form.dataset.form === 'search') {
+    event.preventDefault();
+    form.elements.request.blur();
+    future('Tìm người');
+  }
+  if (form.dataset.form === 'profile') {
+    event.preventDefault();
+    void saveProfile(form);
+  }
+});
+main.addEventListener('error', event => {
+  if (event.target.classList?.contains('google-avatar')) event.target.hidden = true;
+}, true);
+main.addEventListener('keydown', event => {
+  if (event.target.dataset.action !== 'jobs-tab') return;
+  const index = JOB_TABS.findIndex(tab => tab.id === jobsTab);
+  const positions = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: JOB_TABS.length - 1 };
+  if (!Object.hasOwn(positions, event.key)) return;
+  event.preventDefault();
+  chooseJobsTab(JOB_TABS[(positions[event.key] + JOB_TABS.length) % JOB_TABS.length].id);
+});
+sheet.addEventListener('click', event => {
+  if (event.target === sheet) sheet.close();
+});
+window.addEventListener('hashchange', () => setRoute(tabFromHash(location.hash) ?? 'home', true));
+window.addEventListener('pageshow', event => {
+  if (event.persisted && loginState === 'connecting' && !userId) {
+    loginState = 'ready';
+    renderAccount();
+  }
+});
+void startAccount();

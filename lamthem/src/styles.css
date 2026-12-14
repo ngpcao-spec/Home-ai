@@ -79,7 +79,7 @@ img { display: block; max-inline-size: 100%; }
   font-size: clamp(31px, 8.2vw, 39px);
   font-weight: 785;
 }
-.sr-only, .skip-link:not(:focus) {
+.sr-only, .skip-link:not(:focus-visible) {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -88,10 +88,10 @@ img { display: block; max-inline-size: 100%; }
   overflow: hidden;
   white-space: nowrap;
 }
-.skip-link:focus {
+.skip-link:focus-visible {
   position: fixed;
   z-index: 10;
-  inset: 8px auto auto 12px;
+  inset: calc(8px + env(safe-area-inset-top, 0px)) auto auto max(12px, env(safe-area-inset-left, 0px));
   min-block-size: 44px;
   padding: 0 12px;
   background: var(--paper);
@@ -739,7 +739,7 @@ img { display: block; max-inline-size: 100%; }
   font-size: 14px;
   font-weight: 630;
 }
-.field input, .time-picker select {
+.field input, .field select, .time-picker select {
   inline-size: 100%;
   min-inline-size: 0;
   min-block-size: 44px;
@@ -857,4 +857,55 @@ img { display: block; max-inline-size: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
+}
+
+/* Account and personal profile */
+.login-card {
+  max-inline-size: 490px;
+  margin: clamp(15px, 6vh, 68px) auto 24px;
+  overflow: hidden;
+}
+.login-landscape { background: linear-gradient(125deg, #E3F5EE, #D9F1E7 86%); }
+.login-landscape .city-art { block-size: clamp(105px, 29vw, 146px); padding: 14px 0 0 10px; }
+.login-content { display: grid; justify-items: start; gap: 16px; padding: clamp(18px, 5vw, 26px); }
+.login-content h1 { font-size: clamp(29px, 7.8vw, 40px); font-weight: 790; }
+.login-content .google-button {
+  min-block-size: 50px;
+  border-color: #BFD6CB;
+  background: #fff;
+  color: var(--ink);
+  font-size: 16px;
+}
+.google-button:disabled { color: var(--muted); }
+.account-message { max-inline-size: 55ch; color: var(--muted); line-height: 1.46; }
+.account-message[role="alert"] { color: #862D23; }
+.account-state { display: grid; gap: 12px; max-inline-size: 480px; padding: 15px; }
+.account-state + .account-sign-out { max-inline-size: 480px; margin-block-start: 13px; }
+.sandbox-note { color: var(--green-dark); font-size: 13px; font-weight: 650; }
+.account-menu { display: grid; gap: 13px; min-inline-size: 0; }
+.account-ratings strong { gap: 0; font-size: 15px; font-weight: 720; }
+.profile-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  inline-size: clamp(69px, 22vw, 100px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green-dark);
+}
+.profile-picture .icon { inline-size: 30px; block-size: 30px; }
+.google-avatar { position: absolute; inset: 0; inline-size: 100%; }
+.google-avatar[hidden] { display: none; }
+.account-edit .location-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.phone-field { display: grid; gap: 4px; }
+.account-edit #phone-note { font-size: 12px; font-weight: 520; }
+.reload-profile[hidden], .app-nav[hidden] { display: none; }
+.account-empty { padding: 16px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+@media (hover: hover) {
+  .login-content .google-button:hover { background: #EFF8F4; }
+}
+@media (max-width: 359px) {
+  .account-edit .location-fields { grid-template-columns: minmax(0, 1fr); }
 }

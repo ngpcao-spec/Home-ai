@@ -32,6 +32,12 @@ function jobCard(job, today, type, index) {
   </article>`;
 }
 
+const emptyJobs = {
+  invitations: 'Bạn chưa có lời mời nào.',
+  accepted: 'Bạn chưa nhận công việc nào.',
+  posted: 'Bạn chưa đăng nhu cầu tuyển người.',
+};
+
 export function renderJobs(data, active) {
   return `<h1 class="page-title">Công việc</h1>
     <div class="segmented" role="tablist" aria-label="Nhóm công việc">
@@ -41,7 +47,8 @@ export function renderJobs(data, active) {
       </button>`).join('')}
     </div>
     <div id="job-results" role="tabpanel" aria-labelledby="job-tab-${active}">
-      <div class="jobs-grid">${data[active].map((job, index) => jobCard(job, data.today, active, index)).join('')}</div>
+      ${data[active].length ? `<div class="jobs-grid">${data[active].map((job, index) => jobCard(job, data.today, active, index)).join('')}</div>`
+        : `<p class="card account-empty">${emptyJobs[active]}</p>`}
     </div>
     <div class="card history-link">
       ${rowButton({ glyph: 'clock', label: 'Lịch sử công việc', action: 'history' })}
