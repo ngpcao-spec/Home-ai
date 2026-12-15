@@ -1208,3 +1208,52 @@ img { display: block; max-inline-size: 100%; }
   .recruitment-budget .recruitment-total { grid-template-columns: 1fr; gap: 2px; }
   .recruitment-budget .recruitment-total dd { text-align: start; }
 }
+
+.match-view { display: grid; gap: 12px; }
+.match-view h3 { margin: 0; font-size: 16px; }
+.match-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.match-brief div { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.match-brief span { color: var(--green-dark); font-size: 13px; font-weight: 500; }
+.match-controls, .match-notice { display: grid; gap: 10px; padding: 12px; }
+.match-controls select { width: 100%; }
+.match-view .form-error:empty { display: none; }
+.match-address { overflow-wrap: anywhere; }
+.match-candidate {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+}
+.match-candidate h3 { margin-block-end: 2px; overflow-wrap: anywhere; }
+.match-candidate p { color: var(--muted); font-size: 13px; margin-block: 2px; }
+.match-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #DFF3EA;
+  color: var(--green-dark);
+}
+.match-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.match-photo img[hidden] { display: none; }
+.match-view .icon { vertical-align: middle; }
+.match-rating .icon, .match-heart .icon, .match-distance .icon { display: inline-block; width: 15px; height: 15px; }
+.match-rating .star-shape { fill: #F3A410; stroke: #B66A00; }
+.match-heart { display: inline-flex; color: var(--green); vertical-align: middle; }
+.match-check { min-height: 44px; min-width: 44px; display: grid; place-items: center; cursor: pointer; }
+.match-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--green); cursor: pointer; }
+.match-plan { margin-block-start: 4px; }
+.match-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+@media (max-width: 350px) {
+  .match-controls .recruitment-pair { grid-template-columns: 1fr; }
+  .match-candidate { gap: 8px; }
+}

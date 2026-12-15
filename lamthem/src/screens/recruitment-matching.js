@@ -1,0 +1,183 @@
+import { icon } from '../components/icons.js';
+import { currentPosition } from '../services/live-availability.js';
+import { RADIUS_OPTIONS } from '../services/profile-repository.js';
+import { escapeHtml as html } from '../utils/html.js';
+
+const title = 'Chọn người';
+const labels = { manual: 'Tự chọn', auto: 'Tự động', favorites: 'Người yêu thích' };
+const radii = Object.fromEntries([...RADIUS_OPTIONS.map(radius => [String(radius), String(radius / 1000) + ' km']), ['nha_trang', 'Cả Nha Trang']]);
+const formatRating = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+const formatDistance = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+const statusMessages = {
+  unconfirmed: 'Bạn cần xác nhận yêu cầu trước khi tìm người.',
+  incomplete: 'Yêu cầu còn thiếu thông tin. Hãy kiểm tra lại nội dung và khung giờ.',
+  activity_unavailable: 'Hoạt động này hiện không còn nhận yêu cầu.',
+  mixed_timing: 'Chưa hỗ trợ tìm người cho yêu cầu vừa cần ngay, vừa có khung giờ vào ngày khác.',
+  started: 'Khung giờ đầu tiên đã bắt đầu. Hãy tạo yêu cầu với thời gian mới.',
+  favorites_unavailable: 'Danh sách yêu thích chưa được kết nối.',
+  job_location_required: 'Hãy đến địa chỉ ghi trên yêu cầu rồi xác nhận vị trí nơi làm việc.',
+  zone_unavailable: 'Ranh giới Nha Trang chưa được xác nhận. Hãy chọn một bán kính tính bằng kilômét.',
+};
+const option = (key, label, current) => '<option value="' + html(key) + '"' + (key === current ? ' selected' : '') + '>' + html(label) + '</option>';
+const action = (id, label, style = 'outline', extra = '') => '<button type="button" class="button ' + style
+  + '" data-match-action="' + id + '" ' + extra + '>' + label + '</button>';
+
+const photos = /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/;
+function candidateCard(candidate, selected, mode, activity) {
+  const name = html(candidate.name || 'Ứng viên Làm Thêm');
+  const avatar = photos.test(candidate.avatar ?? '') ? '<img src="' + html(candidate.avatar)
+    + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '';
+  const rating = candidate.rating === null ? '<span class="badge">Mới</span>'
+    : '<span class="match-rating">' + icon('star') + ' ' + formatRating.format(candidate.rating) + ' · '
+      + html(candidate.review_count) + ' đánh giá</span>';
+  const distance = candidate.distance_m === 0 ? 'Dưới 0,5 km' : 'Khoảng ' + formatDistance.format(candidate.distance_m / 1000) + ' km';
+  const eta = candidate.eta_seconds === null ? '' : '<span> · ' + (candidate.eta_seconds < 60 ? 'Đi đường dưới 1 phút'
+    : 'Đi đường khoảng ' + Math.ceil(candidate.eta_seconds / 60) + ' phút') + '</span>';
+  const selectedLabel = candidate.planned_selection ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';
+  const checkout = mode === 'auto' ? '' : '<label class="match-check"><input type="checkbox" data-match-candidate value="'
+    + html(candidate.id) + '" aria-label="Chọn ' + name + '"' + (selected.has(candidate.id) ? ' checked' : '') + '></label>';
+  return '<article class="card match-candidate"><span class="match-photo">' + icon('person') + avatar + '</span>'
+    + '<div><h3>' + name + (candidate.favorite ? ' <span class="match-heart" role="img" aria-label="Yêu thích">' + icon('heart') + '</span>' : '') + '</h3>'
+    + '<p>' + html(activity) + '</p><p>' + rating + '</p><p class="match-distance">' + icon('pin') + ' ' + distance + eta + '</p>'
+    + selectedLabel + '</div>' + checkout + '</article>';
+}
+
+function renderResults(result, state) {
+  if (!result) return '';
+  if (result.status !== 'ok') {
+    const locate = result.status === 'job_location_required'
+      ? '<p class="match-address">' + html(state.request.address) + '</p>' + action('locate', state.busy ? 'Đang xác định vị trí…' : 'Xác nhận vị trí nơi làm việc', 'outline', state.busy ? 'disabled' : '')
+      : '';
+    const expand = result.status === 'favorites_unavailable' ? action('expand', 'Tìm ngoài danh sách yêu thích') : '';
+    return '<div class="card match-notice" role="status"><p>' + html(statusMessages[result.status] || 'Chưa thể tìm người lúc này.') + '</p>' + locate + expand + '</div>';
+  }
+  const note = [];
+  if (result.unverified.locations) note.push(result.unverified.locations + ' người thiếu vị trí tham chiếu.');
+  if (result.unverified.requirements) note.push('Cần xác nhận yêu cầu bắt buộc với ' + result.unverified.requirements + ' người.');
+  if (result.unverified.routes) note.push('Chưa xác minh được thời gian di chuyển của ' + result.unverified.routes + ' người.');
+  const searched = state.expand ? '<p class="recruitment-note">Đang xem cả ứng viên ngoài danh sách yêu thích.</p>' : '';
+  const notices = note.length ? '<div class="card match-notice" role="status"><p>' + note.join('</p><p>') + '</p></div>' : '';
+  const count = '<strong role="status">' + result.eligible_count + ' người phù hợp</strong>';
+  const empty = !result.eligible_count
+    ? '<p class="card match-notice">Chưa tìm được người phù hợp với yêu cầu này.</p>' : '';
+  const rated = result.candidates.filter(candidate => candidate.rating !== null);
+  const newcomers = result.candidates.filter(candidate => candidate.rating === null);
+  const group = candidates => candidates.map(candidate => candidateCard(candidate, state.selected, result.mode, result.activity)).join('');
+  const plan = result.mode === 'auto'
+    ? '<p class="recruitment-note">Dự kiến chọn ' + result.planned_count + ' người cho lượt đầu. Chưa gửi lời mời.</p>'
+    : '<p class="recruitment-note" data-match-selected role="status">Đã chọn ' + state.selected.size + ' người. Chưa gửi lời mời.</p>';
+  const paging = result.pages > 1 ? '<nav class="match-pagination" aria-label="Trang kết quả">'
+    + action('previous', 'Trước', 'outline', result.page === 1 ? 'disabled' : '')
+    + '<span>Trang ' + result.page + ' / ' + result.pages + '</span>'
+    + action('next', 'Tiếp', 'outline', result.page === result.pages ? 'disabled' : '') + '</nav>' : '';
+  const expand = result.needs_expansion
+    ? '<div class="card match-notice"><p>Danh sách yêu thích chưa đủ người phù hợp.</p>' + action('expand', 'Tìm ngoài danh sách yêu thích') + '</div>' : '';
+  return count + searched + notices + empty + plan
+    + (rated.length ? '<h3>Đã có đánh giá</h3>' + group(rated) : '')
+    + (newcomers.length ? '<h3>Người mới</h3>' + group(newcomers) : '')
+    + paging + expand;
+}
+
+export function renderMatching(state) {
+  const result = state.result;
+  const modeOptions = Object.entries(labels).map(([key, name]) => option(key, name, state.mode)).join('');
+  const radiusOptions = Object.entries(radii).map(([key, name]) => option(key, name, state.radius)).join('');
+  const activity = result?.activity || state.activity;
+  const first = state.request.slots[0];
+  const hours = first ? first.day.split('-').reverse().join('/') + ' · ' + first.start + '–' + first.end : '';
+  return '<section class="sheet-form match-view" data-recruitment-view="matching">'
+    + '<div class="sheet-callout match-brief"><div><strong>' + html(activity) + '</strong><span>' + html(hours)
+    + (state.request.slots.length > 1 ? ' · ' + state.request.slots.length + ' khung giờ' : '') + '</span></div><strong>Cần '
+    + html(result?.remaining ?? state.request.headcount) + ' người</strong></div>'
+    + '<div class="card match-controls"><div class="recruitment-pair">'
+    + '<label class="field">Cách chọn người<select data-match-mode ' + (state.busy ? 'disabled' : '') + '>' + modeOptions + '</select></label>'
+    + '<label class="field">Bán kính tìm kiếm<select data-match-radius ' + (state.busy ? 'disabled' : '') + '>' + radiusOptions + '</select></label></div>'
+    + action('search', state.busy ? 'Đang kiểm tra…' : 'Tìm người phù hợp', 'primary', state.busy ? 'disabled' : '')
+    + '</div><p class="form-error" role="alert">' + html(state.error || '') + '</p>'
+    + renderResults(result, state) + action('back', 'Quay lại yêu cầu') + '</section>';
+}
+
+export function createRecruitmentMatching({ body, showSheet, repository, current, back }) {
+  let active;
+  const valid = () => active && current(active.editor) && body.querySelector('[data-recruitment-view="matching"]');
+  const paint = (scroll = 0) => {
+    showSheet(title, renderMatching(active));
+    body.scrollTop = scroll;
+  };
+
+  function open(editor) {
+    if (editor.draft.state !== 'confirmed') return;
+    const request = editor.draft;
+    active = { editor, request, activity: editor.metadata.catalogue.find(item => item.code === request.activity_code)?.label || 'Yêu cầu tuyển người',
+      mode: Object.hasOwn(labels, request.selection_mode) ? request.selection_mode : 'manual', radius: '5000', page: 1,
+      expand: false, error: '', selected: new Set(), result: null, busy: false };
+    paint();
+  }
+  async function run(state, { page = 1, expand = state.expand, locate = false } = {}) {
+    if (state.busy) return;
+    state.busy = true;
+    state.error = '';
+    state.expand = expand;
+    paint(locate ? body.scrollTop : 0);
+    try {
+      if (locate) {
+        const position = await currentPosition(navigator.geolocation);
+        if (active !== state || !valid()) return;
+        await repository().setJobLocation(state.editor.owner, state.request.id, state.request.revision, position);
+      }
+      if (active !== state || !valid()) return;
+      state.result = await repository().search(state.editor.owner, state.request.id, { mode: state.mode, radius: state.radius, expand, page });
+      state.page = state.result.page || page;
+    } catch (error) {
+      if (error?.message === 'LAMTHEM_MATCH_LOCATION_FIXED') {
+        state.error = 'Vị trí đã được xác nhận. Hãy dùng yêu cầu mới nếu bạn muốn đổi địa điểm.';
+      } else {
+        state.error = locate ? 'Không thể xác nhận vị trí. Hãy cho phép truy cập vị trí và thử lại.'
+          : 'Chưa thể tìm người. Vui lòng kiểm tra kết nối và thử lại.';
+      }
+    } finally {
+      state.busy = false;
+      if (active === state && valid()) paint();
+    }
+  }
+
+  body.addEventListener('click', event => {
+    const button = event.target.closest('[data-match-action]');
+    if (!button || !valid()) return;
+    const actionName = button.dataset.matchAction;
+    if (actionName === 'back') {
+      const { editor } = active;
+      active = null;
+      back(editor);
+    } else if (!active.busy) {
+      if (actionName === 'search') { active.selected.clear(); void run(active, { expand: false }); }
+      if (actionName === 'expand') { active.selected.clear(); void run(active, { expand: true }); }
+      if (actionName === 'locate') void run(active, { locate: true });
+      if (actionName === 'previous') void run(active, { page: active.page - 1 });
+      if (actionName === 'next') void run(active, { page: active.page + 1 });
+    }
+  });
+  body.addEventListener('error', event => {
+    if (event.target.matches('.match-photo img')) event.target.hidden = true;
+  }, true);
+  body.addEventListener('change', event => {
+    const field = event.target;
+    if (!valid() || active.busy) return;
+    if (field.matches('[data-match-candidate]')) {
+      if (field.checked) active.selected.add(field.value);
+      else active.selected.delete(field.value);
+      body.querySelector('[data-match-selected]').textContent = 'Đã chọn ' + active.selected.size + ' người. Chưa gửi lời mời.';
+    } else if (field.matches('[data-match-mode], [data-match-radius]')) {
+      active.mode = body.querySelector('[data-match-mode]').value;
+      active.radius = body.querySelector('[data-match-radius]').value;
+      active.expand = false;
+      active.result = null;
+      active.error = '';
+      active.selected.clear();
+      paint();
+      body.querySelector(field.matches('[data-match-mode]') ? '[data-match-mode]' : '[data-match-radius]').focus();
+    }
+  });
+
+  return { open, reset: () => { active = null; } };
+}

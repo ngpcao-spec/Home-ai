@@ -4,6 +4,7 @@ import {
 } from '../domain/recruitment.js';
 import { canRecordRecruitmentVoice, recordRecruitmentVoice } from '../services/recruitment-voice.js';
 import { recruitmentBudget, recruitmentForm, recruitmentReview, recruitmentVoice } from './recruitment.js';
+import { createRecruitmentMatching } from './recruitment-matching.js';
 
 const fields = [
   'description', 'activity_code', 'headcount', 'timing', 'address', 'area', 'address_alias',
@@ -61,14 +62,16 @@ function suggestedFields(request, suggestion, metadata) {
   return changed;
 }
 
-export function createRecruitmentEditor({ sheet, body, showSheet, repository, ensureProfile, connectionMessage, onSaved }) {
+export function createRecruitmentEditor({ sheet, body, showSheet, repository, matchingRepository, ensureProfile, connectionMessage, onSaved }) {
   let editor = null;
   const current = value => value === editor && sheet.open;
   const view = value => body.querySelector(`[data-recruitment-view="${value}"]`);
+  const matching = createRecruitmentMatching({ body, showSheet, repository: matchingRepository, current, back: renderReview });
 
   function reset() {
     const previous = editor;
     editor = null;
+    matching.reset();
     previous?.recording?.cancel();
     if (previous && body.querySelector('[data-recruitment-view]')) body.replaceChildren();
   }
@@ -300,6 +303,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, en
     'voice-recording': value => value.recording?.stop(),
     'voice-recorded': value => void sendVoice(value),
     done: () => sheet.close(),
+    matching: value => matching.open(value),
     duplicate(value) {
       const newDraft = newRecruitment(value.draft.description);
       const today = todayInVietnam();

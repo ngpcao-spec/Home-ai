@@ -161,7 +161,8 @@ export function recruitmentReview(request, catalogue) {
     <div class="recruitment-pair recruitment-actions">
       <button class="button outline" type="button" data-recruitment-action="edit">Quay lại sửa</button>
       <button class="button primary" type="submit">Xác nhận yêu cầu</button>
-    </div>` : `<div class="recruitment-pair recruitment-actions">
+    </div>` : `<button class="button primary" type="button" data-recruitment-action="matching">Tìm người phù hợp</button>
+    <div class="recruitment-pair recruitment-actions">
       <button class="button outline" type="button" data-recruitment-action="duplicate">Dùng lại yêu cầu</button>
       <button class="button primary" type="button" data-recruitment-action="done">Đóng</button>
     </div>`}

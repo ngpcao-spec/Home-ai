@@ -8,12 +8,14 @@ import { renderCalendar } from './screens/calendar.js';
 import { renderHome, renderReadyCard } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
+import { createReferenceLocationEditor } from './screens/match-reference.js';
 import { createRecruitmentEditor } from './screens/recruitment-editor.js';
 import { renderRecruitmentList } from './screens/recruitment.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
 import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
 import { createLiveAvailabilityRepository, currentPosition } from './services/live-availability.js';
+import { createMatchingRepository } from './services/matching-repository.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
 import { createRecruitmentRepository } from './services/recruitment-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
@@ -60,6 +62,7 @@ let availabilityUntil = null;
 let availabilityTimer;
 let availabilityRequest = 0;
 let recruitment;
+let matching;
 const newRequestsList = () => ({ items: [], more: false, loading: false, ready: false, error: false });
 let requestsList = newRequestsList();
 
@@ -233,6 +236,7 @@ async function loadRequests(more = false) {
 const recruitmentEditor = createRecruitmentEditor({
   sheet, body: sheetBody, showSheet, connectionMessage,
   repository: () => recruitment,
+  matchingRepository: () => matching,
   ensureProfile: loadProfile,
   onSaved(confirmed) {
     request = '';
@@ -242,6 +246,10 @@ const recruitmentEditor = createRecruitmentEditor({
     if (screen === 'jobs' && jobsTab === 'posted') void loadRequests();
     announce(confirmed ? 'Đã lưu yêu cầu riêng tư. Chưa tìm người.' : 'Đã lưu bản nháp.');
   },
+});
+
+const referenceEditor = createReferenceLocationEditor({
+  sheet, body: sheetBody, showSheet, repository: () => matching, owner: () => userId,
 });
 
 renderNavigation(navigation);
@@ -489,6 +497,7 @@ const actions = {
   'retry-auth': () => void (auth ? restoreAccount() : startAccount()),
   'sign-out': () => void signOut(),
   'retry-profile': () => void loadProfile(true),
+  'match-reference': () => void referenceEditor.open(),
   'reload-profile': async () => {
     const form = sheetBody.querySelector('form');
     const loaded = await loadProfile(true);
@@ -589,6 +598,7 @@ async function startAccount() {
     profiles = createProfileRepository(services.client);
     workerActivities = createWorkerActivitiesRepository(services.client);
     recruitment = createRecruitmentRepository(services.client);
+    matching = createMatchingRepository(services.client);
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {

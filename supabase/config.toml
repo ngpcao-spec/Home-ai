@@ -27,3 +27,7 @@ verify_jwt = false
 # This function validates the bearer with Supabase Auth before any provider call.
 [functions.lamthem-parse-request]
 verify_jwt = false
+
+# The function verifies the user through Supabase Auth before the server-only lookup.
+[functions.lamthem-match-workers]
+verify_jwt = false

@@ -102,6 +102,7 @@ export function profileEditForm(profile, focus) {
       <label class="field">Khu vực<input name="area" autocomplete="address-level3" maxlength="100" value="${from(profile.area)}"></label>
     </div>
     <div class="field"><label for="profile-radius">Phạm vi di chuyển</label><select id="profile-radius" name="radius">${optionMarkup}</select></div>
+    <button class="button outline" type="button" data-action="match-reference">Địa chỉ tham chiếu</button>
     <p class="form-error" role="alert"></p>
     <button class="button outline reload-profile" type="button" data-action="reload-profile" hidden>Tải lại hồ sơ</button>
     <button class="button primary" type="submit">Lưu thay đổi</button>
