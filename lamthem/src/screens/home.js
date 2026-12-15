@@ -9,9 +9,8 @@ export function availabilityLabel(expiry, now = new Date()) {
   return `Đến ${timeInVietnam(expiry)} ${day}`;
 }
 
-export function renderHome(data, state, request) {
+export function renderReadyCard(state) {
   const active = Boolean(state.availabilityUntil && state.availabilityUntil > Date.now());
-  const next = data.accepted[0];
   const waiting = state.availabilityStatus === 'loading' || state.availabilityStatus === 'saving';
   const failed = state.availabilityStatus === 'error';
   const caption = waiting ? 'Đang kiểm tra trạng thái…'
@@ -22,18 +21,23 @@ export function renderHome(data, state, request) {
         aria-describedby="availability-caption" aria-checked="${active}" data-action="availability" ${waiting ? 'disabled' : ''}>
         <span class="switch-track"></span>
       </button>`;
+  return `<section class="card ready-card" aria-labelledby="ready-title">
+    <div>
+      <h2 id="ready-title">Sẵn sàng làm việc</h2>
+      <p class="availability-caption" id="availability-caption" data-active="${active}">${caption}</p>
+    </div>
+    ${readyControl}
+  </section>`;
+}
+
+export function renderHome(data, state, request) {
+  const next = data.accepted[0];
   return `<h1 class="sr-only">Trang chủ</h1>
     <div class="home-layout">
       <button class="location-button" type="button" data-action="location">
         ${icon('pin')} <span>${escapeHtml(data.profile.city)}</span> ${icon('chevronRight')}
       </button>
-      <section class="card ready-card" aria-labelledby="ready-title">
-        <div>
-          <h2 id="ready-title">Sẵn sàng làm việc</h2>
-          <p class="availability-caption" id="availability-caption" data-active="${active}">${caption}</p>
-        </div>
-        ${readyControl}
-      </section>
+      ${renderReadyCard(state)}
       <section class="search-card" aria-labelledby="search-title">
         <img class="city-art" src="./assets/nha-trang.svg" alt="" width="520" height="146" fetchpriority="high">
         <div class="search-content">

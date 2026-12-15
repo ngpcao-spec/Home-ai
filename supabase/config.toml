@@ -23,3 +23,7 @@ verify_jwt = false
 # Invoked by Supabase Auth; Standard Webhooks signature is mandatory in handler.
 [functions.send-auth-sms]
 verify_jwt = false
+
+# This function validates the bearer with Supabase Auth before any provider call.
+[functions.lamthem-parse-request]
+verify_jwt = false

@@ -5,14 +5,17 @@ import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHa
 import { shiftDays, shiftMonths, todayInVietnam } from './domain/calendar.js';
 import { accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
-import { renderHome } from './screens/home.js';
+import { renderHome, renderReadyCard } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
+import { createRecruitmentEditor } from './screens/recruitment-editor.js';
+import { renderRecruitmentList } from './screens/recruitment.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
 import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
 import { createLiveAvailabilityRepository, currentPosition } from './services/live-availability.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
+import { createRecruitmentRepository } from './services/recruitment-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
 import { escapeHtml } from './utils/html.js';
 
@@ -56,6 +59,9 @@ let availabilityStatus = 'loading';
 let availabilityUntil = null;
 let availabilityTimer;
 let availabilityRequest = 0;
+let recruitment;
+const newRequestsList = () => ({ items: [], more: false, loading: false, ready: false, error: false });
+let requestsList = newRequestsList();
 
 function updateAvailability(status, until = null) {
   clearTimeout(availabilityTimer);
@@ -64,7 +70,11 @@ function updateAvailability(status, until = null) {
   if (availabilityUntil && status === 'ready') {
     availabilityTimer = setTimeout(() => updateAvailability('ready'), availabilityUntil - Date.now());
   }
-  if (screen === 'home') renderAccount();
+  if (screen === 'home') {
+    const card = main.querySelector('.ready-card');
+    if (card) card.outerHTML = renderReadyCard({ availabilityUntil, availabilityStatus });
+    else renderAccount();
+  }
 }
 
 async function loadAvailability() {
@@ -191,6 +201,49 @@ const workerEditor = createWorkerActivitiesEditor({
   save: (owner, revision, entries) => workerActivities.save(owner, revision, entries),
 });
 
+function updatePostedPanel() {
+  if (screen === 'jobs' && jobsTab === 'posted') {
+    const panel = main.querySelector('#job-results');
+    if (panel) panel.innerHTML = renderRecruitmentList(requestsList);
+  }
+}
+
+async function loadRequests(more = false) {
+  const owner = userId;
+  const list = requestsList;
+  if (!owner || list.loading) return;
+  list.loading = true;
+  list.error = false;
+  updatePostedPanel();
+  try {
+    const data = await recruitment.list(owner, more ? list.items.at(-1) : null);
+    if (list !== requestsList || owner !== userId) return;
+    if (!Array.isArray(data.items)) throw new Error('Invalid Làm Thêm request list');
+    list.items = more ? [...list.items, ...data.items] : data.items;
+    list.more = data.items.length === 20;
+    list.ready = true;
+  } catch {
+    list.error = true;
+  } finally {
+    list.loading = false;
+    if (list === requestsList) updatePostedPanel();
+  }
+}
+
+const recruitmentEditor = createRecruitmentEditor({
+  sheet, body: sheetBody, showSheet, connectionMessage,
+  repository: () => recruitment,
+  ensureProfile: loadProfile,
+  onSaved(confirmed) {
+    request = '';
+    const homeRequest = main.querySelector('#request');
+    if (homeRequest) homeRequest.value = '';
+    requestsList = newRequestsList();
+    if (screen === 'jobs' && jobsTab === 'posted') void loadRequests();
+    announce(confirmed ? 'Đã xác nhận yêu cầu tuyển người.' : 'Đã lưu bản nháp.');
+  },
+});
+
 renderNavigation(navigation);
 closeButton.innerHTML = icon('close');
 headerActions.innerHTML = `<button class="icon-button notification-button" type="button"
@@ -213,7 +266,7 @@ function renderAccount() {
   };
   document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
   if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request);
-  if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab);
+  if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab, jobsTab === 'posted' ? renderRecruitmentList(requestsList) : '');
   if (screen === 'calendar') main.innerHTML = schedule ? renderCalendar(data, calendar, [])
     : schedule === false ? '<p role="alert">Không thể tải lịch.</p><button class="button outline" data-action="retry-schedule">Thử lại</button>'
     : '<p role="status">Đang tải lịch…</p>';
@@ -233,6 +286,7 @@ function setRoute(next, moveFocus = false) {
   renderAccount();
   if (moveFocus) focusScreen(main);
   if (userId && screen === 'profile' && !profile && !profileError) void loadProfile();
+  if (userId && screen === 'jobs' && jobsTab === 'posted' && !requestsList.ready) void loadRequests();
 }
 
 function showSheet(title, body) {
@@ -276,6 +330,8 @@ function applySession(session, returnedDraft = null) {
   availabilityUntil = null;
   availabilityStatus = 'loading';
   workerEditor.reset();
+  recruitmentEditor.reset();
+  requestsList = newRequestsList();
   if (sheet.open) sheet.close();
 
   if (id) {
@@ -298,6 +354,7 @@ function applySession(session, returnedDraft = null) {
   if (id && screen === 'calendar') void loadSchedule();
   if (id && screen === 'home') void loadAvailability();
   if (id && screen === 'profile') void loadProfile();
+  if (id && screen === 'jobs' && jobsTab === 'posted') void loadRequests();
 }
 
 async function loadProfile(force = false) {
@@ -408,12 +465,9 @@ async function editProfile(section) {
   if (focus !== 'name') sheetBody.querySelector('form').elements[focus]?.scrollIntoView({ block: 'nearest' });
 }
 
-function future(title) {
-  showSheet(title, '<p class="account-message">Tính năng này sẽ có trong phiên bản tiếp theo.</p>');
-}
-
 function chooseJobsTab(next) {
   jobsTab = next;
+  if (next === 'posted' && !requestsList.ready) void loadRequests();
   renderAccount();
   document.querySelector(`#job-tab-${next}`).focus({ preventScroll: true });
 }
@@ -462,7 +516,11 @@ const actions = {
     if (availabilityUntil > Date.now()) void changeAvailability(null);
     else showSheet('Sẵn sàng làm việc', liveAvailabilityForm());
   },
-  microphone: () => future('Nhập bằng giọng nói'),
+  microphone: button => void recruitmentEditor.open(userId, { description: button.form.elements.request.value, voice: true }),
+  'recruitment-new': () => void recruitmentEditor.open(userId),
+  'recruitment-open': button => void recruitmentEditor.open(userId, { id: button.dataset.value }),
+  'recruitment-retry': () => void loadRequests(),
+  'recruitment-more': () => void loadRequests(true),
   'jobs-tab': button => chooseJobsTab(button.dataset.value),
   history: () => showSheet('Lịch sử công việc', '<p class="account-message">Chưa có công việc hoàn thành.</p>'),
   'calendar-mode'(button) {
@@ -530,6 +588,7 @@ async function startAccount() {
     liveAvailability = createLiveAvailabilityRepository(services.client);
     profiles = createProfileRepository(services.client);
     workerActivities = createWorkerActivitiesRepository(services.client);
+    recruitment = createRecruitmentRepository(services.client);
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {
@@ -559,8 +618,9 @@ document.addEventListener('submit', event => {
   const form = event.target;
   if (form.dataset.form === 'search') {
     event.preventDefault();
+    const description = form.elements.request.value;
     form.elements.request.blur();
-    future('Tìm người');
+    void recruitmentEditor.open(userId, { description });
   }
   if (form.dataset.form === 'profile') {
     event.preventDefault();
