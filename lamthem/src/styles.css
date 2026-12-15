@@ -909,3 +909,140 @@ img { display: block; max-inline-size: 100%; }
 @media (max-width: 359px) {
   .account-edit .location-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Worker activities and rates */
+.rate-guidance {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 11px;
+  align-items: center;
+  padding: 13px;
+}
+.rate-guidance .icon { inline-size: 29px; block-size: 29px; }
+.rate-guidance strong { display: block; margin-block-end: 2px; }
+.rate-guidance p { font-size: 14px; }
+.worker-rate-fields {
+  display: grid;
+  gap: 11px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rate-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.rate-card {
+  display: grid;
+  gap: 3px;
+  min-inline-size: 0;
+  padding: 5px 11px 4px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--paper);
+}
+.rate-card-heading {
+  display: grid;
+  grid-template-columns: 33px minmax(0, 1fr) 44px;
+  gap: 8px;
+  align-items: center;
+}
+.rate-card-heading h3 { font-size: 17px; overflow-wrap: anywhere; }
+.rate-glyph {
+  display: grid;
+  place-items: center;
+  inline-size: 33px;
+  block-size: 33px;
+  border-radius: 9px;
+  background: #EDF7F2;
+  color: var(--green-dark);
+}
+.rate-glyph .icon { inline-size: 20px; block-size: 20px; }
+.rate-remove {
+  inline-size: 44px;
+  min-inline-size: 44px;
+  block-size: 44px;
+  min-block-size: 44px;
+  border: 0;
+  background: transparent;
+}
+.rate-card .field { font-size: 13px; }
+.rate-currency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-inline-end: 10px;
+  border: 1px solid #C8DCD3;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 14px;
+}
+.rate-currency:focus-within { outline: 2px solid var(--green); outline-offset: 1px; }
+.rate-currency:has([aria-invalid="true"]) { border-color: #9B3628; }
+.rate-currency input {
+  min-block-size: 44px;
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.rate-currency input:focus-visible { outline: none; }
+.rate-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  min-block-size: 44px;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.rate-switch-track {
+  position: relative;
+  inline-size: 33px;
+  block-size: 20px;
+  border-radius: 999px;
+  background: #697B75;
+}
+.rate-switch-track::after {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+}
+.rate-toggle[aria-checked="true"] { color: var(--green-dark); }
+.rate-toggle[aria-checked="true"] .rate-switch-track { background: var(--green); }
+.rate-toggle[aria-checked="true"] .rate-switch-track::after { inset-inline-start: 16px; }
+.rate-archived { color: var(--muted); font-size: 13px; padding-block-end: 5px; }
+.rate-empty { padding: 13px; color: var(--muted); font-size: 14px; }
+.rate-feedback { display: grid; gap: 7px; }
+.rate-feedback:not(:has(p:not(:empty), button:not([hidden]))),
+.reload-rates[hidden] { display: none; }
+.rate-success { color: var(--green-dark); font-size: 14px; font-weight: 650; }
+.rate-catalogue-results {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  max-block-size: clamp(120px, calc(var(--viewport-height) * .46), 390px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.rate-catalogue-group { display: grid; gap: 4px; }
+.rate-catalogue-group h3 { color: var(--muted); font-size: 14px; }
+.rate-catalogue-options { padding-inline: 10px; }
+.rate-catalogue-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 48px;
+  font-weight: 650;
+}
+.rate-catalogue-option + .rate-catalogue-option { border-block-start: 1px solid var(--line); }
+.rate-catalogue-option input { flex: 0 0 18px; block-size: 18px; margin: 0; accent-color: var(--green); }
+.rate-picker-actions { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; }

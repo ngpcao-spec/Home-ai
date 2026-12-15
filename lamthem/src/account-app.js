@@ -7,8 +7,10 @@ import { renderCalendar } from './screens/calendar.js';
 import { renderHome } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
+import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
+import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
 import { escapeHtml } from './utils/html.js';
 
 const main = document.querySelector('#screen');
@@ -42,6 +44,13 @@ let suspendedDraft = null;
 let toastTimer;
 let auth;
 let profiles;
+let workerActivities;
+
+const workerEditor = createWorkerActivitiesEditor({
+  sheet, body: sheetBody, showSheet, connectionMessage,
+  load: owner => workerActivities.load(owner),
+  save: (owner, revision, entries) => workerActivities.save(owner, revision, entries),
+});
 
 renderNavigation(navigation);
 closeButton.innerHTML = icon('close');
@@ -116,6 +125,7 @@ function applySession(session, returnedDraft = null) {
     renderAccount();
     return;
   }
+  workerEditor.reset();
   if (sheet.open) sheet.close();
 
   if (id) {
@@ -282,6 +292,10 @@ const actions = {
   },
   'profile-section'(button) {
     const section = button.dataset.value;
+    if (section === 'rates') {
+      void workerEditor.open(userId);
+      return;
+    }
     if (settingsToFocus[section]) {
       void editProfile(section);
       return;
@@ -354,6 +368,7 @@ async function startAccount() {
     const services = openLamThemAccount(window.supabase.createClient, config, location.href);
     auth = services.auth;
     profiles = createProfileRepository(services.client);
+    workerActivities = createWorkerActivitiesRepository(services.client);
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {

@@ -110,7 +110,6 @@ export function profileEditForm(profile, focus) {
 
 export function accountSection(section) {
   const messages = {
-    rates: 'Bạn sẽ có thể cập nhật công việc và mức lương trong phiên bản tiếp theo.',
     income: 'Chưa có khoản thu nhập nào.',
     favorites: 'Chưa có người yêu thích.',
     bank: 'Chưa có mã QR ngân hàng.',
