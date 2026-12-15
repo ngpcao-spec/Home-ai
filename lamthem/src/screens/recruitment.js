@@ -58,14 +58,14 @@ function slotRow(slot, index, removable) {
   </fieldset>`;
 }
 
-export function recruitmentBudget(request) {
-  const totals = recruitmentTotals(request);
+export function recruitmentBudget(request, options) {
+  const totals = recruitmentTotals(request, options);
   if (!totals) return '';
   return `<dl class="recruitment-budget">
-    <div><dt>Thời lượng mỗi người</dt><dd>${displayDuration(totals.minutes)}</dd></div>
+    <div><dt>Thời lượng mỗi người</dt><dd>${displayDuration(totals.minutes)}${totals.estimated ? ' (tạm tính)' : ''}</dd></div>
     <div><dt>Mỗi người</dt><dd>${recruitmentVnd(totals.perPerson)}</dd></div>
     ${request.pay_type === 'fixed' ? `<div><dt>Tương đương</dt><dd>${recruitmentVnd(totals.hourlyEquivalent)}/giờ</dd></div>` : ''}
-    <div class="recruitment-total"><dt>Tổng ngân sách</dt><dd>${recruitmentVnd(totals.total)}</dd></div>
+    <div class="recruitment-total"><dt>${totals.estimated ? 'Ngân sách tạm tính' : 'Tổng ngân sách'}</dt><dd>${recruitmentVnd(totals.total)}</dd></div>
   </dl>`;
 }
 
@@ -106,7 +106,7 @@ export function recruitmentForm(request, { catalogue, locations }, { feedback = 
       ${select('Cách tính lương', 'pay_type', request.pay_type, payLabels, 'Chọn cách tính lương')}
       ${input(`<span data-recruitment-pay-label>${money}</span>`, 'pay_vnd_per_person', request.pay_vnd_per_person,
         'maxlength="25" inputmode="numeric" autocomplete="off"')}
-      <div data-recruitment-budget>${recruitmentBudget(request)}</div>`)}
+      <div data-recruitment-budget>${recruitmentBudget(request, { estimate: true })}</div>`)}
     ${fieldGroup('Yêu cầu thêm', 'info', `
       ${textarea('Yêu cầu bắt buộc (nếu có)', 'requirements', request.requirements, 1000)}
       ${textarea('Hướng dẫn thêm (không bắt buộc)', 'notes', request.notes, 1000)}`)}
@@ -138,7 +138,7 @@ export function recruitmentReview(request, catalogue) {
   const pay = amount ? `${recruitmentVnd(amount)}${request.pay_type === 'hourly' ? '/giờ' : '/người'}` : empty;
   const slotList = request.slots.map(({ day, start, end }) => `<li>${html(localDayLabel(day))} · ${html(start)} – ${html(end)}</li>`).join('');
   return `<form class="sheet-form recruitment-review" data-recruitment-view="review">
-    ${editable ? '' : `<p class="sheet-callout">${icon('check')} Đã xác nhận · Yêu cầu riêng tư</p>`}
+    ${editable ? '' : `<p class="sheet-callout">${icon('check')} Đã lưu riêng tư · Chưa tìm người</p>`}
     <div class="sheet-callout recruitment-description">
       <strong>Mô tả của bạn</strong><p>${value(request.description)}</p>
       ${editable ? '<button class="button recruitment-edit-link" type="button" data-recruitment-action="edit" data-field="description" aria-label="Sửa mô tả">Sửa</button>' : ''}
@@ -156,7 +156,7 @@ export function recruitmentReview(request, catalogue) {
     ${editable ? `<label class="field card recruitment-mode">Cách chọn người (không bắt buộc)
       <select name="selection_mode"><option value="">Chọn sau</option>${options(modeLabels, request.selection_mode)}</select>
     </label>
-    <p class="recruitment-note">Yêu cầu được lưu riêng tư. Chưa gửi lời mời.</p>
+    <p class="recruitment-note">Xác nhận chỉ lưu yêu cầu riêng tư. Hệ thống chưa tìm người hoặc gửi lời mời.</p>
     ${message('alert')}
     <div class="recruitment-pair recruitment-actions">
       <button class="button outline" type="button" data-recruitment-action="edit">Quay lại sửa</button>
@@ -200,7 +200,7 @@ export function renderRecruitmentList(state) {
       <span class="recruitment-glyph">${icon('briefcase')}</span>
       <div><h2>${value(item.activity || 'Yêu cầu tuyển người')}</h2>
         <p>${item.headcount ? `${html(item.headcount)} người · ` : ''}${html(when.format(new Date(item.updated_at)))}</p>
-        <span class="badge">${item.state === 'confirmed' ? 'Đã xác nhận' : 'Bản nháp'}</span>
+        <span class="badge">${item.state === 'confirmed' ? 'Đã lưu riêng tư' : 'Bản nháp'}</span>
       </div>
       <button class="button outline" type="button" data-action="recruitment-open" data-value="${html(item.id)}">${item.state === 'confirmed' ? 'Xem chi tiết' : 'Tiếp tục'}</button>
     </article>`).join('')}

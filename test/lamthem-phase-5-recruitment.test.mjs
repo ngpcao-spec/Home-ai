@@ -5,7 +5,7 @@ import {
 } from '../lamthem/src/domain/recruitment.js';
 import { recruitmentReview, renderRecruitmentList } from '../lamthem/src/screens/recruitment.js';
 import { createRecruitmentRepository } from '../lamthem/src/services/recruitment-repository.js';
-import { validatedSuggestion } from '../supabase/functions/lamthem-parse-request/contract.js';
+import { providerDescription, validatedSuggestion } from '../supabase/functions/lamthem-parse-request/contract.js';
 import { createRequestAssistHandler } from '../supabase/functions/lamthem-parse-request/handler.js';
 
 const day = '2026-12-16';
@@ -18,7 +18,7 @@ const locations = [{ alias: 'Nhà hàng của tôi', address: 'địa chỉ riê
 const modelResult = {
   activity_code: 'restaurant_service', headcount: 2,
   slots: [{ start: day + 'T18:00:00+07:00', end: day + 'T22:00:00+07:00' }],
-  pay_type: 'hourly', pay_vnd_per_person: 35000, address_alias: 'Nhà hàng của tôi', notes: [], missing: [],
+  pay_type: 'hourly', pay_vnd_per_person: 35000, area: null, requirements: [], notes: [], missing: [],
 };
 const example = 'Tối nay tôi cần 2 bạn phục vụ tại Nhà hàng của tôi từ 18h đến 22h, 35.000 đồng mỗi giờ mỗi người.';
 
@@ -97,21 +97,37 @@ test('recruitment review escapes user values and summary list does not display a
 });
 
 test('AI contract keeps only the explicit activity, hours, remuneration, and permitted alias from the official example', () => {
-  assert.deepEqual(validatedSuggestion(modelResult, example, catalogue, locations, day), modelResult);
+  const actual = validatedSuggestion(modelResult, example, catalogue, locations, day);
+  assert.equal(actual.address_alias, locations[0].alias);
+  assert.deepEqual(actual.slots, modelResult.slots);
+  assert.equal(actual.pay_vnd_per_person, 35000);
+  assert.deepEqual(actual.missing, []);
   const inputFixed = 'Cần 2 bạn phục vụ từ 18h đến 22h hôm nay tại Nhà hàng của tôi, trả trọn gói 140.000 đồng mỗi người.';
   const fixed = { ...modelResult, pay_type: 'fixed', pay_vnd_per_person: 140000 };
-  assert.deepEqual(validatedSuggestion(fixed, inputFixed, catalogue, locations, day), fixed);
+  const fixedSuggestion = validatedSuggestion(fixed, inputFixed, catalogue, locations, day);
+  assert.equal(fixedSuggestion.pay_type, 'fixed');
+  assert.equal(fixedSuggestion.pay_vnd_per_person, 140000);
+  assert.deepEqual(fixedSuggestion.missing, []);
 });
 
 test('AI contract leaves unknown facts blank even when a model invents an address, pay, schedule, headcount or requirement', () => {
-  const hallucination = { ...modelResult, activity_code: 'nonexistent', notes: ['Mang đồng phục', 'Địa chỉ không có trong văn bản'] };
+  const hallucination = {
+    ...modelResult, activity_code: 'nonexistent', area: 'Địa chỉ tự đặt',
+    requirements: ['Mang đồng phục'], notes: ['Địa chỉ không có trong văn bản'],
+  };
   const result = validatedSuggestion(hallucination, 'Cần người hỗ trợ tối nay.', catalogue, locations, day);
-  assert.deepEqual(result, {
-    activity_code: null, headcount: null, slots: [], pay_type: null, pay_vnd_per_person: null, address_alias: null,
-    notes: [], missing: ['activity_code', 'headcount', 'slots', 'pay_type', 'pay_vnd_per_person', 'address_alias'],
-  });
+  assert.equal(result.activity_code, null);
+  assert.equal(result.headcount, null);
+  assert.equal(result.pay_vnd_per_person, null);
+  assert.equal(result.address_alias, null);
+  assert.equal(result.area, null);
+  assert.deepEqual(result.slots, []);
+  assert.deepEqual(result.slot_hints, [{ day, start: '', end: '' }]);
+  assert.deepEqual(result.requirements, []);
+  assert.deepEqual(result.notes, []);
+  assert.equal(result.missing.length, 6);
   const partial = validatedSuggestion(modelResult, 'Tối nay cần 2 bạn phục vụ.', catalogue, locations, day);
-  assert.deepEqual(partial.missing, ['slots', 'pay_type', 'pay_vnd_per_person', 'address_alias']);
+  assert.deepEqual(new Set(partial.missing), new Set(['slots', 'pay_type', 'pay_vnd_per_person', 'address_alias']));
 });
 
 test('AI contract avoids a group price and refuses a partial extraction of distinct ranges', () => {
@@ -144,7 +160,8 @@ function edge({ configured = true, quota = true, modelStatus = 200, anonymous = 
       if (url.endsWith('lamthem_recruitment_catalogue')) return Response.json({ owner, catalogue, locations });
       if (url.endsWith('lamthem_use_request_assist')) return Response.json(quota);
       if (url.endsWith('/audio/transcriptions')) return Response.json({ text: 'Cần hai người phục vụ' });
-      if (url.endsWith('/v1/responses')) return Response.json({ status: 'completed',
+      if (url.endsWith('/v1/responses')) return Response.json({ status: 'completed', model: 'stub-model-version',
+        usage: { input_tokens: 420, output_tokens: 150 },
         output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(modelResult) }] }],
       }, { status: modelStatus });
       throw new Error('Unexpected stub URL');
@@ -157,17 +174,23 @@ test('Edge authenticates, verifies quota and uses the structured output contract
   const { handler, calls, logs } = edge();
   const result = await handler(edgeRequest({ owner, text: example }));
   assert.equal(result.status, 200);
-  assert.deepEqual((await result.json()).suggestion, modelResult);
+  const payload = await result.json();
+  assert.equal(payload.suggestion.pay_vnd_per_person, 35000);
+  assert.equal(payload.suggestion.address_alias, locations[0].alias);
+  assert.equal(payload.request_id, logs[0].request_id);
   assert.equal(calls.length, 4);
   const vendor = calls.at(-1);
   assert.match(vendor.url, /\/v1\/responses$/);
   const body = JSON.parse(vendor.params.body);
   assert.equal(body.store, false);
   assert.equal(body.text.format.strict, true);
-  assert.doesNotMatch(vendor.params.body, /địa chỉ riêng 42|server-stub|isolated\.jwt\.mock/);
+  assert.doesNotMatch(vendor.params.body, /địa chỉ riêng 42|Nhà hàng của tôi|server-stub|isolated\.jwt\.mock/);
   assert.equal(result.headers.get('Cache-Control'), 'no-store');
   assert.equal(logs.length, 1);
-  assert.deepEqual(Object.keys(logs[0]).sort(), ['component', 'duration_ms', 'operation', 'status']);
+  assert.deepEqual(Object.keys(logs[0]).sort(), ['component', 'duration_ms', 'input_tokens', 'model', 'operation', 'outcome', 'output_tokens', 'request_id', 'status']);
+  assert.equal(logs[0].model, 'stub-model-version');
+  assert.equal(logs[0].input_tokens, 420);
+  assert.equal(logs[0].output_tokens, 150);
   assert.equal(logs[0].status, 200);
 });
 
@@ -215,4 +238,87 @@ test('recruitment repository scopes mutations to the session and ignores another
   assert.equal(params[0][1].p_owner, owner);
   assert.equal(params[0][1].p_input.pay_vnd_per_person, '35000');
   assert.equal(params[0][1].p_confirm, true);
+});
+
+test('immediate requests reject a different Vietnamese day in drafts and confirmations', () => {
+  const nowAtMidnight = new Date('2026-12-15T17:00:00Z');
+  const sameVietnamDay = recruitment();
+  const tomorrow = recruitment({ slots: [{ ...slot, day: '2026-12-17' }] });
+  assert.deepEqual(validateRecruitment(sameVietnamDay, { confirm: true, now: nowAtMidnight }), {});
+  for (const confirm of [true, false]) {
+    assert.match(validateRecruitment(tomorrow, { confirm, now: nowAtMidnight }).timing, /Lên lịch trước/);
+  }
+  assert.deepEqual(validateRecruitment({ ...tomorrow, timing: 'planned' }, { confirm: true, now: nowAtMidnight }), {});
+});
+
+test('reference A keeps the exact hourly pay, totals and missing location', () => {
+  const text = 'Tối nay tôi cần 2 bạn phục vụ từ 18h đến 22h, lương 35.000 đồng một giờ.';
+  const result = validatedSuggestion(modelResult, text, catalogue, [], day);
+  assert.equal(result.activity_code, 'restaurant_service');
+  assert.equal(result.headcount, 2);
+  assert.equal(result.pay_vnd_per_person, 35000);
+  assert.equal(result.pay_type, 'hourly');
+  assert.deepEqual(result.missing, ['address_alias']);
+  const slots = result.slots.map(({ start, end }) => civilSlot(start, end));
+  assert.equal(recruitmentTotals(recruitment({ slots })).total, 280000n);
+});
+
+test('reference B preserves tomorrow for house cleaning without inventing headcount, hours, pay or address', () => {
+  const catalogueB = [{ code: 'home_cleaning', label: 'Dọn dẹp nhà cửa' }];
+  const result = validatedSuggestion({
+    ...modelResult, activity_code: 'home_cleaning', requirements: ['Mang găng tay'], area: 'Nha Trang',
+  }, 'Tôi cần người dọn nhà ngày mai.', catalogueB, [], day);
+  assert.equal(result.activity_code, 'home_cleaning');
+  assert.deepEqual(result.slot_hints, [{ day: '2026-12-17', start: '', end: '' }]);
+  assert.equal(result.headcount, null);
+  assert.equal(result.pay_vnd_per_person, null);
+  assert.equal(result.area, null);
+  assert.deepEqual(result.requirements, []);
+  assert.equal(result.address_alias, null);
+});
+
+test('reference C calculates an eight-hour estimate while keeping both absent dates empty', () => {
+  const text = 'Tôi cần 3 bạn phụ việc trong 2 ngày, mỗi ngày từ 8h đến 12h, lương 40.000 đồng một giờ.';
+  const proposed = { ...modelResult, activity_code: null, slots: [], headcount: 3, pay_vnd_per_person: 40000 };
+  const result = validatedSuggestion(proposed, text, catalogue, [], day);
+  assert.equal(result.pay_type, 'hourly');
+  assert.equal(result.pay_vnd_per_person, 40000);
+  assert.equal(result.slot_hints.length, 2);
+  assert.deepEqual(result.slot_hints, [{ day: '', start: '08:00', end: '12:00' }, { day: '', start: '08:00', end: '12:00' }]);
+  assert.ok(result.missing.includes('slots'));
+  const draft = recruitment({ headcount: '3', slots: result.slot_hints, pay_vnd_per_person: '40000', timing: 'planned' });
+  assert.equal(recruitmentTotals(draft), null);
+  assert.deepEqual(recruitmentTotals(draft, { estimate: true }), {
+    minutes: 480, perPerson: 320000n, total: 960000n, hourlyEquivalent: 40000n, estimated: true,
+  });
+  assert.ok(validateRecruitment(draft, { confirm: true, now }).slots);
+});
+
+test('reference D uses the stated individual flat rate and three-hour estimate without generating a start time', () => {
+  const text = 'Tôi cần 2 người phụ chuyển đồ trong 3 tiếng, trả 180.000 đồng mỗi người.';
+  const proposed = { ...modelResult, activity_code: 'moving', slots: [], pay_type: 'fixed', pay_vnd_per_person: 180000 };
+  const result = validatedSuggestion(proposed, text, [{ code: 'moving' }], [], day);
+  assert.equal(result.pay_type, 'fixed');
+  assert.equal(result.pay_vnd_per_person, 180000);
+  assert.equal(result.duration_hint_minutes, 180);
+  assert.deepEqual(result.slots, []);
+  assert.deepEqual(result.slot_hints, []);
+  const draft = {
+    ...newRecruitment(text), headcount: '2', pay_type: 'fixed', pay_vnd_per_person: '180000',
+    duration_hint_minutes: result.duration_hint_minutes,
+  };
+  assert.deepEqual(recruitmentTotals(draft, { estimate: true }), {
+    minutes: 180, perPerson: 180000n, total: 360000n, hourlyEquivalent: 60000n, estimated: true,
+  });
+  assert.equal(recruitmentTotals({ ...draft, slots: [slot] }, { estimate: true }).hourlyEquivalent, 45000n);
+});
+
+test('grounded requirements, neighbourhood and provider redaction are kept separate', () => {
+  const phrase = 'Cần 2 bạn phục vụ ở Nha Trang, yêu cầu mang áo trắng. Liên hệ alice@example.invalid ou 0912345678.';
+  const proposed = { ...modelResult, area: 'Nha Trang', requirements: ['mang áo trắng', 'Có bằng lái'] };
+  const result = validatedSuggestion(proposed, phrase, catalogue, locations, day);
+  assert.deepEqual(result.requirements, ['mang áo trắng']);
+  assert.equal(result.area, 'Nha Trang');
+  const privateText = phrase + ' Địa chỉ: 42 Đường Riêng. Nhà hàng của tôi, 12.241523, 109.193937.';
+  assert.doesNotMatch(providerDescription(privateText, locations), /alice@example.invalid|0912345678|42 Đường Riêng|Nhà hàng của tôi|12\.241523/);
 });

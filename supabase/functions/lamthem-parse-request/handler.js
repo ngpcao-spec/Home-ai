@@ -1,4 +1,4 @@
-import { instructions, requestSchema, validatedSuggestion, vietnamContext } from './contract.js';
+import { instructions, providerDescription, requestSchema, validatedSuggestion, vietnamContext } from './contract.js';
 
 const publicOrigin = 'https://ngpcao-spec.github.io';
 const audioTypes = new Map([
@@ -6,6 +6,7 @@ const audioTypes = new Map([
   ['video/mp4', 'mp4'], ['audio/ogg', 'ogg'], ['audio/wav', 'wav'],
 ]);
 const maxAudio = 2 * 1024 * 1024;
+const isModelName = value => typeof value === 'string' && /^[a-z][a-z\d_.:-]{0,119}$/i.test(value) && !/^sk-/i.test(value);
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
 async function boundedBody(request, limit) {
@@ -60,13 +61,16 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
     const limit = Number(env('LAMTHEM_AI_DAILY_LIMIT') ?? 10);
     const base = env('SUPABASE_URL');
     const publishableKey = env('SUPABASE_ANON_KEY');
-    if (!base || !publishableKey || !apiKey || !model || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    if (!base || !publishableKey || !apiKey || !isModelName(model) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
       return fail(503, 'ASSIST_UNAVAILABLE');
     }
 
+    let telemetry;
+    const deadline = AbortSignal.any([request.signal, AbortSignal.timeout(28_000)]);
+    const within = milliseconds => AbortSignal.any([deadline, AbortSignal.timeout(milliseconds)]);
     try {
       const authHeaders = { apikey: publishableKey, Authorization: bearer };
-      const requestOptions = { headers: authHeaders, signal: AbortSignal.timeout(8000) };
+      const requestOptions = { headers: authHeaders, signal: within(8000) };
       const authResponse = await fetcher(base + '/auth/v1/user', requestOptions);
       if (!authResponse.ok) return fail(401, 'AUTH_REQUIRED');
       const user = await authResponse.json();
@@ -94,7 +98,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
 
       const rpc = (name, params) => fetcher(base + '/rest/v1/rpc/' + name, {
         method: 'POST', headers: { ...authHeaders, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(8000), body: JSON.stringify(params),
+        signal: within(8000), body: JSON.stringify(params),
       });
       const catalogueResponse = !voice && await rpc('lamthem_recruitment_catalogue', { p_owner: user.id });
       const context = !voice && catalogueResponse.ok && await catalogueResponse.json();
@@ -107,19 +111,34 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
 
       const openAiHeaders = { Authorization: 'Bearer ' + apiKey };
       async function openAi(endpoint, init) {
+        deadline.throwIfAborted();
         const started = performance.now();
-        const event = { component: 'lamthem-parse-request', operation: voice ? 'transcribe' : 'parse' };
+        const event = {
+          component: 'lamthem-parse-request', operation: voice ? 'transcribe' : 'parse',
+          request_id: crypto.randomUUID(), model, outcome: 'provider_error',
+        };
+        telemetry = event;
         try {
           const response = await fetcher('https://api.openai.com/v1/' + endpoint, init);
           event.status = response.status;
           if (!response.ok) return null;
           const payload = await response.json();
-          for (const field of ['input_tokens', 'output_tokens', 'total_tokens', 'seconds']) {
-            if (Number.isFinite(payload?.usage?.[field])) event[field] = payload.usage[field];
+          event.outcome = 'received';
+          if (isModelName(payload?.model)) event.model = payload.model;
+          const metrics = {
+            input_tokens: payload?.usage?.input_tokens,
+            output_tokens: payload?.usage?.output_tokens,
+            cached_input_tokens: payload?.usage?.input_tokens_details?.cached_tokens,
+            audio_input_tokens: payload?.usage?.input_token_details?.audio_tokens,
+            text_input_tokens: payload?.usage?.input_token_details?.text_tokens,
+            audio_seconds: payload?.usage?.seconds ?? payload?.duration,
+          };
+          for (const [field, value] of Object.entries(metrics)) {
+            if (Number.isFinite(value) && value >= 0) event[field] = value;
           }
           return payload;
         } finally {
-          log({ ...event, duration_ms: Math.round(performance.now() - started) });
+          event.duration_ms = Math.round(performance.now() - started);
         }
       }
 
@@ -128,34 +147,43 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
         data.set('file', audio, 'audio.' + audioTypes.get(audio.type.split(';')[0]));
         data.set('model', model);
         data.set('language', 'vi');
+        if (model === 'whisper-1') data.set('response_format', 'verbose_json');
         const result = await openAi('audio/transcriptions', {
-          method: 'POST', headers: openAiHeaders, body: data, signal: AbortSignal.timeout(20000),
+          method: 'POST', headers: openAiHeaders, body: data, signal: within(20000),
         });
         if (!result) return fail(503, 'ASSIST_UNAVAILABLE');
-        if (typeof result.text !== 'string' || !result.text.trim()) return fail(422, 'AUDIO_EMPTY');
-        return json(200, { owner: user.id, text: result.text.trim() });
+        if (typeof result.text !== 'string' || !result.text.trim()) {
+          telemetry.outcome = 'empty_transcript';
+          return fail(422, 'AUDIO_EMPTY');
+        }
+        telemetry.outcome = 'transcribed';
+        return json(200, { owner: user.id, text: result.text.trim(), request_id: telemetry.request_id });
       }
 
       const local = vietnamContext(now());
+      const safeSource = providerDescription(source, context.locations);
       const result = await openAi('responses', {
         method: 'POST', headers: { ...openAiHeaders, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(18000),
+        signal: within(18000),
         body: JSON.stringify({
           model, store: false, instructions, max_output_tokens: 1800,
           input: JSON.stringify({
-            description: source, locale: 'vi-VN', local_time: local,
+            description: safeSource, locale: 'vi-VN', local_time: local,
             catalogue: context.catalogue.map(({ code, label, category }) => ({ code, label, category })),
-            allowed_aliases: context.locations.map(item => item.alias),
           }),
           text: { format: { type: 'json_schema', name: 'lamthem_recruitment', strict: true, schema: requestSchema } },
         }),
       });
       if (!result) return fail(503, 'ASSIST_UNAVAILABLE');
-      const suggestion = validatedSuggestion(JSON.parse(upstreamText(result)), source, context.catalogue, context.locations, local.day);
-      return json(200, { owner: user.id, suggestion });
+      const suggestion = validatedSuggestion(JSON.parse(upstreamText(result)), source, context.catalogue, context.locations, local.day, safeSource);
+      telemetry.outcome = suggestion.missing.length ? 'partial_suggestion' : 'complete_suggestion';
+      return json(200, { owner: user.id, suggestion, request_id: telemetry.request_id });
     } catch {
-      // Never log the free text, audio, addresses, credentials or upstream response.
+      if (telemetry?.outcome === 'received') telemetry.outcome = 'invalid_response';
       return fail(503, 'ASSIST_UNAVAILABLE');
+    } finally {
+      // Only controlled usage metrics are emitted, regardless of upstream status.
+      if (telemetry) log(telemetry);
     }
   };
 }

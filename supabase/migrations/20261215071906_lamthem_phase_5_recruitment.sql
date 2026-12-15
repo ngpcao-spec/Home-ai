@@ -17,6 +17,7 @@ create table lamthem.jobs (
   requirements jsonb not null check (jsonb_typeof(requirements->'text') = 'string' and char_length(requirements->>'text') <= 1000),
   notes text not null check (char_length(notes) <= 1000),
   draft_slots jsonb not null check (jsonb_typeof(draft_slots) = 'array' and jsonb_array_length(draft_slots) > 0),
+  duration_hint_minutes integer check (duration_hint_minutes > 0),
   state text not null check (state in ('draft', 'confirmed')),
   version integer not null check (version > 0),
   last_request_key uuid not null,
@@ -26,10 +27,11 @@ create table lamthem.jobs (
   unique (requester_id, last_request_key),
   check (state = 'draft' or (
     description <> '' and activity_id is not null and headcount is not null and
-    timing is not null and pay_type is not null and pay_vnd is not null
+    timing is not null and pay_type is not null and pay_vnd is not null and duration_hint_minutes is null
   ))
 );
 
+create index lamthem_jobs_activity_idx on lamthem.jobs (activity_id);
 create index lamthem_jobs_owner_state_idx on lamthem.jobs (requester_id, state);
 create index lamthem_jobs_owner_updated_idx on lamthem.jobs (requester_id, updated_at desc, id desc);
 
@@ -91,7 +93,7 @@ begin
 end;
 $$;
 
-create function public.lamthem_recruitment_catalogue(p_owner uuid)
+create function lamthem.recruitment_catalogue(p_owner uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare owner_id uuid := lamthem.recruitment_actor(p_owner);
 begin
@@ -112,7 +114,7 @@ begin
 end;
 $$;
 
-create function public.lamthem_list_recruitment(p_owner uuid, p_before timestamptz, p_before_id uuid)
+create function lamthem.list_recruitment(p_owner uuid, p_before timestamptz, p_before_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare owner_id uuid := lamthem.recruitment_actor(p_owner);
 begin
@@ -129,7 +131,7 @@ begin
 end;
 $$;
 
-create function public.lamthem_get_recruitment(p_owner uuid, p_job_id uuid)
+create function lamthem.get_recruitment(p_owner uuid, p_job_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   owner_id uuid := lamthem.recruitment_actor(p_owner);
@@ -141,6 +143,7 @@ begin
     'address', l.address_snapshot, 'area', l.area, 'address_alias', l.alias,
     'pay_type', coalesce(j.pay_type, ''), 'pay_vnd_per_person', coalesce(j.pay_vnd::text, ''),
     'requirements', j.requirements->>'text', 'notes', j.notes, 'selection_mode', coalesce(j.mode, ''),
+    'duration_hint_minutes', j.duration_hint_minutes,
     'totals', case when j.state = 'confirmed' then jsonb_build_object(
       'minutes', quote.minutes,
       'per_person_vnd', quote.per_person::text,
@@ -165,7 +168,7 @@ begin
 end;
 $$;
 
-create function public.lamthem_save_recruitment(
+create function lamthem.save_recruitment(
   p_owner uuid, p_job_id uuid, p_revision integer, p_key uuid, p_input jsonb, p_confirm boolean
 )
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -182,6 +185,8 @@ declare
   mode text;
   pay_type text;
   pay_text text;
+  duration_hint_text text;
+  today_local date := (statement_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date;
   requirements text;
   notes text;
   address text;
@@ -209,7 +214,7 @@ begin
   end if;
   select * into existing from lamthem.jobs j where j.id = p_job_id and j.requester_id = owner_id;
   if existing.last_request_key = p_key and existing.last_request_hash = digest then
-    return public.lamthem_get_recruitment(owner_id, p_job_id);
+    return lamthem.get_recruitment(owner_id, p_job_id);
   end if;
   if p_revision <> coalesce(existing.version, 0) or existing.state = 'confirmed'
      or existing.last_request_key = p_key then
@@ -223,6 +228,7 @@ begin
   mode := nullif(p_input->>'selection_mode', '');
   pay_type := nullif(p_input->>'pay_type', '');
   pay_text := nullif(p_input->>'pay_vnd_per_person', '');
+  duration_hint_text := case when not p_confirm then p_input->>'duration_hint_minutes' end;
   requirements := trim(coalesce(p_input->>'requirements', ''));
   notes := trim(coalesce(p_input->>'notes', ''));
   address := trim(coalesce(p_input->>'address', ''));
@@ -236,6 +242,7 @@ begin
     or char_length(description) > 450 or char_length(requirements) > 1000 or char_length(notes) > 1000
     or char_length(address) > 240 or char_length(area) > 120 or char_length(alias) > 60
     or headcount_text !~ '^[1-9][0-9]{0,9}$' or pay_text !~ '^[1-9][0-9]{0,18}$'
+    or duration_hint_text !~ '^[1-9][0-9]{0,9}$'
     or timing not in ('instant', 'planned') or pay_type not in ('hourly', 'fixed')
     or mode not in ('auto', 'manual', 'favorites')
     or jsonb_typeof(slots) is distinct from 'array' then
@@ -274,6 +281,9 @@ begin
     end if;
     -- The date cast also rejects nonexistent calendar days in incomplete drafts.
     perform slot_day::date;
+    if slot_day::date <> today_local and timing = 'instant' then
+      raise exception using errcode = '22023', message = 'LAMTHEM_RECRUITMENT_INSTANT_DATE';
+    end if;
     if slot_day is null or slot_start is null or slot_end is null then continue; end if;
     starts_at := (slot_day::date + slot_start::time) at time zone 'Asia/Ho_Chi_Minh';
     ends_at := (slot_day::date + slot_end::time
@@ -297,14 +307,14 @@ begin
 
   if existing.id is null then
     insert into lamthem.jobs (id, requester_id, description, activity_id, headcount, timing, mode, pay_type, pay_vnd,
-      requirements, notes, draft_slots, state, version, last_request_key, last_request_hash)
+      requirements, notes, draft_slots, duration_hint_minutes, state, version, last_request_key, last_request_hash)
     values (p_job_id, owner_id, description, activity_id, headcount_text::integer, timing, mode, pay_type, pay_text::bigint,
-      jsonb_build_object('text', requirements), notes, slots, next_state, 1, p_key, digest);
+      jsonb_build_object('text', requirements), notes, slots, duration_hint_text::integer, next_state, 1, p_key, digest);
   else
     update lamthem.jobs j set (description, activity_id, headcount, timing, mode, pay_type, pay_vnd, requirements,
-      notes, draft_slots, state, version, last_request_key, last_request_hash, updated_at) =
+      notes, draft_slots, duration_hint_minutes, state, version, last_request_key, last_request_hash, updated_at) =
       (input_data.description, input_data.activity_id, headcount_text::integer, input_data.timing, input_data.mode,
-        input_data.pay_type, pay_text::bigint, jsonb_build_object('text', input_data.requirements), input_data.notes, slots, next_state,
+        input_data.pay_type, pay_text::bigint, jsonb_build_object('text', input_data.requirements), input_data.notes, slots, duration_hint_text::integer, next_state,
         existing.version + 1, p_key, digest, statement_timestamp())
     where j.id = p_job_id and j.requester_id = owner_id;
   end if;
@@ -315,7 +325,7 @@ begin
     insert into lamthem.job_slots (job_id, starts_at, ends_at)
     select p_job_id, s.start_at, s.end_at from unnest(start_list, end_list) s(start_at, end_at);
   end if;
-  return public.lamthem_get_recruitment(owner_id, p_job_id);
+  return lamthem.get_recruitment(owner_id, p_job_id);
 exception
   when unique_violation then
     raise exception using errcode = '40001', message = 'LAMTHEM_RECRUITMENT_CONFLICT';
@@ -324,7 +334,7 @@ exception
 end;
 $$;
 
-create function public.lamthem_use_request_assist(p_owner uuid, p_daily_limit integer)
+create function lamthem.use_request_assist(p_owner uuid, p_daily_limit integer)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
   owner_id uuid := lamthem.recruitment_actor(p_owner);
@@ -343,15 +353,53 @@ begin
 end;
 $$;
 
+-- Privileged routines live in the private domain schema. The REST wrappers are invokers.
+create function public.lamthem_recruitment_catalogue(p_owner uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select lamthem.recruitment_catalogue(p_owner);
+$$;
+
+create function public.lamthem_list_recruitment(p_owner uuid, p_before timestamptz, p_before_id uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select lamthem.list_recruitment(p_owner, p_before, p_before_id);
+$$;
+
+create function public.lamthem_get_recruitment(p_owner uuid, p_job_id uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select lamthem.get_recruitment(p_owner, p_job_id);
+$$;
+
+create function public.lamthem_save_recruitment(p_owner uuid, p_job_id uuid, p_revision integer, p_key uuid, p_input jsonb, p_confirm boolean)
+returns jsonb language sql security invoker set search_path = '' as $$
+  select lamthem.save_recruitment(p_owner, p_job_id, p_revision, p_key, p_input, p_confirm);
+$$;
+
+create function public.lamthem_use_request_assist(p_owner uuid, p_daily_limit integer)
+returns boolean language sql security invoker set search_path = '' as $$
+  select lamthem.use_request_assist(p_owner, p_daily_limit);
+$$;
+
 revoke all on function lamthem.recruitment_actor(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.lamthem_recruitment_catalogue(uuid),
-  public.lamthem_list_recruitment(uuid, timestamptz, uuid), public.lamthem_get_recruitment(uuid, uuid),
+  lamthem.recruitment_catalogue(uuid),
+  public.lamthem_list_recruitment(uuid, timestamptz, uuid),
+  lamthem.list_recruitment(uuid, timestamptz, uuid),
+  public.lamthem_get_recruitment(uuid, uuid),
+  lamthem.get_recruitment(uuid, uuid),
   public.lamthem_save_recruitment(uuid, uuid, integer, uuid, jsonb, boolean),
-  public.lamthem_use_request_assist(uuid, integer) from public, anon, authenticated, service_role;
+  lamthem.save_recruitment(uuid, uuid, integer, uuid, jsonb, boolean),
+  public.lamthem_use_request_assist(uuid, integer),
+  lamthem.use_request_assist(uuid, integer) from public, anon, authenticated, service_role;
 grant execute on function public.lamthem_recruitment_catalogue(uuid),
-  public.lamthem_list_recruitment(uuid, timestamptz, uuid), public.lamthem_get_recruitment(uuid, uuid),
+  lamthem.recruitment_catalogue(uuid),
+  public.lamthem_list_recruitment(uuid, timestamptz, uuid),
+  lamthem.list_recruitment(uuid, timestamptz, uuid),
+  public.lamthem_get_recruitment(uuid, uuid),
+  lamthem.get_recruitment(uuid, uuid),
   public.lamthem_save_recruitment(uuid, uuid, integer, uuid, jsonb, boolean),
-  public.lamthem_use_request_assist(uuid, integer) to authenticated;
+  lamthem.save_recruitment(uuid, uuid, integer, uuid, jsonb, boolean),
+  public.lamthem_use_request_assist(uuid, integer),
+  lamthem.use_request_assist(uuid, integer) to authenticated;
 
 -- The only pre-existing relations referenced are Làm Thêm relations.
 lock table lamthem.profiles, lamthem.activities in share row exclusive mode nowait;

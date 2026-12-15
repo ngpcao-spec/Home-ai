@@ -16,6 +16,12 @@ begin
     where n.nspname = 'lamthem' and c.relname in ('jobs','job_slots','job_locations','request_assist_usage')
       and c.relrowsecurity and c.relforcerowsecurity
   ) <> 4 then raise exception 'RLS must be enabled and forced on all recruitment tables'; end if;
+  if exists (
+    select from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and p.proname in ('lamthem_get_recruitment','lamthem_save_recruitment','lamthem_recruitment_catalogue',
+        'lamthem_list_recruitment','lamthem_use_request_assist')
+  ) then raise exception 'The exposed recruitment wrappers must use invoker privileges'; end if;
   if has_table_privilege('authenticated', 'lamthem.job_locations', 'SELECT')
     or has_table_privilege('authenticated', 'lamthem.jobs', 'UPDATE')
     or has_function_privilege('anon', 'public.lamthem_get_recruitment(uuid,uuid)', 'EXECUTE')
@@ -38,21 +44,29 @@ declare
   confirm_key uuid := gen_random_uuid();
   tomorrow date := (statement_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date + 1;
   slots jsonb := jsonb_build_array(jsonb_build_object('day',tomorrow,'start','18:00','end','22:00'));
-  draft jsonb := '{"description":"Cần 2 bạn phục vụ","slots":[{"day":"","start":"","end":""}]}';
+  draft jsonb := '{"description":"Cần 2 bạn phục vụ","duration_hint_minutes":180,"slots":[{"day":"","start":"","end":""}]}';
   valid jsonb := jsonb_build_object('description','Cần 2 bạn phục vụ','activity_code','restaurant_service',
-    'headcount',2,'timing','instant','slots',slots,'address','PRIVATE_314','area','Nha Trang',
+    'headcount',2,'timing','planned','slots',slots,'address','PRIVATE_314','area','Nha Trang',
     'address_alias','Test Alias','pay_type','hourly','pay_vnd_per_person','35000','requirements','Đồng phục');
   saved jsonb;
   bad jsonb;
 begin
   saved := public.lamthem_save_recruitment(actor,work_id,0,draft_key,draft,false);
   if saved->>'state' <> 'draft' or saved->>'pay_vnd_per_person' <> '' or saved->'slots' is distinct from draft->'slots'
+    or saved->>'duration_hint_minutes' <> '180'
     or public.lamthem_save_recruitment(actor,work_id,0,draft_key,draft,false) <> saved then
     raise exception 'Incomplete draft and idempotent replay failed';
   end if;
 
+  begin
+    perform public.lamthem_save_recruitment(actor,work_id,1,gen_random_uuid(),valid || '{"timing":"instant"}',false);
+    raise exception 'Tomorrow stored as immediate';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'LAMTHEM_RECRUITMENT_INSTANT_DATE' then raise; end if;
+  end;
   foreach bad in array array[
     draft,
+    valid || '{"timing":"instant"}',
     valid || '{"headcount":0}', valid || '{"headcount":2147483648}',
     valid || '{"pay_vnd_per_person":"-100"}', valid || '{"pay_vnd_per_person":"9223372036854775808"}',
     valid || '{"activity_code":"not_in_catalogue"}', valid || '{"address":{}}',
@@ -68,7 +82,7 @@ begin
   end loop;
 
   saved := public.lamthem_save_recruitment(actor,work_id,1,confirm_key,valid,true);
-  if saved->>'state' <> 'confirmed' or (saved->>'revision')::integer <> 2 or saved->>'address' <> 'PRIVATE_314'
+  if saved->>'state' <> 'confirmed' or saved->>'duration_hint_minutes' is not null or (saved->>'revision')::integer <> 2 or saved->>'address' <> 'PRIVATE_314'
     or saved->>'requirements' <> 'Đồng phục'
     or saved->'totals' is distinct from '{"minutes":240, "per_person_vnd":"140000", "budget_vnd":"280000", "hourly_equivalent_vnd":"35000"}'::jsonb
     or public.lamthem_save_recruitment(actor,work_id,1,confirm_key,valid,true) <> saved then

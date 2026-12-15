@@ -20,7 +20,8 @@ function snapshot(draft, form) {
     start: form.elements['start-' + index].value,
     end: form.elements['end-' + index].value,
   }));
-  return { ...draft, ...fieldsNow, slots };
+  const durationHint = fieldsNow.description === draft.description ? draft.duration_hint_minutes : null;
+  return { ...draft, ...fieldsNow, slots, duration_hint_minutes: durationHint };
 }
 
 function suggestedFields(request, suggestion, metadata) {
@@ -37,6 +38,9 @@ function suggestedFields(request, suggestion, metadata) {
   if (!changed.slots.some(slot => slot.day || slot.start || slot.end)) {
     const slots = suggestion.slots.map(item => civilSlot(item.start, item.end)).filter(Boolean);
     if (slots.length) changed.slots = slots;
+    else if (suggestion.slot_hints?.length) changed.slots = suggestion.slot_hints;
+    if (!changed.timing && changed.slots.some(slot => slot.day > todayInVietnam())) changed.timing = 'planned';
+    if (suggestion.duration_hint_minutes) changed.duration_hint_minutes = suggestion.duration_hint_minutes;
   }
   if (!changed.address && !changed.address_alias) {
     const location = metadata.locations.find(item => item.alias === suggestion.address_alias);
@@ -45,6 +49,10 @@ function suggestedFields(request, suggestion, metadata) {
       changed.address_alias = location.alias;
       if (!changed.area) changed.area = location.area;
     }
+  }
+  if (!changed.area && suggestion.area) changed.area = suggestion.area;
+  if (!changed.requirements && suggestion.requirements?.length) {
+    changed.requirements = suggestion.requirements.join('\n').slice(0, 1000);
   }
   if (!changed.notes) changed.notes = suggestion.notes.join('\n').slice(0, 1000);
   return changed;
@@ -158,7 +166,10 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, en
         : error?.code === '22023'
           ? 'Không thể lưu. Hãy kiểm tra lại hoạt động, ngày giờ và tiền công.'
           : 'Không thể lưu yêu cầu. Vui lòng thử lại.';
-      errorMessage(connectionMessage(error, fallback), form);
+      const message = error?.message === 'LAMTHEM_RECRUITMENT_INSTANT_DATE'
+        ? 'Chỉ dùng Cần người ngay cho khung giờ bắt đầu hôm nay theo giờ Việt Nam.'
+        : fallback;
+      errorMessage(connectionMessage(error, message), form);
     } finally {
       value.busy = false;
       controls.forEach(element => { element.disabled = false; });
@@ -167,6 +178,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, en
   }
 
   async function analyse(value, button) {
+    if (value.assistancePending) return;
     const draft = readForm(value);
     const form = view('edit');
     if (!draft.description.trim()) {
@@ -175,6 +187,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, en
     }
     const note = form.querySelector('[data-recruitment-status]');
     note.textContent = 'Đang đọc nội dung…';
+    value.assistancePending = true;
     button.disabled = true;
     try {
       const { suggestion } = await repository().parse(value.owner, draft.description);
@@ -197,6 +210,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, en
           : 'Chưa thể nhận gợi ý. Bạn vẫn có thể nhập bằng tay.';
       }
     } finally {
+      value.assistancePending = false;
       button.disabled = false;
     }
   }
@@ -313,7 +327,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, en
     const form = view('edit');
     if (!editor || !form?.contains(event.target)) return;
     const draft = snapshot(editor.draft, form);
-    form.querySelector('[data-recruitment-budget]').innerHTML = recruitmentBudget(draft);
+    form.querySelector('[data-recruitment-budget]').innerHTML = recruitmentBudget(draft, { estimate: true });
     form.querySelector('[data-recruitment-pay-label]').textContent = draft.pay_type === 'hourly'
       ? 'Mức lương (₫/giờ)' : 'Mức lương mỗi người (₫)';
     event.target.removeAttribute('aria-invalid');

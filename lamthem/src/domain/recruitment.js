@@ -1,4 +1,4 @@
-import { isDay, isTime, shiftDays, timeInVietnam, todayInVietnam, vietnamInstant } from './calendar.js';
+import { isDay, isTime, minutesOf, shiftDays, timeInVietnam, todayInVietnam, vietnamInstant } from './calendar.js';
 
 const maxHeadcount = 2_147_483_647;
 export const EMPTY_REQUEST_SLOT = { day: '', start: '', end: '' };
@@ -9,7 +9,7 @@ export function newRecruitment(description = '') {
     id: crypto.randomUUID(), revision: 0, state: 'draft',
     description, activity_code: '', headcount: '', timing: '', slots: [{ ...EMPTY_REQUEST_SLOT }],
     address: '', area: '', address_alias: '', pay_type: '', pay_vnd_per_person: '',
-    requirements: '', notes: '', selection_mode: '',
+    requirements: '', notes: '', selection_mode: '', duration_hint_minutes: null,
   };
 }
 
@@ -38,20 +38,39 @@ function roundRatio(numerator, denominator) {
   return (numerator + denominator / 2n) / denominator;
 }
 
-export function recruitmentTotals(request) {
+function estimatedMinutes(request) {
+  const minutes = request.slots.map(({ start, end }) => {
+    if (!isTime(start) || !isTime(end) || start === end) return 0;
+    const finish = end === '00:00' ? 24 * 60 : minutesOf(end);
+    return Math.max(0, finish - minutesOf(start));
+  });
+  if (minutes.length && minutes.every(Boolean)) return minutes.reduce((sum, part) => sum + part, 0);
+
+  const hint = request.duration_hint_minutes;
+  if (request.slots.length === 1 && !request.slots[0].start && !request.slots[0].end
+    && Number.isSafeInteger(hint) && hint > 0) return hint;
+  return 0;
+}
+
+export function recruitmentTotals(request, { estimate = false } = {}) {
   const ranges = rangesOf(request.slots);
   const amount = recruitmentAmount(request.pay_vnd_per_person);
   const people = Number(request.headcount);
-  if (!ranges.length || ranges.length !== request.slots.length || !amount
+  if (!amount
     || !Number.isSafeInteger(people) || people < 1 || people > maxHeadcount
     || !['hourly', 'fixed'].includes(request.pay_type)) return null;
 
-  const minutes = ranges.reduce((total, range) => total + (range.end - range.start) / 60_000, 0);
+  const complete = ranges.length > 0 && ranges.length === request.slots.length;
+  const minutes = complete
+    ? ranges.reduce((total, range) => total + (range.end - range.start) / 60_000, 0)
+    : estimate ? estimatedMinutes(request) : 0;
+  if (!minutes) return null;
   const hourly = request.pay_type === 'hourly';
   const perPerson = hourly ? roundRatio(BigInt(minutes) * amount, 60n) : amount;
   return {
     minutes, perPerson, total: perPerson * BigInt(people),
     hourlyEquivalent: hourly ? amount : roundRatio(amount * 60n, BigInt(minutes)),
+    ...(!complete && { estimated: true }),
   };
 }
 
@@ -65,6 +84,10 @@ export function validateRecruitment(request, { confirm = false, now = Date.now()
     errors.headcount = 'Hãy nhập số người nguyên lớn hơn 0.';
   }
   if ((confirm || timing) && !['instant', 'planned'].includes(timing)) errors.timing = 'Hãy chọn thời điểm làm việc.';
+  const today = todayInVietnam(new Date(now));
+  if (timing === 'instant' && slots.some(slot => isDay(slot.day) && slot.day !== today)) {
+    errors.timing = 'Cần người ngay chỉ áp dụng cho các khung giờ bắt đầu hôm nay theo giờ Việt Nam. Hãy chọn Lên lịch trước.';
+  }
   if (!slots.length) errors.slots = 'Hãy thêm ít nhất một khung giờ.';
   for (const [index, slot] of slots.entries()) {
     const range = slotInstants(slot);
@@ -97,6 +120,7 @@ export function recruitmentPayload(request) {
   return {
     description, activity_code, timing, slots, address, area, address_alias, pay_type, requirements, notes, selection_mode,
     headcount: request.headcount ? Number(request.headcount) : null,
+    duration_hint_minutes: request.duration_hint_minutes ?? null,
     pay_vnd_per_person: recruitmentAmount(request.pay_vnd_per_person)?.toString() ?? null,
   };
 }

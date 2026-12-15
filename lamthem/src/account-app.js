@@ -240,7 +240,7 @@ const recruitmentEditor = createRecruitmentEditor({
     if (homeRequest) homeRequest.value = '';
     requestsList = newRequestsList();
     if (screen === 'jobs' && jobsTab === 'posted') void loadRequests();
-    announce(confirmed ? 'Đã xác nhận yêu cầu tuyển người.' : 'Đã lưu bản nháp.');
+    announce(confirmed ? 'Đã lưu yêu cầu riêng tư. Chưa tìm người.' : 'Đã lưu bản nháp.');
   },
 });
 
