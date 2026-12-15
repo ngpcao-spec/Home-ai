@@ -3,7 +3,7 @@ import config from './auth-config.js';
 import { icon } from './components/icons.js';
 import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
 import { shiftDays, shiftMonths, todayInVietnam } from './domain/calendar.js';
-import { accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
+import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
 import { renderHome, renderReadyCard } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
@@ -252,6 +252,43 @@ const referenceEditor = createReferenceLocationEditor({
   sheet, body: sheetBody, showSheet, repository: () => matching, owner: () => userId,
 });
 
+const favoritesTitle = 'Người yêu thích';
+async function loadFavorites() {
+  const owner = userId;
+  showSheet(favoritesTitle, '<p role="status" data-favorites-loading>Đang tải danh sách yêu thích…</p>');
+  const loading = sheetBody.querySelector('[data-favorites-loading]');
+  const current = () => sheet.open && owner === userId && sheetBody.contains(loading);
+  try {
+    const { items } = await matching.favorites(owner);
+    if (current()) showSheet(favoritesTitle, accountFavorites(items));
+  } catch {
+    if (current()) showSheet(favoritesTitle, '<p role="alert">Chưa thể tải danh sách yêu thích.</p>'
+      + '<button class="button outline" type="button" data-action="profile-section" data-value="favorites">Thử lại</button>');
+  }
+}
+
+async function removeFavorite(button) {
+  const owner = userId;
+  const view = button.closest('[data-account-favorites]');
+  if (!view || button.disabled) return;
+  const current = () => sheet.open && owner === userId && sheetBody.contains(view);
+  const message = view.querySelector('[role="status"]');
+  message.textContent = '';
+  button.disabled = true;
+  try {
+    await matching.setFavorite(owner, null, button.dataset.value, false);
+    if (!current()) return;
+    button.closest('li').remove();
+    const first = view.querySelector('button');
+    if (first) first.focus();
+    else showSheet(favoritesTitle, accountFavorites([]));
+  } catch {
+    if (current()) message.textContent = 'Chưa thể bỏ yêu thích. Vui lòng thử lại.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 renderNavigation(navigation);
 closeButton.innerHTML = icon('close');
 headerActions.innerHTML = `<button class="icon-button notification-button" type="button"
@@ -498,6 +535,7 @@ const actions = {
   'sign-out': () => void signOut(),
   'retry-profile': () => void loadProfile(true),
   'match-reference': () => void referenceEditor.open(),
+  'remove-match-favorite': button => void removeFavorite(button),
   'reload-profile': async () => {
     const form = sheetBody.querySelector('form');
     const loaded = await loadProfile(true);
@@ -509,6 +547,10 @@ const actions = {
     const section = button.dataset.value;
     if (section === 'rates') {
       void workerEditor.open(userId);
+      return;
+    }
+    if (section === 'favorites') {
+      void loadFavorites();
       return;
     }
     if (settingsToFocus[section]) {

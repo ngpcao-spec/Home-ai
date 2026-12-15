@@ -2,7 +2,7 @@ begin;
 
 set local lock_timeout = '250ms';
 
--- Private projections. Booking, reputation and favorites writers belong to their own phases.
+-- Private matching data. Booking and reputation writers belong to their own phases.
 create table lamthem.match_reference_locations (
   worker_id uuid primary key,
   address_label text not null check (char_length(trim(address_label)) between 1 and 240),
@@ -149,10 +149,69 @@ returns jsonb language sql security invoker set search_path = '' as $$
   select lamthem.set_match_job_location(p_owner,p_job_id,p_revision,p_latitude,p_longitude)
 $$;
 
+create function lamthem.match_candidate_key(p_context uuid, p_worker uuid)
+returns text language sql immutable strict set search_path = '' as $$
+  select encode(sha256(convert_to(p_context::text || ':' || p_worker::text,'UTF8')),'hex')
+$$;
+
+create function lamthem.list_match_favorites(p_owner uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  saved jsonb;
+begin
+  perform lamthem.recruitment_actor(p_owner);
+  select jsonb_agg(jsonb_build_object('id',lamthem.match_candidate_key(p_owner,f.worker_id),
+    'name',p.display_name) order by p.display_name,f.worker_id)
+  into saved from lamthem.match_favorites f join lamthem.profiles p on p.user_id = f.worker_id
+  where f.requester_id = p_owner;
+  return jsonb_build_object('owner',p_owner,'items',coalesce(saved,'[]'::jsonb));
+end $$;
+
+create function lamthem.set_match_favorite(p_owner uuid, p_job_id uuid, p_candidate text, p_favorite boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  job_activity uuid;
+  candidate_id uuid;
+begin
+  perform lamthem.recruitment_actor(p_owner);
+  if p_candidate is null or p_candidate !~ '^[0-9a-f]{64}$' or p_favorite is null
+    or (p_favorite and p_job_id is null) then
+    raise exception 'LAMTHEM_MATCH_FAVORITE_INVALID' using errcode = '22023';
+  end if;
+
+  if p_job_id is not null then
+    select j.activity_id into job_activity from lamthem.jobs j
+      where j.id = p_job_id and j.requester_id = p_owner and j.state = 'confirmed';
+    if not found then raise exception 'LAMTHEM_MATCH_FORBIDDEN' using errcode = '42501'; end if;
+  end if;
+
+  if p_favorite then
+    select w.worker_id into candidate_id from lamthem.worker_activities w
+      where w.activity_id = job_activity and w.active and w.worker_id <> p_owner
+        and lamthem.match_candidate_key(p_job_id,w.worker_id) = p_candidate;
+    if not found then raise exception 'LAMTHEM_MATCH_FORBIDDEN' using errcode = '42501'; end if;
+    insert into lamthem.match_favorites (requester_id,worker_id) values (p_owner,candidate_id) on conflict do nothing;
+  else
+    delete from lamthem.match_favorites f where f.requester_id = p_owner
+      and lamthem.match_candidate_key(coalesce(p_job_id,p_owner),f.worker_id) = p_candidate;
+  end if;
+  return jsonb_build_object('owner',p_owner,'favorite',p_favorite);
+end $$;
+
+create function public.lamthem_match_favorites(p_owner uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select lamthem.list_match_favorites(p_owner)
+$$;
+
+create function public.lamthem_set_match_favorite(p_owner uuid, p_job_id uuid, p_candidate text, p_favorite boolean)
+returns jsonb language sql security invoker set search_path = '' as $$
+  select lamthem.set_match_favorite(p_owner,p_job_id,p_candidate,p_favorite)
+$$;
+
 -- The Edge function is the sole reader. It authenticates the requester before passing p_actor
 -- and strips route coordinates from the result. Compare every slot within a single statement snapshot.
 create function lamthem.match_snapshot(p_actor uuid, p_job_id uuid, p_radius text, p_mode text,
-  p_expand_favorites boolean, p_favorites_ready boolean, p_now timestamptz)
+  p_expand_favorites boolean, p_now timestamptz)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   request_row lamthem.jobs%rowtype;
@@ -203,9 +262,6 @@ begin
     or p_radius is null or p_radius not in ('1000','3000','5000','10000','15000','20000','nha_trang') then
     raise exception 'LAMTHEM_MATCH_CRITERIA_INVALID' using errcode = '22023';
   end if;
-  if chosen_mode = 'favorites' and not p_expand_favorites and not p_favorites_ready then
-    return jsonb_build_object('status','favorites_unavailable');
-  end if;
   select * into mission_point from lamthem.match_job_locations where job_id = p_job_id and job_revision = request_row.version;
   if not found then return jsonb_build_object('status','job_location_required'); end if;
   if p_radius = 'nha_trang' then
@@ -221,7 +277,8 @@ begin
   with slots as materialized (
     select starts_at, ends_at, lag(ends_at) over (order by starts_at) as previous_end,
       lead(starts_at) over (order by starts_at) as next_start,
-      starts_at at time zone 'Asia/Ho_Chi_Minh' as local_start, ends_at at time zone 'Asia/Ho_Chi_Minh' as local_end
+      starts_at at time zone 'Asia/Ho_Chi_Minh' as local_start, ends_at at time zone 'Asia/Ho_Chi_Minh' as local_end,
+      row_number() over (partition by (starts_at at time zone 'Asia/Ho_Chi_Minh')::date order by starts_at) = 1 as first_of_day
     from lamthem.job_slots s where s.job_id = p_job_id
   ), declared_activity as materialized (
     select w.worker_id, w.min_hourly_vnd from lamthem.worker_activities w
@@ -286,13 +343,14 @@ begin
     where b.ends_at > p_now
     group by b.worker_id
   ), booking_routes as materialized (
-    select w.worker_id, trips.legs from booking_context w cross join lateral (
-      select jsonb_agg(leg order by departure, direction) as legs from (
+    select w.worker_id, trips.legs, trips.known_departures from booking_context w cross join lateral (
+      select jsonb_agg(leg order by departure, direction) as legs,
+        count(*) filter (where first_arrival) as known_departures from (
         select jsonb_build_object('from',case when location.job_id is not null then jsonb_build_array(location.longitude,location.latitude) end,
           'to',jsonb_build_array(mission_point.longitude,mission_point.latitude),
           'departure',b.ends_at,'deadline',s.starts_at,'depart_now',false,'direction','inbound',
           'show_eta',s.starts_at = first_start) as leg,
-          b.ends_at as departure, 'inbound'::text as direction
+          b.ends_at as departure, 'inbound'::text as direction, s.first_of_day as first_arrival
         from slots s join lateral (
           select b.* from lamthem.match_bookings b where b.worker_id = w.worker_id and b.ends_at > p_now
             and b.ends_at <= s.starts_at and (s.previous_end is null or b.ends_at > s.previous_end)
@@ -304,7 +362,7 @@ begin
         select jsonb_build_object('from',jsonb_build_array(mission_point.longitude,mission_point.latitude),
           'to',case when location.job_id is not null then jsonb_build_array(location.longitude,location.latitude) end,
           'departure',s.ends_at,'deadline',b.starts_at,'depart_now',false,'direction','outbound','show_eta',false),
-          s.ends_at, 'outbound'
+          s.ends_at, 'outbound', false
         from slots s join lateral (
           select b.* from lamthem.match_bookings b where b.worker_id = w.worker_id and b.starts_at >= s.ends_at
             and (s.next_start is null or b.starts_at < s.next_start)
@@ -319,7 +377,9 @@ begin
       then jsonb_build_array(jsonb_build_object('from',jsonb_build_array(w.longitude,w.latitude),
         'to',jsonb_build_array(mission_point.longitude,mission_point.latitude),'departure',p_now,
         'deadline',first_start,'depart_now',true,'direction','inbound','show_eta',true))
-      else '[]'::jsonb end) || coalesce(trips.legs,'[]'::jsonb) as legs
+      else '[]'::jsonb end) || coalesce(trips.legs,'[]'::jsonb) as legs,
+      request_row.timing = 'planned' and coalesce(trips.known_departures,0) <
+        (select count(*) from slots where first_of_day) as departure_pending
     from accepted_requirements w
     left join booking_context booked on booked.worker_id = w.worker_id
     left join booking_routes trips on trips.worker_id = w.worker_id
@@ -334,31 +394,37 @@ begin
       'requirements_failed',(select count(*) from checked_requirements where requirements_satisfied is false),
       'requirements_unknown',(select count(*) from checked_requirements where requirements_satisfied is null)),
     'candidates',coalesce((select jsonb_agg(jsonb_build_object(
-        'id',encode(sha256(convert_to(p_job_id::text || ':' || w.worker_id::text,'UTF8')),'hex'),
+        'id',lamthem.match_candidate_key(p_job_id,w.worker_id),
         'name', w.display_name,'avatar',w.avatar_url,'rating',w.worker_average,'review_count',w.worker_review_count,
-        'distance_m',(round(w.meters / 500.0) * 500)::int,'favorite',w.favorite,'legs',w.legs)
+        'distance_m',(round(w.meters / 500.0) * 500)::int,'favorite',w.favorite,
+        'departure_pending',w.departure_pending,'legs',w.legs)
       order by w.worker_average desc nulls last, w.worker_id) from ordered_candidates w), '[]'::jsonb))
   into results;
   return results || jsonb_build_object('sql_ms',round(extract(epoch from clock_timestamp() - query_started)*1000,2));
 end $$;
 
 create function public.lamthem_match_snapshot(p_actor uuid, p_job_id uuid, p_radius text, p_mode text,
-  p_expand_favorites boolean, p_favorites_ready boolean)
+  p_expand_favorites boolean)
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select lamthem.match_snapshot(p_actor,p_job_id,p_radius,p_mode,p_expand_favorites,p_favorites_ready,statement_timestamp())
+  select lamthem.match_snapshot(p_actor,p_job_id,p_radius,p_mode,p_expand_favorites,statement_timestamp())
 $$;
 
-revoke all on function lamthem.match_snapshot(uuid,uuid,text,text,boolean,boolean,timestamptz),
-  public.lamthem_match_snapshot(uuid,uuid,text,text,boolean,boolean),
+revoke all on function lamthem.match_snapshot(uuid,uuid,text,text,boolean,timestamptz),
+  public.lamthem_match_snapshot(uuid,uuid,text,text,boolean),
   lamthem.set_match_job_location(uuid,uuid,integer,double precision,double precision),
   public.lamthem_set_match_job_location(uuid,uuid,integer,double precision,double precision),
   public.lamthem_match_reference(uuid),
-  public.lamthem_set_match_reference(uuid,text,double precision,double precision) from public, anon, authenticated, service_role;
-grant execute on function public.lamthem_match_snapshot(uuid,uuid,text,text,boolean,boolean) to service_role;
+  public.lamthem_set_match_reference(uuid,text,double precision,double precision),
+  lamthem.match_candidate_key(uuid,uuid), lamthem.list_match_favorites(uuid), public.lamthem_match_favorites(uuid),
+  lamthem.set_match_favorite(uuid,uuid,text,boolean),
+  public.lamthem_set_match_favorite(uuid,uuid,text,boolean) from public, anon, authenticated, service_role;
+grant execute on function public.lamthem_match_snapshot(uuid,uuid,text,text,boolean) to service_role;
 grant execute on function lamthem.set_match_job_location(uuid,uuid,integer,double precision,double precision),
   public.lamthem_set_match_job_location(uuid,uuid,integer,double precision,double precision),
   public.lamthem_match_reference(uuid),
-  public.lamthem_set_match_reference(uuid,text,double precision,double precision) to authenticated;
+  public.lamthem_set_match_reference(uuid,text,double precision,double precision),
+  lamthem.list_match_favorites(uuid), public.lamthem_match_favorites(uuid),
+  lamthem.set_match_favorite(uuid,uuid,text,boolean), public.lamthem_set_match_favorite(uuid,uuid,text,boolean) to authenticated;
 
 lock table only lamthem.profiles, only lamthem.jobs in share row exclusive mode nowait;
 alter table lamthem.match_reference_locations add foreign key (worker_id) references lamthem.profiles(user_id) on delete cascade;

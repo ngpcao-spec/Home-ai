@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { automaticSelection, decideWorkers, pageSize } from '../supabase/functions/lamthem-match-workers/matching.js';
 import { createAmazonMatchingRouter } from '../supabase/functions/lamthem-match-workers/routing.js';
 import { createMatchingHandler } from '../supabase/functions/lamthem-match-workers/handler.js';
+import { accountFavorites } from '../lamthem/src/screens/account.js';
 import { renderMatching } from '../lamthem/src/screens/recruitment-matching.js';
+import { createMatchingRepository } from '../lamthem/src/services/matching-repository.js';
 
 const now = () => Date.parse('2027-01-04T16:00:00+07:00');
 const target = [109.193, 12.244];
@@ -14,7 +16,7 @@ const trip = (from, to, direction = 'inbound', allowance = 120, departNow = true
   from, to, direction, departure: new Date(now()).toISOString(), deadline: new Date(now() + 1000 * allowance).toISOString(),
   depart_now: departNow, show_eta: direction === 'inbound',
 });
-const worker = (id, rating, legs = []) => ({
+const worker = (id, rating, legs = [trip(target,target,'outbound',120,false)]) => ({
   id, rating, legs, name: id, avatar: null, review_count: rating === null ? 0 : 10, distance_m: 1500, favorite: false,
 });
 const snapshot = (candidates, mode = 'manual', remaining = 2, counts = {}) => ({
@@ -54,7 +56,7 @@ test('only measured route times are compared and a missing route remains unverif
   assert.equal(result.unverified.routes, 1);
   assert.equal(metrics.route_conflict, 1);
   assert.equal(seen.length, 2);
-  assert.doesNotMatch(JSON.stringify(result), /109\.|latitude|longitude|deadline|departure|"legs"/);
+  assert.doesNotMatch(JSON.stringify(result), /109\.|"(?:latitude|longitude|deadline|departure|legs)"/);
 });
 
 test('an outage returns a partial result with no fictitious travel time', async () => {
@@ -65,6 +67,26 @@ test('an outage returns a partial result with no fictitious travel time', async 
   assert.deepEqual(result.candidates.map(candidate => [candidate.id,candidate.eta_seconds]),[['planned',null]]);
   assert.equal(result.unverified.routes,1);
   assert.deepEqual([metrics.route_requests,metrics.route_pairs],[1,1]);
+});
+
+test('a missing planned departure or an invalid time leaves the candidate unverified', async () => {
+  const pending = { ...worker('day without departure',5,[trip(far,target)]), departure_pending:true };
+  const invalid = worker('invalid deadline',4.9,[{ ...trip(far,target), deadline:'invalid' }]);
+  const invalidStart = worker('invalid departure',4.8,[{ ...trip(far,target,'inbound',120,false), departure:null }]);
+  const noLegs = worker('missing itinerary',4.7,[]);
+  const known = worker('known itinerary',4.6,[trip(near,target,'inbound',120,false)]);
+  const routing = { async estimate(queries) {
+    assert.equal(queries.length,1);
+    assert.deepEqual(queries[0].from,near);
+    return { seconds:new Map([[queries[0].key,90]]),requests:1,pairs:1 };
+  } };
+  const { result, metrics } = await calc(snapshot([pending,invalid,invalidStart,noLegs,known],'auto'),routing);
+  assert.deepEqual(result.candidates.map(item => [item.id,item.eta_seconds,item.planned_selection]),[['known itinerary',90,true]]);
+  assert.equal(result.planned_count,1);
+  assert.equal(result.unverified.departures,1);
+  assert.equal(result.unverified.routes,3);
+  assert.equal(metrics.route_unverified,4);
+  assert.equal(metrics.route_pairs,1);
 });
 
 test('matrix batching deduplicates pairs and separates directions and departure dates', async () => {
@@ -137,6 +159,8 @@ test('matching Edge authenticates before one server-only RPC and keeps its paylo
     assert.equal(init.headers.Authorization,'Bearer server-fixture');
     const input = JSON.parse(init.body);
     assert.equal(input.p_actor,owner);
+    assert.equal(input.p_expand_favorites,false);
+    assert.equal(Object.hasOwn(input,'p_favorites_ready'),false);
     if (input.p_job_id !== job) return Response.json({code:'42501'},{status:403});
     const candidate = { ...worker('Only display fields',4.9), phone:'not-for-browser', address:'private-address', calendar:'private-shifts' };
     return Response.json(snapshot([candidate,worker('requires-route',4.8,[trip(near,target)])]));
@@ -167,11 +191,37 @@ test('matching view distinguishes a newcomer, incomplete results and explicit fa
   assert.match(markup,/Cần xác nhận yêu cầu bắt buộc/);
   assert.match(markup,/Tìm ngoài danh sách yêu thích/);
   assert.match(markup,/&lt;bad&gt;/);
+  assert.match(markup,/aria-pressed="false" aria-label="Thêm vào yêu thích &lt;bad&gt;"/);
   assert.doesNotMatch(markup,/Địa chỉ riêng|<bad>|Gửi lời mời/);
-  assert.match(renderMatching({...state,result:{status:'favorites_unavailable'}}),/chưa được kết nối/);
-  assert.match(renderMatching({...state,result:{...found.result,eligible_count:0,candidates:[]}}),/Chưa tìm được người/);
-  const withRoute = { ...found.result, candidates: [{ ...found.result.candidates[0], distance_m: 0, eta_seconds: 240 }] };
+  const noCandidates = { ...found.result, eligible_count:0, candidates:[] };
+  assert.match(renderMatching({ ...state, result:noCandidates }),/Chưa xác nhận được người/);
+  assert.match(renderMatching({ ...state, result:{ ...noCandidates, unverified:{} } }),/Chưa tìm được người/);
+  const withRoute = { ...found.result, candidates: [{ ...found.result.candidates[0], distance_m: 0, eta_seconds: 240, favorite: true }] };
   const routeMarkup = renderMatching({ ...state, result: withRoute });
   assert.match(routeMarkup,/Đường chim bay dưới 0,5 km/);
   assert.match(routeMarkup,/Đi đường khoảng 4 phút/);
+  assert.match(routeMarkup,/aria-pressed="true" aria-label="Bỏ yêu thích &lt;bad&gt;"/);
+  const awaitingDeparture = { ...found.result, unverified: { ...found.result.unverified, departures: 1 } };
+  assert.match(renderMatching({ ...state, result: awaitingDeparture }),/Chưa có mốc khởi hành để xác minh/);
+});
+
+test('favorites use authenticated, owner-checked RPCs and render escaped controls', async () => {
+  const favorite = { id: 'a'.repeat(64), name: 'Ân <svg>' };
+  const calls = [];
+  const repository = createMatchingRepository({ async rpc(name, input) {
+    calls.push([name,input]);
+    return { data: { owner, items: [favorite], favorite: input.p_favorite }, error: null };
+  } });
+  assert.deepEqual((await repository.favorites(owner)).items,[favorite]);
+  await repository.setFavorite(owner,job,favorite.id,true);
+  await repository.setFavorite(owner,null,favorite.id,false);
+  assert.deepEqual(calls,[
+    ['lamthem_match_favorites',{p_owner:owner}],
+    ['lamthem_set_match_favorite',{p_owner:owner,p_job_id:job,p_candidate:favorite.id,p_favorite:true}],
+    ['lamthem_set_match_favorite',{p_owner:owner,p_job_id:null,p_candidate:favorite.id,p_favorite:false}],
+  ]);
+  await assert.rejects(repository.favorites(other),/INVALID_MATCH_OWNER/);
+  assert.match(accountFavorites([favorite]),/Bỏ yêu thích Ân &lt;svg&gt;/);
+  assert.doesNotMatch(accountFavorites([favorite]),/<svg>/);
+  assert.match(accountFavorites([]),/Chưa có người yêu thích/);
 });

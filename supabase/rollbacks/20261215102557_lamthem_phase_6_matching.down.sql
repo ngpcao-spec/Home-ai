@@ -15,8 +15,13 @@ begin
   end if;
 end $$;
 
-drop function public.lamthem_match_snapshot(uuid,uuid,text,text,boolean,boolean);
-drop function lamthem.match_snapshot(uuid,uuid,text,text,boolean,boolean,timestamptz);
+drop function public.lamthem_match_snapshot(uuid,uuid,text,text,boolean);
+drop function lamthem.match_snapshot(uuid,uuid,text,text,boolean,timestamptz);
+drop function public.lamthem_set_match_favorite(uuid,uuid,text,boolean);
+drop function public.lamthem_match_favorites(uuid);
+drop function lamthem.set_match_favorite(uuid,uuid,text,boolean);
+drop function lamthem.list_match_favorites(uuid);
+drop function lamthem.match_candidate_key(uuid,uuid);
 drop function public.lamthem_set_match_job_location(uuid,uuid,integer,double precision,double precision);
 drop function lamthem.set_match_job_location(uuid,uuid,integer,double precision,double precision);
 drop function public.lamthem_set_match_reference(uuid,text,double precision,double precision);

@@ -112,9 +112,20 @@ export function profileEditForm(profile, focus) {
 export function accountSection(section) {
   const messages = {
     income: 'Chưa có khoản thu nhập nào.',
-    favorites: 'Chưa có người yêu thích.',
     bank: 'Chưa có mã QR ngân hàng.',
     settings: 'Ngôn ngữ · Tiếng Việt',
   };
   return `<p class="account-message">${messages[section]}</p>`;
+}
+
+export function accountFavorites(items) {
+  if (!items.length) return '<p class="account-message">Chưa có người yêu thích.</p>';
+  const rows = items.map(item => {
+    const name = escapeHtml(item.name || 'Ứng viên Làm Thêm');
+    return `<li class="card match-favorite-row"><strong>${name}</strong>
+      <button class="icon-button match-heart" type="button" data-action="remove-match-favorite"
+        data-value="${escapeHtml(item.id)}" aria-label="Bỏ yêu thích ${name}">${icon('heart')}</button></li>`;
+  }).join('');
+  return `<section data-account-favorites><ul class="sheet-form match-favorites-list">${rows}</ul>
+    <p class="form-error" role="status"></p></section>`;
 }

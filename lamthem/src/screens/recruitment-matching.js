@@ -14,7 +14,6 @@ const statusMessages = {
   activity_unavailable: 'Hoạt động này hiện không còn nhận yêu cầu.',
   mixed_timing: 'Chưa hỗ trợ tìm người cho yêu cầu vừa cần ngay, vừa có khung giờ vào ngày khác.',
   started: 'Khung giờ đầu tiên đã bắt đầu. Hãy tạo yêu cầu với thời gian mới.',
-  favorites_unavailable: 'Danh sách yêu thích chưa được kết nối.',
   job_location_required: 'Hãy đến địa chỉ ghi trên yêu cầu rồi xác nhận vị trí nơi làm việc.',
   zone_unavailable: 'Ranh giới Nha Trang chưa được xác nhận. Hãy chọn một bán kính tính bằng kilômét.',
 };
@@ -23,7 +22,7 @@ const action = (id, label, style = 'outline', extra = '') => '<button type="butt
   + '" data-match-action="' + id + '" ' + extra + '>' + label + '</button>';
 
 const photos = /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/;
-function candidateCard(candidate, selected, mode, activity) {
+function candidateCard(candidate, selected, mode, activity, busy) {
   const name = html(candidate.name || 'Ứng viên Làm Thêm');
   const avatar = photos.test(candidate.avatar ?? '') ? '<img src="' + html(candidate.avatar)
     + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '';
@@ -37,10 +36,14 @@ function candidateCard(candidate, selected, mode, activity) {
   const selectedLabel = candidate.planned_selection ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';
   const checkout = mode === 'auto' ? '' : '<label class="match-check"><input type="checkbox" data-match-candidate value="'
     + html(candidate.id) + '" aria-label="Chọn ' + name + '"' + (selected.has(candidate.id) ? ' checked' : '') + '></label>';
+  const favorite = '<button class="icon-button match-heart" type="button" data-match-action="favorite" value="'
+    + html(candidate.id) + '" aria-pressed="' + Boolean(candidate.favorite) + '" aria-label="'
+    + (candidate.favorite ? 'Bỏ yêu thích ' : 'Thêm vào yêu thích ') + name + '"' + (busy ? ' disabled' : '')
+    + '>' + icon('heart') + '</button>';
   return '<article class="card match-candidate"><span class="match-photo">' + icon('person') + avatar + '</span>'
-    + '<div><h3>' + name + (candidate.favorite ? ' <span class="match-heart" role="img" aria-label="Yêu thích">' + icon('heart') + '</span>' : '') + '</h3>'
+    + '<div><h3>' + name + '</h3>'
     + '<p>' + html(activity) + '</p><p>' + rating + '</p><p class="match-distance">' + icon('pin') + ' ' + distance + eta + '</p>'
-    + selectedLabel + '</div>' + checkout + '</article>';
+    + selectedLabel + '</div><div class="match-candidate-actions">' + checkout + favorite + '</div></article>';
 }
 
 function renderResults(result, state) {
@@ -49,21 +52,22 @@ function renderResults(result, state) {
     const locate = result.status === 'job_location_required'
       ? '<p class="match-address">' + html(state.request.address) + '</p>' + action('locate', state.busy ? 'Đang xác định vị trí…' : 'Xác nhận vị trí nơi làm việc', 'outline', state.busy ? 'disabled' : '')
       : '';
-    const expand = result.status === 'favorites_unavailable' ? action('expand', 'Tìm ngoài danh sách yêu thích') : '';
-    return '<div class="card match-notice" role="status"><p>' + html(statusMessages[result.status] || 'Chưa thể tìm người lúc này.') + '</p>' + locate + expand + '</div>';
+    return '<div class="card match-notice" role="status"><p>' + html(statusMessages[result.status] || 'Chưa thể tìm người lúc này.') + '</p>' + locate + '</div>';
   }
   const note = [];
   if (result.unverified.locations) note.push(result.unverified.locations + ' người thiếu vị trí tham chiếu.');
   if (result.unverified.requirements) note.push('Cần xác nhận yêu cầu bắt buộc với ' + result.unverified.requirements + ' người.');
+  if (result.unverified.departures) note.push('Chưa có mốc khởi hành để xác minh thời gian di chuyển của ' + result.unverified.departures + ' người.');
   if (result.unverified.routes) note.push('Chưa xác minh được thời gian di chuyển của ' + result.unverified.routes + ' người.');
   const searched = state.expand ? '<p class="recruitment-note">Đang xem cả ứng viên ngoài danh sách yêu thích.</p>' : '';
   const notices = note.length ? '<div class="card match-notice" role="status"><p>' + note.join('</p><p>') + '</p></div>' : '';
   const count = '<strong role="status">' + result.eligible_count + ' người phù hợp</strong>';
+  const emptyMessage = note.length ? 'Chưa xác nhận được người phù hợp với yêu cầu này.' : 'Chưa tìm được người phù hợp với yêu cầu này.';
   const empty = !result.eligible_count
-    ? '<p class="card match-notice">Chưa tìm được người phù hợp với yêu cầu này.</p>' : '';
+    ? '<p class="card match-notice">' + emptyMessage + '</p>' : '';
   const rated = result.candidates.filter(candidate => candidate.rating !== null);
   const newcomers = result.candidates.filter(candidate => candidate.rating === null);
-  const group = candidates => candidates.map(candidate => candidateCard(candidate, state.selected, result.mode, result.activity)).join('');
+  const group = candidates => candidates.map(candidate => candidateCard(candidate, state.selected, result.mode, result.activity, state.busy)).join('');
   const plan = result.mode === 'auto'
     ? '<p class="recruitment-note">Dự kiến chọn ' + result.planned_count + ' người cho lượt đầu. Chưa gửi lời mời.</p>'
     : '<p class="recruitment-note" data-match-selected role="status">Đã chọn ' + state.selected.size + ' người. Chưa gửi lời mời.</p>';
@@ -142,6 +146,35 @@ export function createRecruitmentMatching({ body, showSheet, repository, current
     }
   }
 
+  async function changeFavorite(state, id) {
+    const candidate = state.result?.candidates?.find(item => item.id === id);
+    if (!candidate) return;
+    const scroll = body.scrollTop;
+    state.busy = true;
+    state.error = '';
+    paint(scroll);
+    let refresh = false;
+    try {
+      const saved = await repository().setFavorite(state.editor.owner, state.request.id, id, !candidate.favorite);
+      candidate.favorite = saved.favorite;
+      refresh = !saved.favorite && state.mode === 'favorites' && !state.expand;
+      if (refresh) state.selected.delete(id);
+    } catch {
+      state.error = 'Chưa thể cập nhật danh sách yêu thích. Vui lòng thử lại.';
+    } finally {
+      state.busy = false;
+      if (active === state && valid()) {
+        if (refresh) {
+          state.result = null;
+          void run(state, { page: state.page });
+        } else {
+          paint(scroll);
+          [...body.querySelectorAll('[data-match-action="favorite"]')].find(button => button.value === id)?.focus({ preventScroll: true });
+        }
+      }
+    }
+  }
+
   body.addEventListener('click', event => {
     const button = event.target.closest('[data-match-action]');
     if (!button || !valid()) return;
@@ -151,11 +184,15 @@ export function createRecruitmentMatching({ body, showSheet, repository, current
       active = null;
       back(editor);
     } else if (!active.busy) {
-      if (actionName === 'search') { active.selected.clear(); void run(active, { expand: false }); }
-      if (actionName === 'expand') { active.selected.clear(); void run(active, { expand: true }); }
+      if (actionName === 'search' || actionName === 'expand') {
+        active.selected.clear();
+        active.result = null;
+        void run(active, { expand: actionName === 'expand' });
+      }
       if (actionName === 'locate') void run(active, { locate: true });
       if (actionName === 'previous') void run(active, { page: active.page - 1 });
       if (actionName === 'next') void run(active, { page: active.page + 1 });
+      if (actionName === 'favorite') void changeFavorite(active, button.value);
     }
   });
   body.addEventListener('error', event => {

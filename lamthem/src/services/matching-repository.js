@@ -23,5 +23,9 @@ export function createMatchingRepository(client) {
     saveReference: (owner, label, position) => rpc('lamthem_set_match_reference', owner, {
       p_label: label, ...coordinates(position),
     }),
+    favorites: owner => rpc('lamthem_match_favorites', owner),
+    setFavorite: (owner, job, candidate, favorite) => rpc('lamthem_set_match_favorite', owner, {
+      p_job_id: job, p_candidate: candidate, p_favorite: favorite,
+    }),
   };
 }

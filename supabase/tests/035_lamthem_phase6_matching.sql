@@ -9,9 +9,9 @@ end $$;
 
 select pg_temp.match_seed(30,'2027-01-04 16:00:00+07');
 create function pg_temp.match_search(n integer, mode text default 'manual', expanded boolean default false,
-  ready boolean default true, radius text default '5000')
+  radius text default '5000')
 returns jsonb language sql as $$
-  select lamthem.match_snapshot(pg_temp.match_id(900001),pg_temp.match_id(n),radius,mode,expanded,ready,'2027-01-04 16:00:00+07')
+  select lamthem.match_snapshot(pg_temp.match_id(900001),pg_temp.match_id(n),radius,mode,expanded,'2027-01-04 16:00:00+07')
 $$;
 
 do $$
@@ -54,6 +54,12 @@ begin
   perform pg_temp.match_assert('G one participant must cover the whole job',
     pg_temp.match_has(multi,910003,1) and not pg_temp.match_has(multi,910003,6)
     and not pg_temp.match_has(multi,910003,19) and pg_temp.match_has(pg_temp.match_search(910010),910010,1));
+  perform pg_temp.match_assert('G missing departure is reported for planned dates only',
+    not exists (select from jsonb_array_elements(a->'candidates') c where (c->>'departure_pending')::boolean)
+    and exists (select from jsonb_array_elements(future->'candidates') c
+      where c->>'name'='Ứng viên 18' and not (c->>'departure_pending')::boolean)
+    and exists (select from jsonb_array_elements(multi->'candidates') c
+      where c->>'name'='Trần Văn Nam' and (c->>'departure_pending')::boolean));
   perform pg_temp.match_assert('G mixed case stays explicit',pg_temp.match_search(910006)->>'status'='mixed_timing');
   perform pg_temp.match_assert('H newcomer has no score',
     a->'candidates'->(jsonb_array_length(a->'candidates')-1)->'rating'='null'::jsonb and pg_temp.match_has(a,910001,4));
@@ -67,8 +73,7 @@ begin
   update lamthem.live_availability set longitude=109.214 where user_id=pg_temp.match_id(1);
   perform pg_temp.match_assert('J no nearby candidate',jsonb_array_length(pg_temp.match_search(910008)->'candidates')=0);
   perform pg_temp.match_assert('K favorites source explicit and restricted to owner',
-    pg_temp.match_search(910002,'favorites',false,false)->>'status'='favorites_unavailable'
-    and pg_temp.match_has(favorites,910002,2) and not pg_temp.match_has(favorites,910002,5)
+    pg_temp.match_has(favorites,910002,2) and not pg_temp.match_has(favorites,910002,5)
     and not pg_temp.match_has(favorites,910002,1) and pg_temp.match_has(pg_temp.match_search(910002,'favorites',true),910002,1));
   perform pg_temp.match_assert('L exact individual fixed comparison',
     pg_temp.match_has(pg_temp.match_search(910005),910005,20)
@@ -87,11 +92,11 @@ begin
     and (pg_temp.match_search(910004)->'counts'->>'requirements_unknown')::int>0);
   perform pg_temp.match_assert('missing job point and undefined city geometry',
     pg_temp.match_search(910009)->>'status'='job_location_required'
-    and pg_temp.match_search(910002,'manual',false,true,'nha_trang')->>'status'='zone_unavailable');
+    and pg_temp.match_search(910002,'manual',false,'nha_trang')->>'status'='zone_unavailable');
   insert into lamthem.match_zones values ('nha_trang',array[polygon '((109.181,12.230),(109.206,12.230),(109.206,12.250),(109.181,12.250))']);
   perform pg_temp.match_assert('trusted zone geometry replaces the requester radius only',
-    pg_temp.match_has(pg_temp.match_search(910002,'manual',false,true,'nha_trang'),910002,2)
-    and not pg_temp.match_has(pg_temp.match_search(910002,'manual',false,true,'nha_trang'),910002,1));
+    pg_temp.match_has(pg_temp.match_search(910002,'manual',false,'nha_trang'),910002,2)
+    and not pg_temp.match_has(pg_temp.match_search(910002,'manual',false,'nha_trang'),910002,1));
 
   update lamthem.live_availability set ends_at='2027-01-04 22:00:00+07' where user_id=pg_temp.match_id(8);
   perform pg_temp.match_assert('N fresh search reads renewal',pg_temp.match_has(pg_temp.match_search(910001),910001,8));
@@ -115,7 +120,7 @@ select set_config('request.jwt.claim.sub',pg_temp.match_id(900002)::text,true);
 do $$
 begin
   begin
-    perform public.lamthem_match_snapshot(pg_temp.match_id(900001),pg_temp.match_id(910001),'5000','manual',false,true);
+    perform public.lamthem_match_snapshot(pg_temp.match_id(900001),pg_temp.match_id(910001),'5000','manual',false);
     raise exception 'browser can call private search';
   exception when insufficient_privilege then null;
   end;
@@ -132,6 +137,51 @@ begin
     public.lamthem_set_match_reference(pg_temp.match_id(900002),'Điểm thử nghiệm sửa',12.245,109.193)->>'label'='Điểm thử nghiệm sửa');
   perform pg_temp.match_assert('remove own reference',
     public.lamthem_set_match_reference(pg_temp.match_id(900002),null,null,null)->'label'='null'::jsonb);
+  begin
+    perform public.lamthem_match_favorites(pg_temp.match_id(900001));
+    raise exception 'browser read another private favorites list';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.lamthem_set_match_favorite(pg_temp.match_id(900002),pg_temp.match_id(910001),repeat('a',64),true);
+    raise exception 'browser edited favorites through another recruiter request';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.match_assert('K direct favorite table read and write forbidden',
+    not has_table_privilege('authenticated','lamthem.match_favorites','select,insert,delete')
+    and not has_function_privilege('anon','public.lamthem_match_favorites(uuid)','execute')
+    and not has_function_privilege('anon','public.lamthem_set_match_favorite(uuid,uuid,text,boolean)','execute'));
+end $$;
+
+select set_config('request.jwt.claim.sub',pg_temp.match_id(900001)::text,true);
+do $$
+declare
+  actor uuid := pg_temp.match_id(900001);
+  job uuid := pg_temp.match_id(910001);
+  worker uuid := pg_temp.match_id(4);
+  match_id text := encode(sha256(convert_to(job::text || ':' || worker::text,'UTF8')),'hex');
+  favorite_id text := encode(sha256(convert_to(actor::text || ':' || worker::text,'UTF8')),'hex');
+  result jsonb;
+begin
+  begin
+    perform public.lamthem_set_match_favorite(actor,job,repeat('a',64),true);
+    raise exception 'browser favorited an unknown candidate';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.lamthem_set_match_favorite(actor,job,match_id,true);
+  perform public.lamthem_set_match_favorite(actor,job,match_id,true);
+  result := public.lamthem_match_favorites(actor)->'items';
+  perform pg_temp.match_assert('K favorite write is persistent, private and idempotent',
+    jsonb_array_length(result)=3
+    and result @> jsonb_build_array(jsonb_build_object('id',favorite_id,'name','Phạm Tuấn'))
+    and not exists (select from jsonb_array_elements(result) f where (f-'name'-'id') <> '{}'::jsonb));
+  perform public.lamthem_set_match_favorite(actor,job,match_id,false);
+  perform pg_temp.match_assert('K removal from matching cards',
+    jsonb_array_length(public.lamthem_match_favorites(actor)->'items')=2);
+  perform public.lamthem_set_match_favorite(actor,job,match_id,true);
+  perform public.lamthem_set_match_favorite(actor,null,favorite_id,false);
+  perform pg_temp.match_assert('K removal outside a request using an owner-scoped identifier',
+    jsonb_array_length(public.lamthem_match_favorites(actor)->'items')=2);
 end $$;
 
 reset role;
@@ -139,12 +189,12 @@ set local role service_role;
 do $$
 begin
   begin
-    perform public.lamthem_match_snapshot(pg_temp.match_id(900002),pg_temp.match_id(910001),'5000','manual',false,true);
+    perform public.lamthem_match_snapshot(pg_temp.match_id(900002),pg_temp.match_id(910001),'5000','manual',false);
     raise exception 'server accepted a foreign request';
   exception when insufficient_privilege then null;
   end;
   perform pg_temp.match_assert('service role can use one scoped function',
-    public.lamthem_match_snapshot(pg_temp.match_id(900001),pg_temp.match_id(910005),'5000','manual',false,true)->>'status'='ok');
+    public.lamthem_match_snapshot(pg_temp.match_id(900001),pg_temp.match_id(910005),'5000','manual',false)->>'status'='ok');
 end $$;
 reset role;
 

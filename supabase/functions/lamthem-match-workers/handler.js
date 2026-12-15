@@ -66,7 +66,7 @@ export function createMatchingHandler({ env, fetcher = fetch, routing, now = Dat
         method: 'POST', signal,
         headers: { apikey: server, Authorization: 'Bearer ' + server, 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_actor: actor.id, p_job_id: input.job, p_radius: input.radius, p_mode: input.mode,
-          p_expand_favorites: input.expand, p_favorites_ready: env('LAMTHEM_MATCH_FAVORITES_READY') === 'true' }),
+          p_expand_favorites: input.expand }),
       });
       const payload = await reply.json();
       if (!reply.ok) return payload?.code === '42501'
@@ -75,7 +75,7 @@ export function createMatchingHandler({ env, fetcher = fetch, routing, now = Dat
       const rpcMs = performance.now() - sqlStarted;
       const status = payload?.status;
       if (['unconfirmed', 'incomplete', 'activity_unavailable', 'mixed_timing', 'started',
-        'favorites_unavailable', 'job_location_required', 'zone_unavailable'].includes(status)) {
+        'job_location_required', 'zone_unavailable'].includes(status)) {
         return json(200, { owner: actor.id, result: { status } });
       }
       if (status !== 'ok' || !Array.isArray(payload.candidates)) return json(503, { error: 'MATCH_UNAVAILABLE' });
