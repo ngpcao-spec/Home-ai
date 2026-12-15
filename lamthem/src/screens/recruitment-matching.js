@@ -30,7 +30,8 @@ function candidateCard(candidate, selected, mode, activity) {
   const rating = candidate.rating === null ? '<span class="badge">Mới</span>'
     : '<span class="match-rating">' + icon('star') + ' ' + formatRating.format(candidate.rating) + ' · '
       + html(candidate.review_count) + ' đánh giá</span>';
-  const distance = candidate.distance_m === 0 ? 'Dưới 0,5 km' : 'Khoảng ' + formatDistance.format(candidate.distance_m / 1000) + ' km';
+  const distance = candidate.distance_m === 0 ? 'Đường chim bay dưới 0,5 km'
+    : 'Đường chim bay khoảng ' + formatDistance.format(candidate.distance_m / 1000) + ' km';
   const eta = candidate.eta_seconds === null ? '' : '<span> · ' + (candidate.eta_seconds < 60 ? 'Đi đường dưới 1 phút'
     : 'Đi đường khoảng ' + Math.ceil(candidate.eta_seconds / 60) + ' phút') + '</span>';
   const selectedLabel = candidate.planned_selection ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';

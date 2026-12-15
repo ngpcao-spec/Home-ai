@@ -163,10 +163,15 @@ test('matching view distinguishes a newcomer, incomplete results and explicit fa
     mode:'favorites', radius:'5000', result:found.result, selected:new Set(), expand:false };
   const markup = renderMatching(state);
   assert.match(markup,/Mới/);
+  assert.match(markup,/Đường chim bay khoảng 1,5 km/);
   assert.match(markup,/Cần xác nhận yêu cầu bắt buộc/);
   assert.match(markup,/Tìm ngoài danh sách yêu thích/);
   assert.match(markup,/&lt;bad&gt;/);
   assert.doesNotMatch(markup,/Địa chỉ riêng|<bad>|Gửi lời mời/);
   assert.match(renderMatching({...state,result:{status:'favorites_unavailable'}}),/chưa được kết nối/);
   assert.match(renderMatching({...state,result:{...found.result,eligible_count:0,candidates:[]}}),/Chưa tìm được người/);
+  const withRoute = { ...found.result, candidates: [{ ...found.result.candidates[0], distance_m: 0, eta_seconds: 240 }] };
+  const routeMarkup = renderMatching({ ...state, result: withRoute });
+  assert.match(routeMarkup,/Đường chim bay dưới 0,5 km/);
+  assert.match(routeMarkup,/Đi đường khoảng 4 phút/);
 });
