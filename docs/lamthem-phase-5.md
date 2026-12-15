@@ -22,7 +22,7 @@ npm test
 npm run build
 ~~~
 
-Pour tester la persistance, préparer une base isolée avec les dépendances historiques de Làm Thêm des phases 2 à 4, puis les migrations de disponibilité immédiate et de nettoyage GPS. Appliquer ensuite uniquement la migration 20261215071906_lamthem_phase_5_recruitment.sql à cette base. Exécuter supabase/tests/034_lamthem_phase5_recruitment.sql dans l’environnement isolé. Le script de test annule ses écritures.
+Pour tester la persistance, préparer une base isolée avec les dépendances historiques de Làm Thêm des phases 2 à 4, puis les migrations de disponibilité immédiate et de nettoyage GPS. Appliquer ensuite uniquement la migration 20261215093846_lamthem_phase_5_recruitment.sql à cette base. Exécuter supabase/tests/034_lamthem_phase5_recruitment.sql dans l’environnement isolé. Le script de test annule ses écritures.
 
 Le build d’authentification isolée utilise LAMTHEM_AUTH_SANDBOX=true avec un serveur OAuth et PostgREST local compatible. Le build par défaut conserve la démonstration locale.
 
@@ -52,4 +52,4 @@ Pour chaque demande fictive créée en production, noter son UUID, l’UUID du d
 
 ## Retour arrière
 
-En cas de régression, préparer un commit de restauration limité aux fichiers lamthem/ du dernier déploiement validé, comparer l’artefact HOME AI et republier avec PRESERVE_HOME_AI et désactiver la fonction Edge dédiée si elle est en cause. Une fois des demandes enregistrées, conserver la migration et les données. Le script supabase/rollbacks/20261215071906_lamthem_phase_5_recruitment.down.sql est réservé à un schéma de demandes vide, contrôle effectué dans la transaction.
+En cas de régression, préparer un commit de restauration limité aux fichiers lamthem/ du dernier déploiement validé, comparer l’artefact HOME AI et republier avec PRESERVE_HOME_AI et désactiver la fonction Edge dédiée si elle est en cause. Une fois des demandes enregistrées, conserver la migration et les données. Le script supabase/rollbacks/20261215093846_lamthem_phase_5_recruitment.down.sql est réservé à un schéma de demandes vide, contrôle effectué dans la transaction.
