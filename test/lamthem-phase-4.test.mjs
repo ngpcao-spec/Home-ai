@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { daySchedule, weekdayIndex } from '../lamthem/src/domain/calendar.js';
+import { daySchedule, todayInVietnam, weekdayIndex } from '../lamthem/src/domain/calendar.js';
 import { editDay, readRules, sortedSlots, showWeek } from '../lamthem/src/screens/schedule.js';
 
 const day = '2099-12-15';
@@ -17,6 +17,22 @@ test('Exceptions replace a weekday without affecting other weeks or reservations
   assert.deepEqual(agenda({},[{day,start:'09:00',end:'11:00'}]).map(s=>s.type),['available','booked','available']);
   assert.equal(agenda({[day]:[]},[{day,...morning}])[0].type,'booked');
   assert.equal(agenda({})[0].start,'08:00');
+});
+test('A blocked date suppresses extra hours and preserves the reservation', () => {
+  const booking = { day, start: '09:00', end: '10:30' };
+  const extra = { day, start: '14:00', end: '17:00' };
+  const data = { ...read({ [key]: [morning], [day]: [] }), accepted: [booking], available: [extra] };
+  assert.deepEqual(daySchedule(day, data, [extra]), [{ ...booking, type: 'booked' }]);
+  data.exceptions[day] = [morning];
+  assert.deepEqual(daySchedule(day, data, [extra]), [
+    { start: '08:00', end: '09:00', type: 'available' },
+    { ...booking, type: 'booked' },
+    { start: '10:30', end: '12:00', type: 'available' },
+  ]);
+});
+test('The Vietnam date changes at 17:00 UTC, independently of the device time zone', () => {
+  assert.equal(todayInVietnam(new Date('2026-12-14T16:59:59Z')), '2026-12-14');
+  assert.equal(todayInVietnam(new Date('2026-12-14T17:00:00Z')), '2026-12-15');
 });
 test('Owner, chronology, adjacency and overlaps',()=>{
   assert.throws(()=>readRules({owner:'b',rules:{}},'a'));

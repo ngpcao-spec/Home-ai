@@ -136,11 +136,12 @@ function mergeRanges(ranges) {
 
 export function daySchedule(day, { accepted, weekly, available, exceptions }, extraSlots) {
   const booked = accepted.filter(job => job.day === day).map(job => ({ ...job, type: 'booked' }));
-  const free = mergeRanges([
-    ...(exceptions?.[day] ?? weekly[weekdayIndex(day)]),
+  const ranges = exceptions?.[day] ?? [
+    ...weekly[weekdayIndex(day)],
     ...available.filter(slot => slot.day === day),
     ...extraSlots.filter(slot => slot.day === day),
-  ]);
+  ];
+  const free = mergeRanges([...ranges]);
   const open = subtractBookings(free, booked).map(slot => ({ ...slot, type: 'available' }));
   return [...booked, ...open].sort((left, right) => left.start.localeCompare(right.start));
 }
