@@ -1,6 +1,6 @@
 const limits = { headcount: 2_147_483_647, suggestions: 30 };
 const fields = [
-  'activity_code', 'headcount', 'slots', 'pay_type', 'pay_vnd_per_person', 'area',
+  'activity_code', 'headcount', 'timing', 'slots', 'pay_type', 'pay_vnd_per_person', 'area',
   'requirements', 'notes', 'missing',
 ];
 const nullableString = { type: ['string', 'null'] };
@@ -11,6 +11,7 @@ export const requestSchema = {
   properties: {
     activity_code: nullableString,
     headcount: { type: ['integer', 'null'] },
+    timing: { type: ['string', 'null'], enum: ['instant', 'planned', null] },
     slots: { type: 'array', items: {
       type: 'object', additionalProperties: false, required: ['start', 'end'],
       properties: { start: { type: 'string' }, end: { type: 'string' } },
@@ -29,6 +30,8 @@ export const instructions = [
   'Nếu có khu vực chung, chép nguyên văn. Không trả địa chỉ chính xác hoặc thông tin liên hệ.',
   'Chỉ đề xuất khung giờ có ngày và đủ hai đầu, dùng ISO 8601 với giây 00 và múi giờ +07:00.',
   'Dùng ngày địa phương được cung cấp để hiểu hôm nay hoặc ngày mai. Dùng [] nếu thiếu ngày hoặc giờ.',
+  'Chỉ trả instant khi cần người ngay. Ngày trong tương lai là planned. Để null nếu chưa rõ.',
+  'Không tự chọn ngày khi chỉ nói cuối tuần. Để trống ngày nếu người dùng chưa chỉ rõ.',
   'Phân biệt lương theo giờ và tiền trọn gói mỗi người. Không dùng tổng lương của cả nhóm làm đơn giá.',
   'Ví dụ trả 180.000 đồng mỗi người cho cả công việc là trọn gói. Không tính ngân sách.',
   'Chép nguyên văn yêu cầu bắt buộc vào requirements, hướng dẫn bổ sung vào notes.',
@@ -161,6 +164,14 @@ function statedSchedule(text, today, proposed) {
   };
 }
 
+function statedTiming(text, today) {
+  const days = explicitDates(text, today);
+  if (days.some(day => day > today) || /(?<!\p{L})(?:lên lịch|đặt trước)(?!\p{L})/u.test(text)) return 'planned';
+  if (!/(?:cuối\s+tuần|không\s+(?:cần|tuyển)\s+ngay)/u.test(text)
+    && /(?<!\p{L})(?:(?:cần|tuyển)\s+ngay|ngay\s+bây\s+giờ)(?!\p{L})/u.test(text)) return 'instant';
+  return null;
+}
+
 function groundedPay(value, text) {
   const hourly = /^(?:\s*(?:đồng\s*)?(?:\/\s*(?:giờ|h\b)|(?:theo|mỗi|một|1)\s+giờ))(?!\p{L})/u;
   const fixed = /^\s*(?:đồng\s*)?(?:trọn\s+gói|(?:mỗi|theo|một|1)\s+ca)(?!\p{L})/u;
@@ -218,6 +229,7 @@ export function providerDescription(source, locations) {
     }
   }
   return text
+    .replace(/(?<![\p{L}\p{N}])(?:số\s+tài\s+khoản|số\s+thẻ\s+ngân\s+hàng|stk|(?:mã\s+)?otp|mật\s+khẩu|tên\s+đăng\s+nhập)(?![\p{L}\p{N}])\s*(?::|=|là\s+)?\s*[^,;\n]+/giu, '[thông tin riêng]')
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[liên hệ]')
     .replace(/(?<!\d)(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/g, '[liên hệ]')
     .replace(/(?<![\d.])[-+]?\d{1,3}\.\d{3,}\s*[,;]\s*[-+]?\d{1,3}\.\d{3,}(?!\d)/g, '[địa điểm]')
@@ -226,7 +238,8 @@ export function providerDescription(source, locations) {
 
 function literalLines(lines, text) {
   return [...new Set(lines.filter(line => typeof line === 'string' && line.trim()
-    && !line.includes('[địa điểm]') && !line.includes('[liên hệ]') && text.includes(canonical(line.trim()))))].slice(0, 5);
+    && !/\[(?:địa điểm|liên hệ|thông tin riêng)\]/iu.test(line)
+    && text.includes(canonical(line.trim()))))].slice(0, 5);
 }
 
 function literalRequirements(lines, text) {
@@ -240,8 +253,13 @@ function literalRequirements(lines, text) {
 
 export function validatedSuggestion(result, source, catalogue, locations, today, safeSource = providerDescription(source, locations)) {
   if (!result || typeof result !== 'object' || !fields.every(field => Object.hasOwn(result, field))
-    || !Array.isArray(result.notes) || !Array.isArray(result.requirements) || !Array.isArray(result.missing)
-    || !Array.isArray(result.slots)) throw new Error('MODEL_CONTRACT');
+    || Object.keys(result).length !== fields.length
+    || ![result.activity_code, result.area].every(value => value === null || typeof value === 'string')
+    || ![result.headcount, result.pay_vnd_per_person].every(value => value === null || Number.isSafeInteger(value))
+    || ![null, 'instant', 'planned'].includes(result.timing) || ![null, 'hourly', 'fixed'].includes(result.pay_type)
+    || ![result.notes, result.requirements, result.missing].every(list => Array.isArray(list) && list.every(value => typeof value === 'string'))
+    || !Array.isArray(result.slots) || !result.slots.every(slot => slot && typeof slot.start === 'string' && typeof slot.end === 'string'
+      && Object.keys(slot).length === 2)) throw new Error('MODEL_CONTRACT');
 
   const text = canonical(safeSource);
   const schedule = statedSchedule(text, today, result.slots);
@@ -251,6 +269,7 @@ export function validatedSuggestion(result, source, catalogue, locations, today,
   const suggestion = {
     activity_code: catalogue.some(item => item.code === result.activity_code) ? result.activity_code : null,
     headcount: groundedHeadcount(result.headcount, numericText),
+    timing: statedTiming(text, today),
     ...schedule,
     ...groundedPay(result, numericText),
     address_alias: knownAlias(locations, canonical(source)),
@@ -259,7 +278,7 @@ export function validatedSuggestion(result, source, catalogue, locations, today,
     notes: literalLines(result.notes, text),
   };
 
-  const missing = ['activity_code', 'headcount', 'pay_type', 'pay_vnd_per_person', 'address_alias']
+  const missing = ['activity_code', 'headcount', 'timing', 'pay_type', 'pay_vnd_per_person', 'address_alias']
     .filter(field => suggestion[field] === null);
   const completeSchedule = schedule.slots.length
     || (schedule.slot_hints.length && schedule.slot_hints.every(slot => slot.day && slot.start && slot.end));

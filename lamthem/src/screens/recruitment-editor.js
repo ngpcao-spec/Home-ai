@@ -39,8 +39,11 @@ function suggestedFields(request, suggestion, metadata) {
     const slots = suggestion.slots.map(item => civilSlot(item.start, item.end)).filter(Boolean);
     if (slots.length) changed.slots = slots;
     else if (suggestion.slot_hints?.length) changed.slots = suggestion.slot_hints;
-    if (!changed.timing && changed.slots.some(slot => slot.day > todayInVietnam())) changed.timing = 'planned';
     if (suggestion.duration_hint_minutes) changed.duration_hint_minutes = suggestion.duration_hint_minutes;
+  }
+  if (!changed.timing) {
+    if (changed.slots.some(slot => slot.day > todayInVietnam()) || suggestion.timing === 'planned') changed.timing = 'planned';
+    else if (suggestion.timing === 'instant' && !changed.slots.some(slot => slot.day && slot.day !== todayInVietnam())) changed.timing = 'instant';
   }
   if (!changed.address && !changed.address_alias) {
     const location = metadata.locations.find(item => item.alias === suggestion.address_alias);

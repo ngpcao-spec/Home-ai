@@ -1,6 +1,7 @@
 import { instructions, providerDescription, requestSchema, validatedSuggestion, vietnamContext } from './contract.js';
 
 const publicOrigin = 'https://ngpcao-spec.github.io';
+const productionProject = 'https://eaoefvnpqymngiwiwuff.supabase.co';
 const audioTypes = new Map([
   ['audio/webm', 'webm'], ['video/webm', 'webm'], ['audio/mp4', 'mp4'],
   ['video/mp4', 'mp4'], ['audio/ogg', 'ogg'], ['audio/wav', 'wav'],
@@ -58,12 +59,13 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
     const contentType = request.headers.get('content-type') ?? '';
     const voice = /^multipart\/form-data(?:;|$)/i.test(contentType);
     if (!voice && !/^application\/json(?:;|$)/i.test(contentType)) return fail(415, 'INVALID_INPUT');
-    const apiKey = env('LAMTHEM_OPENAI_API_KEY')?.trim();
+    const base = env('SUPABASE_URL')?.replace(/\/$/, '');
+    const apiKey = env('LAMTHEM_OPENAI_API_KEY')?.trim()
+      || (base === productionProject ? env('OPENAI_API_KEY')?.trim() : undefined);
     const model = voice ? transcriptionModel : analysisModel;
     const configuredModel = env(voice ? 'LAMTHEM_OPENAI_TRANSCRIPTION_MODEL' : 'LAMTHEM_OPENAI_MODEL')?.trim();
     const effort = env('LAMTHEM_OPENAI_REASONING_EFFORT')?.trim() || 'none';
     const limit = Number(env('LAMTHEM_AI_DAILY_LIMIT') ?? 10);
-    const base = env('SUPABASE_URL');
     const publishableKey = env('SUPABASE_ANON_KEY');
     if (!base || !publishableKey || !apiKey || (configuredModel && configuredModel !== model)
       || (!voice && !['none', 'low'].includes(effort)) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
@@ -135,6 +137,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
             input_tokens: payload?.usage?.input_tokens,
             output_tokens: payload?.usage?.output_tokens,
             cached_input_tokens: payload?.usage?.input_tokens_details?.cached_tokens,
+            reasoning_tokens: payload?.usage?.output_tokens_details?.reasoning_tokens,
             audio_input_tokens: payload?.usage?.input_token_details?.audio_tokens,
             text_input_tokens: payload?.usage?.input_token_details?.text_tokens,
             audio_seconds: payload?.usage?.seconds ?? payload?.duration,

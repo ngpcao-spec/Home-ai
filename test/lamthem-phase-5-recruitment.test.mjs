@@ -16,7 +16,7 @@ const other = '17dc3881-12f7-4a2f-8f70-dadd6e540002';
 const catalogue = [{ code: 'restaurant_service', label: 'Phục vụ nhà hàng', category: 'Ăn uống' }];
 const locations = [{ alias: 'Nhà hàng của tôi', address: 'địa chỉ riêng 42', area: 'khu vực riêng' }];
 const modelResult = {
-  activity_code: 'restaurant_service', headcount: 2,
+  activity_code: 'restaurant_service', headcount: 2, timing: null,
   slots: [{ start: day + 'T18:00:00+07:00', end: day + 'T22:00:00+07:00' }],
   pay_type: 'hourly', pay_vnd_per_person: 35000, area: null, requirements: [], notes: [], missing: [],
 };
@@ -101,13 +101,13 @@ test('AI contract keeps only the explicit activity, hours, remuneration, and per
   assert.equal(actual.address_alias, locations[0].alias);
   assert.deepEqual(actual.slots, modelResult.slots);
   assert.equal(actual.pay_vnd_per_person, 35000);
-  assert.deepEqual(actual.missing, []);
+  assert.deepEqual(actual.missing, ['timing']);
   const inputFixed = 'Cần 2 bạn phục vụ từ 18h đến 22h hôm nay tại Nhà hàng của tôi, trả trọn gói 140.000 đồng mỗi người.';
   const fixed = { ...modelResult, pay_type: 'fixed', pay_vnd_per_person: 140000 };
   const fixedSuggestion = validatedSuggestion(fixed, inputFixed, catalogue, locations, day);
   assert.equal(fixedSuggestion.pay_type, 'fixed');
   assert.equal(fixedSuggestion.pay_vnd_per_person, 140000);
-  assert.deepEqual(fixedSuggestion.missing, []);
+  assert.deepEqual(fixedSuggestion.missing, ['timing']);
 });
 
 test('AI contract leaves unknown facts blank even when a model invents an address, pay, schedule, headcount or requirement', () => {
@@ -125,9 +125,9 @@ test('AI contract leaves unknown facts blank even when a model invents an addres
   assert.deepEqual(result.slot_hints, [{ day, start: '', end: '' }]);
   assert.deepEqual(result.requirements, []);
   assert.deepEqual(result.notes, []);
-  assert.equal(result.missing.length, 6);
+  assert.equal(result.missing.length, 7);
   const partial = validatedSuggestion(modelResult, 'Tối nay cần 2 bạn phục vụ.', catalogue, locations, day);
-  assert.deepEqual(new Set(partial.missing), new Set(['slots', 'pay_type', 'pay_vnd_per_person', 'address_alias']));
+  assert.deepEqual(new Set(partial.missing), new Set(['slots', 'timing', 'pay_type', 'pay_vnd_per_person', 'address_alias']));
 });
 
 test('AI contract avoids a group price and refuses a partial extraction of distinct ranges', () => {
@@ -164,7 +164,8 @@ function edge({ configured = true, quota = true, modelStatus = 200, anonymous = 
       if (url.endsWith('/audio/transcriptions')) return Response.json({ text: spokenExample, languages: [{ code: 'vi' }],
         usage: { type: 'duration', seconds: 8.25 } }, { status: modelStatus });
       if (url.endsWith('/v1/responses')) return Response.json({ status: 'completed', model: 'stub-model-version',
-        usage: { input_tokens: 420, output_tokens: 150 },
+        usage: { input_tokens: 420, input_tokens_details: { cached_tokens: 32 },
+          output_tokens: 150, output_tokens_details: { reasoning_tokens: 0 } },
         output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(modelResult) }] }],
       }, { status: modelStatus });
       throw new Error('Unexpected stub URL');
@@ -192,12 +193,31 @@ test('Edge authenticates, verifies quota and uses the structured output contract
   assert.doesNotMatch(vendor.params.body, /địa chỉ riêng 42|Nhà hàng của tôi|server-stub|isolated\.jwt\.mock/);
   assert.equal(result.headers.get('Cache-Control'), 'no-store');
   assert.equal(logs.length, 1);
-  assert.deepEqual(Object.keys(logs[0]).sort(), ['component', 'duration_ms', 'input_tokens', 'model', 'operation', 'outcome', 'output_tokens', 'reasoning_effort', 'request_id', 'status']);
+  assert.deepEqual(Object.keys(logs[0]).sort(), ['cached_input_tokens', 'component', 'duration_ms', 'input_tokens', 'model', 'operation', 'outcome', 'output_tokens', 'reasoning_effort', 'reasoning_tokens', 'request_id', 'status']);
   assert.equal(logs[0].model, 'stub-model-version');
   assert.equal(logs[0].reasoning_effort, 'none');
   assert.equal(logs[0].input_tokens, 420);
   assert.equal(logs[0].output_tokens, 150);
+  assert.equal(logs[0].cached_input_tokens, 32);
+  assert.equal(logs[0].reasoning_tokens, 0);
   assert.equal(logs[0].status, 200);
+});
+
+test('the shared server secret is available only in the authorized project and yields to the dedicated secret', async () => {
+  const production = 'https://eaoefvnpqymngiwiwuff.supabase.co/';
+  const settings = { OPENAI_API_KEY: 'shared-stub' };
+  for (const [configured, project, status, key] of [
+    [false, production, 200, 'shared-stub'],
+    [true, production, 200, 'server-stub'],
+    [false, 'https://unrelated.example.invalid', 503, undefined],
+  ]) {
+    const { handler, calls, logs } = edge({ configured, settings: { ...settings, SUPABASE_URL: project } });
+    const response = await handler(edgeRequest({ owner, text: example }));
+    assert.equal(response.status, status);
+    const upstream = calls.find(call => call.url.startsWith('https://api.openai.com/'));
+    assert.equal(upstream?.params.headers.Authorization, key ? 'Bearer ' + key : undefined);
+    assert.doesNotMatch(JSON.stringify(logs), /shared-stub|server-stub/);
+  }
 });
 
 test('Edge returns a controlled response for missing vendor, vendor error, quota, scope and unauthenticated access', async () => {
@@ -278,7 +298,7 @@ test('reference A keeps the exact hourly pay, totals and missing location', () =
   assert.equal(result.headcount, 2);
   assert.equal(result.pay_vnd_per_person, 35000);
   assert.equal(result.pay_type, 'hourly');
-  assert.deepEqual(result.missing, ['address_alias']);
+  assert.deepEqual(result.missing, ['timing', 'address_alias']);
   const slots = result.slots.map(({ start, end }) => civilSlot(start, end));
   assert.equal(recruitmentTotals(recruitment({ slots })).total, 280000n);
 });
@@ -289,6 +309,7 @@ test('reference B preserves tomorrow for house cleaning without inventing headco
     ...modelResult, activity_code: 'home_cleaning', requirements: ['Mang găng tay'], area: 'Nha Trang',
   }, 'Tôi cần người dọn nhà ngày mai.', catalogueB, [], day);
   assert.equal(result.activity_code, 'home_cleaning');
+  assert.equal(result.timing, 'planned');
   assert.deepEqual(result.slot_hints, [{ day: '2026-12-17', start: '', end: '' }]);
   assert.equal(result.headcount, null);
   assert.equal(result.pay_vnd_per_person, null);
@@ -339,8 +360,21 @@ test('grounded requirements, neighbourhood and provider redaction are kept separ
   const result = validatedSuggestion(proposed, phrase, catalogue, locations, day);
   assert.deepEqual(result.requirements, ['mang áo trắng']);
   assert.equal(result.area, 'Nha Trang');
-  const privateText = phrase + ' Địa chỉ: 42 Đường Riêng. Nhà hàng của tôi, 12.241523, 109.193937.';
-  assert.doesNotMatch(providerDescription(privateText, locations), /alice@example.invalid|0912345678|42 Đường Riêng|Nhà hàng của tôi|12\.241523/);
+  const privateText = phrase + ' Địa chỉ: 42 Đường Riêng. Nhà hàng của tôi, 12.241523, 109.193937; số tài khoản: 717813123; mật khẩu là ví-dụ; mã OTP 313020.';
+  assert.doesNotMatch(providerDescription(privateText, locations), /alice@example.invalid|0912345678|42 Đường Riêng|Nhà hàng của tôi|12\.241523|717813123|ví-dụ|313020/);
+});
+
+test('the contract leaves an unspecified weekend open and does not accept an invented instant job', () => {
+  const proposed = { ...modelResult, timing: 'instant' };
+  const weekend = validatedSuggestion(proposed, 'Cuối tuần tôi cần 2 bạn phục vụ từ 18h đến 22h.', catalogue, [], day);
+  assert.deepEqual(weekend.slot_hints, [{ day: '', start: '18:00', end: '22:00' }]);
+  assert.equal(weekend.timing, null);
+  assert.ok(weekend.missing.includes('slots'));
+  const today = validatedSuggestion(proposed, 'Tôi cần ngay 2 bạn phục vụ hôm nay.', catalogue, [], day);
+  assert.equal(today.timing, 'instant');
+  const tomorrow = validatedSuggestion(proposed, 'Tôi cần ngay 2 bạn phục vụ ngày mai.', catalogue, [], day);
+  assert.equal(tomorrow.timing, 'planned');
+  assert.throws(() => validatedSuggestion({ ...proposed, headcount: '2' }, example, catalogue, [], day), /MODEL_CONTRACT/);
 });
 
 test('raising the reasoning effort to low stays on the approved model and makes one request', async () => {
@@ -358,7 +392,7 @@ test('spoken Vietnamese headcount, weekday-relative hours and wages survive vali
   assert.equal(suggestion.pay_type, 'hourly');
   assert.equal(suggestion.pay_vnd_per_person, 35000);
   assert.deepEqual(suggestion.slots, modelResult.slots);
-  assert.deepEqual(suggestion.missing, ['address_alias']);
+  assert.deepEqual(suggestion.missing, ['timing', 'address_alias']);
 });
 
 test('a spoken individual flat rate and explicit evening hours are grounded in a Vietnamese relative date', () => {
