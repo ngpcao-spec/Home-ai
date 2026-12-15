@@ -12,14 +12,15 @@ export function availabilityLabel(expiry, now = new Date()) {
 export function renderHome(data, state, request) {
   const active = Boolean(state.availabilityUntil && state.availabilityUntil > Date.now());
   const next = data.accepted[0];
-  const demo = data.mode !== 'account';
-  const readyControl = demo
-    ? `<button class="switch" id="availability-switch" type="button" role="switch" aria-labelledby="ready-title"
-        aria-describedby="availability-caption" aria-checked="${active}" data-action="availability">
+  const waiting = state.availabilityStatus === 'loading' || state.availabilityStatus === 'saving';
+  const failed = state.availabilityStatus === 'error';
+  const caption = waiting ? 'Đang kiểm tra trạng thái…'
+    : failed ? 'Không thể xác nhận trạng thái nhận việc ngay.' : availabilityLabel(state.availabilityUntil);
+  const readyControl = failed
+    ? '<button class="button outline" type="button" data-action="availability">Thử lại</button>'
+    : `<button class="switch" id="availability-switch" type="button" role="switch" aria-labelledby="ready-title"
+        aria-describedby="availability-caption" aria-checked="${active}" data-action="availability" ${waiting ? 'disabled' : ''}>
         <span class="switch-track"></span>
-      </button>`
-    : `<button class="switch" type="button" data-action="availability" aria-label="Tìm hiểu chế độ nhận việc">
-        <span class="switch-track" aria-hidden="true"></span>
       </button>`;
   return `<h1 class="sr-only">Trang chủ</h1>
     <div class="home-layout">
@@ -29,7 +30,7 @@ export function renderHome(data, state, request) {
       <section class="card ready-card" aria-labelledby="ready-title">
         <div>
           <h2 id="ready-title">Sẵn sàng làm việc</h2>
-          <p class="availability-caption" id="availability-caption" data-active="${active}">${demo ? availabilityLabel(state.availabilityUntil) : "Sẽ mở trong phiên bản sau"}</p>
+          <p class="availability-caption" id="availability-caption" data-active="${active}">${caption}</p>
         </div>
         ${readyControl}
       </section>

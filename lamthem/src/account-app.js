@@ -7,9 +7,11 @@ import { accountSection, profileEditForm, renderAccountProfile, renderLogin } fr
 import { renderCalendar } from './screens/calendar.js';
 import { renderHome } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
+import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
 import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
+import { createLiveAvailabilityRepository, currentPosition } from './services/live-availability.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
 import { escapeHtml } from './utils/html.js';
@@ -49,6 +51,90 @@ let workerActivities;
 let scheduleClient;
 let schedule;
 let scheduleRequest = 0;
+let liveAvailability;
+let availabilityStatus = 'loading';
+let availabilityUntil = null;
+let availabilityTimer;
+let availabilityRequest = 0;
+
+function updateAvailability(status, until = null) {
+  clearTimeout(availabilityTimer);
+  availabilityStatus = status;
+  availabilityUntil = until > Date.now() ? until : null;
+  if (availabilityUntil && status === 'ready') {
+    availabilityTimer = setTimeout(() => updateAvailability('ready'), availabilityUntil - Date.now());
+  }
+  if (screen === 'home') renderAccount();
+}
+
+async function loadAvailability() {
+  const owner = userId;
+  const requestEpoch = epoch;
+  if (!owner || availabilityStatus === 'saving') return;
+  const token = ++availabilityRequest;
+  updateAvailability('loading');
+  try {
+    if (!await loadProfile()) throw new Error('Profile unavailable');
+    if (requestEpoch !== epoch || token !== availabilityRequest) return;
+    const until = await liveAvailability.load(owner);
+    if (requestEpoch === epoch && token === availabilityRequest) updateAvailability('ready', until);
+  } catch {
+    if (requestEpoch === epoch && token === availabilityRequest) updateAvailability('error');
+  }
+}
+
+async function changeAvailability(until, position) {
+  const requestEpoch = epoch;
+  const owner = userId;
+  if (!owner || availabilityStatus !== 'ready') return;
+  availabilityRequest++;
+  updateAvailability('saving', availabilityUntil);
+  try {
+    const confirmed = await liveAvailability.save(owner, until, position);
+    if (requestEpoch !== epoch) return;
+    updateAvailability('ready', confirmed);
+    announce(confirmed > Date.now() ? 'Đã bật chế độ nhận việc ngay.' : 'Đã tắt chế độ nhận việc ngay.');
+  } catch {
+    if (requestEpoch === epoch) {
+      updateAvailability('error');
+      announce('Không thể xác nhận thay đổi. Hãy kiểm tra lại trạng thái.');
+    }
+  }
+}
+
+async function enableAvailability(form) {
+  const button = form.querySelector('[type=submit]');
+  const note = form.querySelector('[role=alert]');
+  const requestEpoch = epoch;
+  if (button.disabled || !userId || availabilityStatus !== 'ready') return;
+  const limit = () => liveAvailabilityEnd(form.dataset.day, form.elements.until.value);
+  if (!limit()) {
+    note.textContent = 'Hãy chọn giờ kết thúc muộn hơn hiện tại hoặc chọn 00:00.';
+    return;
+  }
+  button.disabled = true;
+  form.elements.until.disabled = true;
+  note.textContent = 'Đang lấy vị trí…';
+  try {
+    const position = await currentPosition(navigator.geolocation);
+    if (requestEpoch !== epoch || !sheet.open || !sheetBody.contains(form)) return;
+    const until = limit();
+    if (!until) {
+      note.textContent = 'Giờ kết thúc đã qua. Hãy mở lại và chọn giờ mới.';
+      return;
+    }
+    sheet.close();
+    await changeAvailability(until, position);
+  } catch (error) {
+    if (requestEpoch !== epoch) return;
+    note.textContent = error?.code === 1
+      ? 'Bạn chưa cho phép vị trí. Lịch làm việc của bạn vẫn giữ nguyên.'
+      : 'Không lấy được vị trí. Hãy thử lại. Lịch làm việc của bạn vẫn giữ nguyên.';
+  } finally {
+    button.disabled = false;
+    form.elements.until.disabled = false;
+  }
+}
 
 async function loadSchedule() {
   const owner = userId;
@@ -121,7 +207,7 @@ function renderAccount() {
     profile: { city: profile?.city || 'Nha Trang' },
   };
   document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
-  if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil: null }, request);
+  if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request);
   if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab);
   if (screen === 'calendar') main.innerHTML = schedule ? renderCalendar(data, calendar, [])
     : schedule === false ? '<p role="alert">Không thể tải lịch.</p><button class="button outline" data-action="retry-schedule">Thử lại</button>'
@@ -134,8 +220,10 @@ function renderAccount() {
 
 function setRoute(next, moveFocus = false) {
   const enteringCalendar = next === 'calendar' && screen !== next;
+  const enteringHome = next === 'home' && screen !== next;
   screen = next;
   if (userId && enteringCalendar) void loadSchedule();
+  if (userId && enteringHome) void loadAvailability();
   if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
   renderAccount();
   if (moveFocus) focusScreen(main);
@@ -179,6 +267,9 @@ function applySession(session, returnedDraft = null) {
   }
   scheduleRequest++;
   schedule = null;
+  clearTimeout(availabilityTimer);
+  availabilityUntil = null;
+  availabilityStatus = 'loading';
   workerEditor.reset();
   if (sheet.open) sheet.close();
 
@@ -200,6 +291,7 @@ function applySession(session, returnedDraft = null) {
   toast.textContent = '';
   renderAccount();
   if (id && screen === 'calendar') void loadSchedule();
+  if (id && screen === 'home') void loadAvailability();
   if (id && screen === 'profile') void loadProfile();
 }
 
@@ -359,7 +451,12 @@ const actions = {
   },
   location: () => void editProfile('location'),
   notifications: () => showSheet('Thông báo', '<p class="account-message">Bạn chưa có thông báo nào.</p>'),
-  availability: () => future('Sẵn sàng làm việc'),
+  availability() {
+    if (availabilityStatus === 'error') void loadAvailability();
+    if (availabilityStatus !== 'ready') return;
+    if (availabilityUntil > Date.now()) void changeAvailability(null);
+    else showSheet('Sẵn sàng làm việc', liveAvailabilityForm());
+  },
   microphone: () => future('Nhập bằng giọng nói'),
   'jobs-tab': button => chooseJobsTab(button.dataset.value),
   history: () => showSheet('Lịch sử công việc', '<p class="account-message">Chưa có công việc hoàn thành.</p>'),
@@ -425,6 +522,7 @@ async function startAccount() {
     const services = openLamThemAccount(window.supabase.createClient, config, location.href);
     auth = services.auth;
     scheduleClient = services.client;
+    liveAvailability = createLiveAvailabilityRepository(services.client);
     profiles = createProfileRepository(services.client);
     workerActivities = createWorkerActivitiesRepository(services.client);
     await restoreAccount();
@@ -462,6 +560,10 @@ document.addEventListener('submit', event => {
   if (form.dataset.form === 'profile') {
     event.preventDefault();
     void saveProfile(form);
+  }
+  if (form.dataset.form === 'live-availability') {
+    event.preventDefault();
+    void enableAvailability(form);
   }
 });
 main.addEventListener('error', event => {
