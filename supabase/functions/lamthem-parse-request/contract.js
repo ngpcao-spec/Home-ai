@@ -42,6 +42,57 @@ const dayAfter = day => new Date(Date.parse(day + 'T00:00:00Z') + 86_400_000).to
 const clock = (hour, minute) => hour.padStart(2, '0') + ':' + (minute || '00');
 const literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const digits = {
+  không: 0, một: 1, mốt: 1, hai: 2, ba: 3, bốn: 4, tư: 4, năm: 5, lăm: 5,
+  sáu: 6, bảy: 7, bẩy: 7, tám: 8, chín: 9,
+};
+const numberWord = '(?:' + Object.keys(digits).join('|') + '|mười|mươi|trăm|linh|lẻ)';
+const numberPhrase = new RegExp('(?<![\\p{L}\\p{N}])' + numberWord + '(?:[ \\t]+' + numberWord + ')*(?![\\p{L}\\p{N}])', 'gu');
+
+function belowHundred(words) {
+  if (words.length === 1 && !['mốt', 'tư', 'lăm'].includes(words[0]) && Object.hasOwn(digits, words[0])) {
+    return digits[words[0]];
+  }
+  if (words[0] === 'mười' && words.length <= 2 && (!words[1] || digits[words[1]] > 0)) {
+    return 10 + (digits[words[1]] ?? 0);
+  }
+  if (words[1] === 'mươi' && digits[words[0]] >= 2 && words.length <= 3 && (!words[2] || digits[words[2]] > 0)) {
+    return 10 * digits[words[0]] + (digits[words[2]] ?? 0);
+  }
+  return null;
+}
+
+function numericPhrases(text) {
+  return text.replace(numberPhrase, phrase => {
+    const words = phrase.split(/\s+/u);
+    if (words[1] !== 'trăm') return belowHundred(words) ?? phrase;
+    const hundreds = digits[words[0]];
+    if (!hundreds) return phrase;
+    const tail = words.slice(2);
+    if (!tail.length) return 100 * hundreds;
+    if (tail.length === 2 && ['linh', 'lẻ'].includes(tail[0]) && digits[tail[1]] > 0) {
+      return 100 * hundreds + digits[tail[1]];
+    }
+    const rest = belowHundred(tail);
+    // Short forms like “một trăm tám” are ambiguous.
+    return rest >= 10 ? 100 * hundreds + rest : phrase;
+  });
+}
+
+function clockWithPeriod(hour, minute, period) {
+  const h = Number(hour);
+  if (!period) return clock(hour, minute);
+  if (period === 'sáng') return h < 12 ? clock(hour, minute) : null;
+  if (period === 'trưa') {
+    if (h === 1 || h === 2) return clock(String(h + 12), minute);
+    return h >= 11 && h <= 14 ? clock(hour, minute) : null;
+  }
+  if (period === 'đêm' && h < 6) return clock(hour, minute);
+  if (period === 'đêm' && h === 12) return clock('0', minute);
+  if (h > 0 && h < 12) return clock(String(h + 12), minute);
+  return h >= 12 ? clock(hour, minute) : null;
+}
+
 function explicitDates(text, today) {
   const dates = new Set([...text.matchAll(/\b[1-9]\d{3}-\d{2}-\d{2}\b/g)].map(match => match[0]));
   for (const [, day, month, year] of text.matchAll(/(?<!\d)([0-3]?\d)\/([01]?\d)\/([1-9]\d{3})(?!\d)/g)) {
@@ -49,6 +100,7 @@ function explicitDates(text, today) {
   }
   if (/(hôm|tối|sáng|chiều|trưa|đêm)\s+nay/u.test(text)) dates.add(today);
   if (/(ngày|tối|sáng|chiều|trưa|đêm)\s+mai/u.test(text)) dates.add(dayAfter(today));
+  if (/(ngày|tối|sáng|chiều|trưa|đêm)\s+(?:mốt|kia)(?!\p{L})/u.test(text)) dates.add(dayAfter(dayAfter(today)));
   return [...dates].filter(day => {
     const parsed = new Date(day + 'T00:00:00Z');
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(day);
@@ -56,14 +108,20 @@ function explicitDates(text, today) {
 }
 
 function statedRanges(text) {
-  const pattern = /(?<!\d)([01]?\d|2[0-3])(?:\s*(?:giờ|h)\s*([0-5]\d)?|:([0-5]\d))\s*(?:đến|tới|[-–—])\s*([01]?\d|2[0-3])(?:\s*(?:giờ|h)\s*([0-5]\d)?|:([0-5]\d))(?!\d)/gu;
-  return [...text.matchAll(pattern)].map(([, hour, minuteH, minuteC, endHour, endMinuteH, endMinuteC]) => ({
-    start: clock(hour, minuteH || minuteC), end: clock(endHour, endMinuteH || endMinuteC),
-  })).filter(({ start, end }) => start < end || (end === '00:00' && start !== end));
+  const pattern = /(?<!\d)([01]?\d|2[0-3])(?:\s*(?:giờ|h)\s*([0-5]\d)?|:([0-5]\d))\s*(sáng|trưa|chiều|tối|đêm)?\s*(?:đến|tới|[-–—])\s*([01]?\d|2[0-3])(?:\s*(?:giờ|h)\s*([0-5]\d)?|:([0-5]\d))(?!\d)\s*(sáng|trưa|chiều|tối|đêm)?/gu;
+  return [...text.matchAll(pattern)].flatMap(([, hour, minuteH, minuteC, period, endHour, endMinuteH, endMinuteC, endPeriod]) => {
+    const missingPeriod = (!period && endPeriod && Number(hour) <= 12)
+      || (!endPeriod && period && Number(endHour) <= 12);
+    if (missingPeriod) return [];
+    const start = clockWithPeriod(hour, minuteH || minuteC, period);
+    const end = clockWithPeriod(endHour, endMinuteH || endMinuteC, endPeriod);
+    return start && end && (start < end || (end === '00:00' && start !== end)) ? [{ start, end }] : [];
+  });
 }
 
 function statedSchedule(text, today, proposed) {
   const days = explicitDates(text, today);
+  text = numericPhrases(text);
   const ranges = statedRanges(text);
   const uncertain = /(?:\b(?:hoặc|không\s+phải)\s)|(?:không\s+làm\s+từ)/u.test(text);
   const timeOnly = { start: '', end: '' };
@@ -104,10 +162,10 @@ function statedSchedule(text, today, proposed) {
 }
 
 function groundedPay(value, text) {
-  const hourly = /^(?:\s*(?:\/\s*(?:giờ|h\b)|(?:theo|mỗi|một)\s+giờ))(?!\p{L})/u;
-  const fixed = /^\s*(?:trọn\s+gói|(?:mỗi|theo|một)\s+ca)(?!\p{L})/u;
-  const individual = /^\s*(?:cho\s+)?mỗi\s+người(?!\p{L})/u;
-  const amountPattern = /(?<![\p{L}\d.,-])(\d{1,3}(?:[.,]\d{3})+|\d{1,12})(?:\s*(nghìn|ngàn|k|đồng|vnd|₫|đ)(?!\p{L}))?(?!\d|[.,]\d)/gu;
+  const hourly = /^(?:\s*(?:đồng\s*)?(?:\/\s*(?:giờ|h\b)|(?:theo|mỗi|một|1)\s+giờ))(?!\p{L})/u;
+  const fixed = /^\s*(?:đồng\s*)?(?:trọn\s+gói|(?:mỗi|theo|một|1)\s+ca)(?!\p{L})/u;
+  const individual = /^\s*(?:đồng\s*)?(?:cho\s+)?mỗi\s+người(?!\p{L})/u;
+  const amountPattern = /(?<![\p{L}\d.,-])(\d{1,3}(?:[.,]\d{3})+|\d{1,12})(?:\s*(nghìn|ngàn|triệu|k|đồng|vnd|₫|đ)(?!\p{L}))?(?!\d|[.,]\d)/gu;
   const amounts = new Set();
   const units = new Set();
   for (const match of text.matchAll(amountPattern)) {
@@ -118,8 +176,8 @@ function groundedPay(value, text) {
     const isFixed = fixed.test(tail) || /trọn\s+gói\s*[:=]?\s*$/u.test(before)
       || (Boolean(suffix) && individual.test(tail) && !isHourly);
     if (!suffix && !isHourly && !isFixed) continue;
-    if (/(?:[-–—]|\d\s+(?:đến|tới))\s*$/u.test(before) || /^\s*(?:[-–—]|đến|tới)\s*\d/u.test(tail)) continue;
-    const multiplier = ['k', 'nghìn', 'ngàn'].includes(suffix) ? 1000 : 1;
+    if (/(?:[-–—]|(?<!\p{L})âm|\d\s+(?:đến|tới|hoặc))\s*$/u.test(before) || /^\s*(?:[-–—]|đến|tới|hoặc)\s*\d/u.test(tail)) continue;
+    const multiplier = suffix === 'triệu' ? 1_000_000 : ['k', 'nghìn', 'ngàn'].includes(suffix) ? 1000 : 1;
     const number = Number(raw.replace(/[.,]/g, '')) * multiplier;
     if (Number.isSafeInteger(number) && number > 0) amounts.add(number);
     if (isHourly) units.add('hourly');
@@ -127,14 +185,19 @@ function groundedPay(value, text) {
   }
   const payType = units.size === 1 ? [...units][0] : null;
   const proposed = value.pay_vnd_per_person;
-  const isGroupPrice = /(?:tổng(?:\s+cộng)?|cả\s+(?:nhóm|hai|đội))(?!\p{L})/u.test(text);
+  const isGroupPrice = /(?:tổng(?:\s+cộng)?|cả\s+(?:nhóm|đội|\d+))(?!\p{L})/u.test(text);
   const confirmed = payType && value.pay_type === payType && amounts.size === 1 && amounts.has(proposed) && !isGroupPrice;
   return { pay_type: payType, pay_vnd_per_person: confirmed ? proposed : null };
 }
 
 function groundedHeadcount(value, text) {
-  const counts = new Set([...text.matchAll(/(?<!\d)([1-9]\d{0,9})\s+(?:người|bạn|nhân\s+viên)(?!\p{L})/gu)]
-    .map(match => Number(match[1])));
+  const countPattern = /(?<![\p{L}\d–—-])([1-9]\d{0,9})\s+(?:người|bạn|nhân\s+viên)(?!\p{L})/gu;
+  const counts = new Set();
+  for (const match of text.matchAll(countPattern)) {
+    const before = text.slice(0, match.index);
+    if (/(?:\d+\s*(?:[-–—]|đến|tới|hoặc)|(?<!\p{L})(?:âm|khoảng|tầm|chừng))\s*$/u.test(before)) continue;
+    counts.add(Number(match[1]));
+  }
   return counts.size === 1 && counts.has(value) && value <= limits.headcount ? value : null;
 }
 
@@ -182,13 +245,14 @@ export function validatedSuggestion(result, source, catalogue, locations, today,
 
   const text = canonical(safeSource);
   const schedule = statedSchedule(text, today, result.slots);
+  const numericText = numericPhrases(text);
   const area = typeof result.area === 'string' && /^[\p{L}\p{M}][\p{L}\p{M}\p{Zs}-]{1,119}$/u.test(result.area.trim())
     && text.includes(canonical(result.area.trim())) ? result.area.trim() : null;
   const suggestion = {
     activity_code: catalogue.some(item => item.code === result.activity_code) ? result.activity_code : null,
-    headcount: groundedHeadcount(result.headcount, text),
+    headcount: groundedHeadcount(result.headcount, numericText),
     ...schedule,
-    ...groundedPay(result, text),
+    ...groundedPay(result, numericText),
     address_alias: knownAlias(locations, canonical(source)),
     area,
     requirements: literalRequirements(result.requirements, text),

@@ -6,6 +6,8 @@ const audioTypes = new Map([
   ['video/mp4', 'mp4'], ['audio/ogg', 'ogg'], ['audio/wav', 'wav'],
 ]);
 const maxAudio = 2 * 1024 * 1024;
+const analysisModel = 'gpt-6-luna';
+const transcriptionModel = 'gpt-transcribe';
 const isModelName = value => typeof value === 'string' && /^[a-z][a-z\d_.:-]{0,119}$/i.test(value) && !/^sk-/i.test(value);
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
@@ -56,12 +58,15 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
     const contentType = request.headers.get('content-type') ?? '';
     const voice = /^multipart\/form-data(?:;|$)/i.test(contentType);
     if (!voice && !/^application\/json(?:;|$)/i.test(contentType)) return fail(415, 'INVALID_INPUT');
-    const apiKey = env('LAMTHEM_OPENAI_API_KEY');
-    const model = env(voice ? 'LAMTHEM_OPENAI_TRANSCRIPTION_MODEL' : 'LAMTHEM_OPENAI_MODEL');
+    const apiKey = env('LAMTHEM_OPENAI_API_KEY')?.trim();
+    const model = voice ? transcriptionModel : analysisModel;
+    const configuredModel = env(voice ? 'LAMTHEM_OPENAI_TRANSCRIPTION_MODEL' : 'LAMTHEM_OPENAI_MODEL')?.trim();
+    const effort = env('LAMTHEM_OPENAI_REASONING_EFFORT')?.trim() || 'none';
     const limit = Number(env('LAMTHEM_AI_DAILY_LIMIT') ?? 10);
     const base = env('SUPABASE_URL');
     const publishableKey = env('SUPABASE_ANON_KEY');
-    if (!base || !publishableKey || !apiKey || !isModelName(model) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    if (!base || !publishableKey || !apiKey || (configuredModel && configuredModel !== model)
+      || (!voice && !['none', 'low'].includes(effort)) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
       return fail(503, 'ASSIST_UNAVAILABLE');
     }
 
@@ -116,6 +121,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
         const event = {
           component: 'lamthem-parse-request', operation: voice ? 'transcribe' : 'parse',
           request_id: crypto.randomUUID(), model, outcome: 'provider_error',
+          ...(!voice && { reasoning_effort: effort }),
         };
         telemetry = event;
         try {
@@ -146,8 +152,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
         const data = new FormData();
         data.set('file', audio, 'audio.' + audioTypes.get(audio.type.split(';')[0]));
         data.set('model', model);
-        data.set('language', 'vi');
-        if (model === 'whisper-1') data.set('response_format', 'verbose_json');
+        data.append('languages[]', 'vi');
         const result = await openAi('audio/transcriptions', {
           method: 'POST', headers: openAiHeaders, body: data, signal: within(20000),
         });
@@ -166,7 +171,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
         method: 'POST', headers: { ...openAiHeaders, 'Content-Type': 'application/json' },
         signal: within(18000),
         body: JSON.stringify({
-          model, store: false, instructions, max_output_tokens: 1800,
+          model, reasoning: { effort }, store: false, instructions, max_output_tokens: 1800,
           input: JSON.stringify({
             description: safeSource, locale: 'vi-VN', local_time: local,
             catalogue: context.catalogue.map(({ code, label, category }) => ({ code, label, category })),

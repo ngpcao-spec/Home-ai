@@ -32,15 +32,17 @@ Après autorisation de mise en production, valider le schéma et ses politiques 
 
 Déployer uniquement la fonction lamthem-parse-request pour l’assistance. Elle valide elle-même le jeton avec Supabase Auth avant d’appeler l’API. Elle utilise le quota propre au compte, à la journée locale, commun à la dictée et à l’analyse. Le formulaire manuel et la sauvegarde restent disponibles lorsque la fonction ou le fournisseur est indisponible.
 
-Configurer dans les secrets Supabase les variables suivantes.
+Dans le projet Supabase eaoefvnpqymngiwiwuff, enregistrer une clé d’API du projet OpenAI dédié à Làm Thêm sous le nom LAMTHEM_OPENAI_API_KEY. Utiliser la page Edge Functions → Secrets. Laisser la valeur dans le champ protégé de Supabase et vérifier ensuite la présence du nom. [Saisie sécurisée dans Supabase](https://supabase.com/dashboard/project/eaoefvnpqymngiwiwuff/functions/secrets)
 
-- LAMTHEM_OPENAI_API_KEY contient une clé dédiée au projet OpenAI choisi pour Làm Thêm.
-- LAMTHEM_OPENAI_MODEL désigne un modèle compatible avec les sorties structurées de l’API Responses.
-- LAMTHEM_OPENAI_TRANSCRIPTION_MODEL désigne un modèle de transcription acceptant le vietnamien.
-- LAMTHEM_AI_DAILY_LIMIT fixe de 1 à 100 tentatives par compte et par jour. La valeur par défaut est 10.
+- L’analyse utilise gpt-6-luna via Responses avec le schéma JSON strict et reasoning.effort à none. Le réglage serveur LAMTHEM_OPENAI_REASONING_EFFORT peut passer à low pour une comparaison explicite si le premier résultat est insuffisant.
+- La dictée utilise gpt-transcribe avec languages[]=vi via l’API de transcription de fichiers. L’enregistrement WebM, MP4 ou Ogg est choisi selon le navigateur et le texte JSON rendu reste modifiable. MediaRecorder demande un microphone autorisé en contexte HTTPS. [Guide de transcription OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text) · [Compatibilité du microphone](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+- Si les réglages facultatifs LAMTHEM_OPENAI_MODEL et LAMTHEM_OPENAI_TRANSCRIPTION_MODEL sont présents, leurs valeurs doivent correspondre aux deux modèles validés.
+- LAMTHEM_AI_DAILY_LIMIT fixe de 1 à 100 tentatives par compte et par jour. La valeur par défaut est 10. Cette limite protège les appels techniques.
 - LAMTHEM_ASSIST_ORIGINS ajoute, le cas échéant, les origines de recette séparées par des virgules à l’origine GitHub Pages autorisée.
 
 La seule donnée libre transmise pour l’analyse est la description soumise à la demande de l’utilisateur. Les métadonnées transmises sont le catalogue et la date locale. Le serveur reconnaît les lieux enregistrés localement et masque leurs adresses et alias avant l’appel, ainsi que les formes usuelles de coordonnées et de contacts. Les champs d’adresse exacte saisis à part demeurent dans Làm Thêm. Les enregistrements audio sont temporaires et ne partent vers la transcription qu’après « Gửi để chép lời ». Les journaux associent un identifiant aléatoire au modèle, à la durée, à l’issue et aux unités de facturation retournées. Pour la recette, calculer le coût à partir des tarifs officiels du modèle et de ses unités. Pour un modèle facturé à la minute, utiliser la durée audio et indiquer que les nombres de jetons sont indisponibles lorsque le fournisseur ne les renvoie pas.
+
+Pour chaque appel de recette réel, associer son identifiant de requête aux métriques du journal et vérifier les champs obtenus. Calculer le coût écrit à partir des jetons entrants, des jetons entrants mis en cache et des jetons sortants. Pour la dictée, appliquer le tarif à la durée facturée. Si la durée n’est pas retournée, utiliser la durée connue du fichier de recette et indiquer qu’il s’agit d’une estimation. Cumuler dictée et analyse pour le coût vocal et distinguer les temps serveur des temps de saisie sur appareil. [Tarifs OpenAI](https://developers.openai.com/api/docs/pricing)
 
 La recette distante doit vérifier les flux de bout en bout sur un compte de test autorisé et le micro sur iPhone et iPad physiques. Pour GitHub Pages, utiliser le mode PRESERVE_HOME_AI et comparer les fichiers HOME AI à la production avant publication. Après le déploiement, comparer les fichiers Làm Thêm servis à l’artefact de la révision choisie.
 

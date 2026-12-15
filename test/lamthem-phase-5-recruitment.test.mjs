@@ -144,13 +144,15 @@ const edgeRequest = (body, headers = auth) => new Request('https://edge.example.
   method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
-function edge({ configured = true, quota = true, modelStatus = 200, anonymous = false } = {}) {
+const spokenExample = 'Tối nay tôi cần hai bạn phục vụ từ mười tám giờ đến hai mươi hai giờ, lương ba mươi lăm nghìn đồng một giờ.';
+
+function edge({ configured = true, quota = true, modelStatus = 200, anonymous = false, settings = {} } = {}) {
   const calls = [];
   const logs = [];
   const env = {
     SUPABASE_URL: 'https://supabase.example.invalid', SUPABASE_ANON_KEY: 'public-test-only',
     LAMTHEM_OPENAI_API_KEY: configured ? 'server-stub' : null,
-    LAMTHEM_OPENAI_MODEL: 'stub-text', LAMTHEM_OPENAI_TRANSCRIPTION_MODEL: 'stub-voice',
+    ...settings,
   };
   const handler = createRequestAssistHandler({
     env: key => env[key], now: () => now, log: record => logs.push(record),
@@ -159,7 +161,8 @@ function edge({ configured = true, quota = true, modelStatus = 200, anonymous = 
       if (url.endsWith('/auth/v1/user')) return Response.json({ id: owner, is_anonymous: anonymous });
       if (url.endsWith('lamthem_recruitment_catalogue')) return Response.json({ owner, catalogue, locations });
       if (url.endsWith('lamthem_use_request_assist')) return Response.json(quota);
-      if (url.endsWith('/audio/transcriptions')) return Response.json({ text: 'Cần hai người phục vụ' });
+      if (url.endsWith('/audio/transcriptions')) return Response.json({ text: spokenExample, languages: [{ code: 'vi' }],
+        usage: { type: 'duration', seconds: 8.25 } }, { status: modelStatus });
       if (url.endsWith('/v1/responses')) return Response.json({ status: 'completed', model: 'stub-model-version',
         usage: { input_tokens: 420, output_tokens: 150 },
         output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(modelResult) }] }],
@@ -183,12 +186,15 @@ test('Edge authenticates, verifies quota and uses the structured output contract
   assert.match(vendor.url, /\/v1\/responses$/);
   const body = JSON.parse(vendor.params.body);
   assert.equal(body.store, false);
+  assert.equal(body.model, 'gpt-6-luna');
+  assert.deepEqual(body.reasoning, { effort: 'none' });
   assert.equal(body.text.format.strict, true);
   assert.doesNotMatch(vendor.params.body, /địa chỉ riêng 42|Nhà hàng của tôi|server-stub|isolated\.jwt\.mock/);
   assert.equal(result.headers.get('Cache-Control'), 'no-store');
   assert.equal(logs.length, 1);
-  assert.deepEqual(Object.keys(logs[0]).sort(), ['component', 'duration_ms', 'input_tokens', 'model', 'operation', 'outcome', 'output_tokens', 'request_id', 'status']);
+  assert.deepEqual(Object.keys(logs[0]).sort(), ['component', 'duration_ms', 'input_tokens', 'model', 'operation', 'outcome', 'output_tokens', 'reasoning_effort', 'request_id', 'status']);
   assert.equal(logs[0].model, 'stub-model-version');
+  assert.equal(logs[0].reasoning_effort, 'none');
   assert.equal(logs[0].input_tokens, 420);
   assert.equal(logs[0].output_tokens, 150);
   assert.equal(logs[0].status, 200);
@@ -198,6 +204,9 @@ test('Edge returns a controlled response for missing vendor, vendor error, quota
   for (const [config, payload, headers, status, count] of [
     [{ configured: false }, { owner, text: example }, auth, 503, 0],
     [{ modelStatus: 503 }, { owner, text: example }, auth, 503, 4],
+    [{ modelStatus: 429 }, { owner, text: example }, auth, 503, 4],
+    [{ settings: { LAMTHEM_OPENAI_MODEL: 'different-model' } }, { owner, text: example }, auth, 503, 0],
+    [{ settings: { LAMTHEM_OPENAI_REASONING_EFFORT: 'high' } }, { owner, text: example }, auth, 503, 0],
     [{ quota: false }, { owner, text: example }, auth, 429, 3],
     [{}, { owner: other, text: example }, auth, 403, 1],
     [{}, { owner, text: example }, { Origin: origin }, 401, 0],
@@ -210,8 +219,8 @@ test('Edge returns a controlled response for missing vendor, vendor error, quota
   }
 });
 
-test('Edge dictation makes one explicit audio request and rejects files outside the recording format', async () => {
-  const { handler, calls } = edge();
+test('Edge dictation sends the Vietnamese hint to gpt-transcribe and preserves the transcript and usage', async () => {
+  const { handler, calls, logs } = edge();
   const request = type => {
     const data = new FormData();
     data.set('owner', owner);
@@ -221,9 +230,20 @@ test('Edge dictation makes one explicit audio request and rejects files outside 
   assert.equal((await handler(request('image/png'))).status, 400);
   const result = await handler(request('audio/webm'));
   assert.equal(result.status, 200);
-  assert.equal((await result.json()).text, 'Cần hai người phục vụ');
-  assert.equal(calls.filter(call => call.url.startsWith('https://api.openai.com/')).length, 1);
-  assert.equal(calls.at(-1).params.body.get('language'), 'vi');
+  const payload = await result.json();
+  assert.equal(payload.text, spokenExample);
+  const call = calls.at(-1);
+  assert.equal(calls.filter(item => item.url.startsWith('https://api.openai.com/')).length, 1);
+  assert.match(call.url, /\/audio\/transcriptions$/);
+  assert.equal(call.params.body.get('model'), 'gpt-transcribe');
+  assert.deepEqual(call.params.body.getAll('languages[]'), ['vi']);
+  assert.equal(call.params.body.has('language'), false);
+  assert.equal(call.params.body.has('stream'), false);
+  assert.equal(logs[0].model, 'gpt-transcribe');
+  assert.equal(logs[0].audio_seconds, 8.25);
+  assert.equal(logs[0].request_id, payload.request_id);
+  assert.equal(logs[0].input_tokens, undefined);
+  assert.doesNotMatch(JSON.stringify(logs), /ba mươi lăm|server-stub/);
 });
 
 test('recruitment repository scopes mutations to the session and ignores another account response', async () => {
@@ -321,4 +341,43 @@ test('grounded requirements, neighbourhood and provider redaction are kept separ
   assert.equal(result.area, 'Nha Trang');
   const privateText = phrase + ' Địa chỉ: 42 Đường Riêng. Nhà hàng của tôi, 12.241523, 109.193937.';
   assert.doesNotMatch(providerDescription(privateText, locations), /alice@example.invalid|0912345678|42 Đường Riêng|Nhà hàng của tôi|12\.241523/);
+});
+
+test('raising the reasoning effort to low stays on the approved model and makes one request', async () => {
+  const { handler, calls } = edge({ settings: { LAMTHEM_OPENAI_MODEL: 'gpt-6-luna', LAMTHEM_OPENAI_REASONING_EFFORT: 'low' } });
+  assert.equal((await handler(edgeRequest({ owner, text: example }))).status, 200);
+  const vendorCalls = calls.filter(call => call.url.startsWith('https://api.openai.com/'));
+  assert.equal(vendorCalls.length, 1);
+  assert.equal(JSON.parse(vendorCalls[0].params.body).model, 'gpt-6-luna');
+  assert.deepEqual(JSON.parse(vendorCalls[0].params.body).reasoning, { effort: 'low' });
+});
+
+test('spoken Vietnamese headcount, weekday-relative hours and wages survive validation', () => {
+  const suggestion = validatedSuggestion(modelResult, spokenExample, catalogue, [], day);
+  assert.equal(suggestion.headcount, 2);
+  assert.equal(suggestion.pay_type, 'hourly');
+  assert.equal(suggestion.pay_vnd_per_person, 35000);
+  assert.deepEqual(suggestion.slots, modelResult.slots);
+  assert.deepEqual(suggestion.missing, ['address_alias']);
+});
+
+test('a spoken individual flat rate and explicit evening hours are grounded in a Vietnamese relative date', () => {
+  const source = 'Tối mốt cần hai người phụ chuyển đồ từ sáu giờ tối đến chín giờ tối, trả một trăm tám mươi nghìn đồng mỗi người.';
+  const proposed = {
+    ...modelResult, activity_code: 'moving', pay_type: 'fixed', pay_vnd_per_person: 180000,
+    slots: [{ start: '2026-12-18T18:00:00+07:00', end: '2026-12-18T21:00:00+07:00' }],
+  };
+  const result = validatedSuggestion(proposed, source, [{ code: 'moving' }], [], day);
+  assert.equal(result.headcount, 2);
+  assert.equal(result.pay_vnd_per_person, 180000);
+  assert.deepEqual(result.slots, proposed.slots);
+});
+
+test('ambiguous spoken wages, headcounts and partial time periods are not resolved by guessing', () => {
+  const source = 'Tối nay cần hai hoặc ba bạn từ sáu giờ đến mười giờ tối, lương một trăm tám nghìn đồng mỗi giờ.';
+  const ambiguous = validatedSuggestion({ ...modelResult, headcount: 3, pay_vnd_per_person: 180000 }, source, catalogue, [], day);
+  assert.equal(ambiguous.headcount, null);
+  assert.equal(ambiguous.pay_vnd_per_person, null);
+  assert.deepEqual(ambiguous.slots, []);
+  assert.deepEqual(ambiguous.slot_hints, [{ day, start: '', end: '' }]);
 });
