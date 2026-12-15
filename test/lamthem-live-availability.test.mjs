@@ -26,6 +26,12 @@ test('L’accueil indique l’état confirmé, le chargement, l’expiration et 
   assert.match(view({ availabilityStatus: 'error' }).querySelector('[data-action=availability]').textContent, /Thử lại/);
 });
 
+test('L’accueil affiche la ville du profil comme texte', () => {
+  const city = 'Nha Trang <Vĩnh Hải> & Vĩnh Phước';
+  const document = new JSDOM(renderHome({ accepted: [], profile: { city } }, {}, '')).window.document;
+  assert.equal(document.querySelector('.location-button span').textContent, city);
+});
+
 test('La position est demandée une fois et un refus est transmis sans valeur de secours', async () => {
   let calls = 0;
   const point = await currentPosition({ getCurrentPosition(success, _error, options) {

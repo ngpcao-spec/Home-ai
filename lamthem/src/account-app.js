@@ -83,6 +83,11 @@ async function loadAvailability() {
   }
 }
 
+function refreshVisibleAvailability() {
+  if (screen === 'home' && document.visibilityState === 'visible' && !sheet.open
+    && availabilityStatus !== 'loading') void loadAvailability();
+}
+
 async function changeAvailability(until, position) {
   const requestEpoch = epoch;
   const owner = userId;
@@ -582,9 +587,12 @@ sheet.addEventListener('click', event => {
 });
 window.addEventListener('hashchange', () => setRoute(tabFromHash(location.hash) ?? 'home', true));
 window.addEventListener('pageshow', event => {
-  if (event.persisted && loginState === 'connecting' && !userId) {
+  if (!event.persisted) return;
+  if (loginState === 'connecting' && !userId) {
     loginState = 'ready';
     renderAccount();
   }
+  refreshVisibleAvailability();
 });
+document.addEventListener('visibilitychange', refreshVisibleAvailability);
 void startAccount();

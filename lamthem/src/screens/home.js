@@ -25,7 +25,7 @@ export function renderHome(data, state, request) {
   return `<h1 class="sr-only">Trang chủ</h1>
     <div class="home-layout">
       <button class="location-button" type="button" data-action="location">
-        ${icon('pin')} <span>${data.profile.city}</span> ${icon('chevronRight')}
+        ${icon('pin')} <span>${escapeHtml(data.profile.city)}</span> ${icon('chevronRight')}
       </button>
       <section class="card ready-card" aria-labelledby="ready-title">
         <div>
