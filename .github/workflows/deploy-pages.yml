@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -41,6 +43,28 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Select HOME AI preservation policy
+        env:
+          PREVIOUS_REVISION: ${{ github.event.before }}
+          REQUESTED_PRESERVATION: ${{ inputs.preserve_home_ai }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = 'push' ]; then
+            git cat-file -e "$PREVIOUS_REVISION^{commit}"
+            home_ai_changes="$(git diff --name-only "$PREVIOUS_REVISION" "$GITHUB_SHA" -- \
+              index.html provider.html provider-icon.svg provider-sw.js \
+              src/ provider/ admin/ scripts/build.mjs supabase/functions/_shared/provider-push-config.js \
+              package.json package-lock.json)"
+            if [ -z "$home_ai_changes" ]; then
+              preserve_home_ai=true
+            else
+              preserve_home_ai=false
+            fi
+          else
+            preserve_home_ai="$REQUESTED_PRESERVATION"
+          fi
+          printf 'PRESERVE_HOME_AI=%s\n' "$preserve_home_ai" >> "$GITHUB_ENV"
+          printf 'PRESERVE_HOME_AI=%s\n' "$preserve_home_ai"
 
       - name: Build static site
         run: |
@@ -55,8 +79,6 @@ jobs:
             npm run build
           fi
         env:
-          # Require byte parity when Làm Thêm first lands on the published HOME AI revision.
-          PRESERVE_HOME_AI: ${{ github.event.before == '17c8b0363f7312d8e4a82e4ffcccc9dfa2bcc0d5' || inputs.preserve_home_ai }}
           LAMTHEM_AUTH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_lamthem }}
           LAMTHEM_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           AMAZON_LOCATION_API_KEY: ${{ secrets.AMAZON_LOCATION_API_KEY }}

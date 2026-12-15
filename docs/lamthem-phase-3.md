@@ -17,3 +17,7 @@ Joindre la sélection du travailleur sur l’identifiant de l’activité demand
 Tester les deux phases dans PostgreSQL isolé avec `029_lamthem_phase2_profiles.sql` puis `030_lamthem_phase3_activities.sql`. Le second lot utilise des comptes fictifs et annule les écritures à la fin du test.
 
 `20261215002814_lamthem_phase_3_activities.down.sql` retire les objets de la phase sur une cible vide. Il s’arrête si des choix existent. Pour suspendre les écritures tout en conservant les choix, révoquer l’exécution de `public.lamthem_save_worker_activities(uuid, text, jsonb)` pour `authenticated`.
+
+## Publication
+
+Sur un push qui conserve les entrées du build HOME AI, GitHub Pages reprend le `BUILD_ID` publié et compare les fichiers HOME AI à l’octet près avant d’envoyer l’artefact. Le paramètre manuel `preserve_home_ai` active le même contrôle.
