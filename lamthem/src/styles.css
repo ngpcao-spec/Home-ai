@@ -1046,3 +1046,13 @@ img { display: block; max-inline-size: 100%; }
 .rate-catalogue-option + .rate-catalogue-option { border-block-start: 1px solid var(--line); }
 .rate-catalogue-option input { flex: 0 0 18px; block-size: 18px; margin: 0; accent-color: var(--green); }
 .rate-picker-actions { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; }
+
+.lt-edit, .lt-rows { display:grid; gap:14px; min-width:0; }
+.lt-edit p { margin:0; line-height:1.5; }
+.lt-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; align-items:end; gap:8px; }
+.lt-range label { min-width:0; display:grid; gap:6px; font-weight:600; }
+.lt-range input { box-sizing:border-box; width:100%; min-width:0; height:46px; font-size:16px; background:white; color:#12382e; border:1px solid #bcd4ce; border-radius:12px; padding:4px; }
+.lt-edit button, .lt-week { min-height:44px; }
+.lt-week { width:100%; display:flex; align-items:center; justify-content:space-between; padding:16px 0; border-bottom:1px solid #dceae6; gap:12px; }
+.lt-week strong { white-space:nowrap; }
+.lt-week span, .lt-exception { color:var(--green-dark); text-align:right; }

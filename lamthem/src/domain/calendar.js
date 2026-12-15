@@ -134,10 +134,10 @@ function mergeRanges(ranges) {
   return merged;
 }
 
-export function daySchedule(day, { accepted, weekly, available }, extraSlots) {
+export function daySchedule(day, { accepted, weekly, available, exceptions }, extraSlots) {
   const booked = accepted.filter(job => job.day === day).map(job => ({ ...job, type: 'booked' }));
   const free = mergeRanges([
-    ...weekly[weekdayIndex(day)],
+    ...(exceptions?.[day] ?? weekly[weekdayIndex(day)]),
     ...available.filter(slot => slot.day === day),
     ...extraSlots.filter(slot => slot.day === day),
   ]);

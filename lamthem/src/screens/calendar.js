@@ -64,7 +64,8 @@ export function renderCalendar(data, calendar, slots) {
           <div class="agenda-list">
             ${schedule.length ? schedule.map(renderSlot).join('') : '<p class="empty">Chưa có công việc hoặc giờ rảnh.</p>'}
           </div>
-          <button class="button outline" type="button" data-action="add-slot">${icon('plus')} Thêm giờ rảnh</button>
+          ${data.exceptions?.[calendar.day] ? '<p class="lt-exception">' + (data.exceptions[calendar.day].length ? 'Lịch riêng cho ngày này' : 'Bận cả ngày') + '</p>' : ''}
+          <button class="button outline" type="button" data-action="add-slot" ${data.exceptions && calendar.day < data.today ? 'disabled' : ''}>${icon('plus')} ${data.exceptions ? 'Chỉnh giờ ngày này' : 'Thêm giờ rảnh'}</button>
         </section>
         <div class="card">
           ${rowButton({ glyph: 'calendar', label: 'Lịch rảnh hằng tuần', action: 'weekly' })}

@@ -1,3 +1,4 @@
+import { readRules, showWeek, editDay } from './screens/schedule.js';
 import config from './auth-config.js';
 import { icon } from './components/icons.js';
 import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
@@ -45,6 +46,53 @@ let toastTimer;
 let auth;
 let profiles;
 let workerActivities;
+let scheduleClient;
+let schedule;
+let scheduleRequest = 0;
+
+async function loadSchedule() {
+  const owner = userId;
+  const token = ++scheduleRequest;
+  schedule = null;
+  renderAccount();
+  try {
+    if (!await loadProfile()) throw new Error('Profile unavailable');
+    if (token !== scheduleRequest) return;
+    const {data,error} = await scheduleClient.rpc('lamthem_get_schedule',{p_owner:owner});
+    if (token !== scheduleRequest) return;
+    if (error) throw error;
+    schedule = readRules(data,owner);
+  } catch {
+    if (token !== scheduleRequest) return;
+    schedule = false;
+  }
+  if (screen === 'calendar') renderAccount();
+}
+
+function openSchedule(key) {
+  if (!schedule) return;
+  const owner = userId;
+  const token = scheduleRequest;
+  editDay({
+    key, schedule, showSheet, body:sheetBody,
+    reload() { sheet.close(); void loadSchedule(); },
+    async save(day, before, slots, form) {
+      if (token !== scheduleRequest) throw {code:'40001'};
+      const {data,error} = await scheduleClient.rpc('lamthem_set_schedule',{
+        p_owner:owner,p_day:day,p_before:before,p_slots:slots,
+      });
+      if (token !== scheduleRequest) return;
+      if (error) throw error;
+      schedule = readRules(data,owner);
+      if (screen === 'calendar') renderAccount();
+      if (sheet.open && sheetBody.contains(form)) {
+        if (day.length === 1) showWeek(showSheet,schedule.weekly);
+        else sheet.close();
+      }
+      announce('Đã lưu lịch.');
+    }
+  });
+}
 
 const workerEditor = createWorkerActivitiesEditor({
   sheet, body: sheetBody, showSheet, connectionMessage,
@@ -68,14 +116,16 @@ function renderAccount() {
   }
 
   const data = {
-    ...emptyData,
+    ...emptyData, ...schedule,
     today: todayInVietnam(),
     profile: { city: profile?.city || 'Nha Trang' },
   };
   document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
   if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil: null }, request);
   if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab);
-  if (screen === 'calendar') main.innerHTML = renderCalendar(data, calendar, []);
+  if (screen === 'calendar') main.innerHTML = schedule ? renderCalendar(data, calendar, [])
+    : schedule === false ? '<p role="alert">Không thể tải lịch.</p><button class="button outline" data-action="retry-schedule">Thử lại</button>'
+    : '<p role="status">Đang tải lịch…</p>';
   if (screen === 'profile') {
     main.innerHTML = renderAccountProfile(profile, { error: profileError, loading: Boolean(profileLoad), sandbox, signingOut });
   }
@@ -83,7 +133,9 @@ function renderAccount() {
 }
 
 function setRoute(next, moveFocus = false) {
+  const enteringCalendar = next === 'calendar' && screen !== next;
   screen = next;
+  if (userId && enteringCalendar) void loadSchedule();
   if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
   renderAccount();
   if (moveFocus) focusScreen(main);
@@ -125,6 +177,8 @@ function applySession(session, returnedDraft = null) {
     renderAccount();
     return;
   }
+  scheduleRequest++;
+  schedule = null;
   workerEditor.reset();
   if (sheet.open) sheet.close();
 
@@ -145,6 +199,7 @@ function applySession(session, returnedDraft = null) {
   profileLoad = null;
   toast.textContent = '';
   renderAccount();
+  if (id && screen === 'calendar') void loadSchedule();
   if (id && screen === 'profile') void loadProfile();
 }
 
@@ -319,8 +374,10 @@ const actions = {
   },
   'calendar-today': button => chooseCalendar(button, todayInVietnam()),
   'calendar-day': button => chooseCalendar(button, button.dataset.value),
-  'add-slot': () => future('Thêm giờ rảnh'),
-  weekly: () => showSheet('Lịch rảnh hằng tuần', '<p class="account-message">Bạn chưa có lịch rảnh hằng tuần.</p>'),
+  'retry-schedule': () => void loadSchedule(),
+  'add-slot': () => openSchedule(calendar.day),
+  'edit-week': button => openSchedule(button.dataset.value),
+  weekly: () => showWeek(showSheet,schedule.weekly),
 };
 
 async function saveProfile(form) {
@@ -367,6 +424,7 @@ async function startAccount() {
   try {
     const services = openLamThemAccount(window.supabase.createClient, config, location.href);
     auth = services.auth;
+    scheduleClient = services.client;
     profiles = createProfileRepository(services.client);
     workerActivities = createWorkerActivitiesRepository(services.client);
     await restoreAccount();
