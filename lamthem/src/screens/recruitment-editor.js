@@ -5,6 +5,7 @@ import {
 import { canRecordRecruitmentVoice, recordRecruitmentVoice } from '../services/recruitment-voice.js';
 import { recruitmentBudget, recruitmentForm, recruitmentReview, recruitmentVoice } from './recruitment.js';
 import { createRecruitmentMatching } from './recruitment-matching.js';
+import { invitationProgress } from './invitations.js';
 
 const fields = [
   'description', 'activity_code', 'headcount', 'timing', 'address', 'area', 'address_alias',
@@ -62,11 +63,19 @@ function suggestedFields(request, suggestion, metadata) {
   return changed;
 }
 
-export function createRecruitmentEditor({ sheet, body, showSheet, repository, matchingRepository, ensureProfile, connectionMessage, onSaved }) {
+export function createRecruitmentEditor({ sheet, body, showSheet, repository, matchingRepository, invitationRepository,
+  ensureProfile, connectionMessage, onSaved, onInvitationsSent }) {
   let editor = null;
   const current = value => value === editor && sheet.open;
   const view = value => body.querySelector(`[data-recruitment-view="${value}"]`);
-  const matching = createRecruitmentMatching({ body, showSheet, repository: matchingRepository, current, back: renderReview });
+  const matching = createRecruitmentMatching({
+    body, showSheet, repository: matchingRepository, invitationRepository, current, back: renderReview,
+    sent(value, count) {
+      value.progress = null;
+      renderReview(value);
+      onInvitationsSent(count);
+    },
+  });
 
   function reset() {
     const previous = editor;
@@ -94,7 +103,53 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
 
   function renderReview(value) {
     const title = value.draft.state === 'confirmed' ? 'Chi tiết yêu cầu' : reviewTitle;
-    showSheet(title, recruitmentReview(value.draft, value.metadata.catalogue));
+    showSheet(title, recruitmentReview(value.draft, value.metadata.catalogue, value.progress));
+    if (value.draft.state === 'confirmed') void refreshProgress(value);
+  }
+
+  async function refreshProgress(value) {
+    if (!invitationRepository || value.progressLoading) return;
+    const job = value.draft.id;
+    value.progressLoading = true;
+    try {
+      const progress = await invitationRepository().progress(value.owner, job);
+      if (value.draft.id === job) value.progress = progress;
+    } catch {
+      if (value.draft.id === job) value.progress = { error: true };
+    } finally {
+      value.progressLoading = false;
+    }
+    if (!current(value) || value.draft.id !== job) return;
+    const form = view('review');
+    const panel = form?.querySelector('[data-recruitment-progress]');
+    const matchingButton = form?.querySelector('[data-recruitment-action="matching"]');
+    if (!panel || !matchingButton) return;
+    panel.innerHTML = invitationProgress(value.progress);
+    matchingButton.hidden = ['filled', 'stopped'].includes(value.progress.state);
+    matchingButton.textContent = value.progress.state === 'recruiting' ? 'Tiếp tục tuyển người' : 'Tìm người phù hợp';
+  }
+
+  function renderStop() {
+    showSheet('Dừng tuyển người', '<section class="sheet-form" data-recruitment-view="stop">'
+      + '<p>Các lời mời còn mở sẽ đóng. Người đã nhận giữ nguyên công việc và các khung giờ.</p>'
+      + '<p class="form-error" data-recruitment-message role="alert"></p><div class="recruitment-pair">'
+      + '<button type="button" class="button outline" data-recruitment-action="stop-cancel">Quay lại</button>'
+      + '<button type="button" class="button primary" data-recruitment-action="stop-confirm">Xác nhận dừng tuyển</button>'
+      + '</div></section>');
+  }
+
+  async function stopRecruitment(value, button) {
+    value.busy = true;
+    button.disabled = true;
+    try {
+      await invitationRepository().stop(value.owner, value.draft.id);
+      if (current(value) && view('stop')) renderReview(value);
+    } catch (error) {
+      if (current(value) && view('stop')) errorMessage(connectionMessage(error, 'Chưa thể dừng tuyển. Hãy thử lại.'));
+    } finally {
+      value.busy = false;
+      button.disabled = false;
+    }
   }
 
   function renderVoice(value, status, message = '') {
@@ -304,11 +359,16 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     'voice-recorded': value => void sendVoice(value),
     done: () => sheet.close(),
     matching: value => matching.open(value),
+    'refresh-progress': value => void refreshProgress(value),
+    'stop-recruiting': renderStop,
+    'stop-cancel': renderReview,
+    'stop-confirm': (value, button) => void stopRecruitment(value, button),
     duplicate(value) {
       const newDraft = newRecruitment(value.draft.description);
       const today = todayInVietnam();
       const slots = value.draft.slots.map(slot => ({ ...slot, day: slot.day >= today ? slot.day : '' }));
       value.draft = { ...value.draft, id: newDraft.id, state: newDraft.state, revision: newDraft.revision, slots };
+      value.progress = null;
       value.draft.selection_mode = '';
       renderForm(value, { feedback: 'Yêu cầu mới chưa được lưu. Hãy kiểm tra ngày giờ.' });
     },

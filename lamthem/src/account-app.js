@@ -2,10 +2,11 @@ import { readRules, showWeek, editDay } from './screens/schedule.js';
 import config from './auth-config.js';
 import { icon } from './components/icons.js';
 import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
-import { shiftDays, shiftMonths, todayInVietnam } from './domain/calendar.js';
+import { monthDays, shiftDays, shiftMonths, todayInVietnam, weekDays } from './domain/calendar.js';
 import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
 import { renderHome, renderReadyCard } from './screens/home.js';
+import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
 import { createReferenceLocationEditor } from './screens/match-reference.js';
@@ -14,6 +15,7 @@ import { renderRecruitmentList } from './screens/recruitment.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
 import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
+import { createInvitationRepository } from './services/invitation-repository.js';
 import { createLiveAvailabilityRepository, currentPosition } from './services/live-availability.js';
 import { createMatchingRepository } from './services/matching-repository.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
@@ -63,6 +65,10 @@ let availabilityTimer;
 let availabilityRequest = 0;
 let recruitment;
 let matching;
+let invitations;
+const emptyBookings = () => ({ range: '', items: [], error: false, ready: false });
+let calendarBookings = emptyBookings();
+let calendarBookingRequest = 0;
 const newRequestsList = () => ({ items: [], more: false, loading: false, ready: false, error: false });
 let requestsList = newRequestsList();
 
@@ -173,6 +179,32 @@ async function loadSchedule() {
   if (screen === 'calendar') renderAccount();
 }
 
+async function loadCalendarBookings() {
+  const owner = userId;
+  if (!owner) return;
+  const dates = calendar.mode === 'month' ? monthDays(calendar.day) : weekDays(calendar.day);
+  const range = dates[0] + ':' + dates.at(-1);
+  if (calendarBookings.range === range) return;
+  calendarBookings = { ...emptyBookings(), range };
+  const token = ++calendarBookingRequest;
+  try {
+    const data = await invitations.calendar(owner, dates[0], dates.at(-1));
+    if (token !== calendarBookingRequest || userId !== owner) return;
+    calendarBookings.items = data.bookings;
+    calendarBookings.ready = true;
+  } catch {
+    if (token !== calendarBookingRequest || userId !== owner) return;
+    calendarBookings.error = true;
+  }
+  if (screen === 'calendar') renderAccount();
+}
+
+function refreshCalendarBookings() {
+  calendarBookingRequest++;
+  calendarBookings = emptyBookings();
+  if (screen === 'calendar') void loadCalendarBookings();
+}
+
 function openSchedule(key) {
   if (!schedule) return;
   const owner = userId;
@@ -237,6 +269,8 @@ const recruitmentEditor = createRecruitmentEditor({
   sheet, body: sheetBody, showSheet, connectionMessage,
   repository: () => recruitment,
   matchingRepository: () => matching,
+  invitationRepository: () => invitations,
+  onInvitationsSent: count => announce('Đã gửi ' + count + ' lời mời riêng.'),
   ensureProfile: loadProfile,
   onSaved(confirmed) {
     request = '';
@@ -247,6 +281,20 @@ const recruitmentEditor = createRecruitmentEditor({
     announce(confirmed ? 'Đã lưu yêu cầu riêng tư. Chưa tìm người.' : 'Đã lưu bản nháp.');
   },
 });
+
+const invitationInbox = createInvitationInbox({
+  sheet, body: sheetBody, showSheet, announce, repository: () => invitations, owner: () => userId,
+  update() {
+    if (screen === 'jobs' && jobsTab !== 'posted') {
+      const tab = main.querySelector('#job-tab-' + jobsTab);
+      const focused = document.activeElement === tab;
+      renderAccount();
+      if (focused) main.querySelector('#job-tab-' + jobsTab)?.focus({ preventScroll: true });
+    }
+  },
+  accepted: refreshCalendarBookings,
+});
+sheet.addEventListener('close', () => { if (!sheet.open) invitationInbox.close(); });
 
 const referenceEditor = createReferenceLocationEditor({
   sheet, body: sheetBody, showSheet, repository: () => matching, owner: () => userId,
@@ -311,8 +359,12 @@ function renderAccount() {
   };
   document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
   if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request);
-  if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab, jobsTab === 'posted' ? renderRecruitmentList(requestsList) : '');
-  if (screen === 'calendar') main.innerHTML = schedule ? renderCalendar(data, calendar, [])
+  if (screen === 'jobs') {
+    const content = jobsTab === 'posted' ? renderRecruitmentList(requestsList) : invitationInbox.render(jobsTab);
+    main.innerHTML = renderJobs(data, jobsTab, content, invitationInbox.pending());
+  }
+  if (screen === 'calendar') main.innerHTML = schedule
+    ? renderCalendar({ ...data, accepted: calendarBookings.items }, calendar, [], calendarBookings)
     : schedule === false ? '<p role="alert">Không thể tải lịch.</p><button class="button outline" data-action="retry-schedule">Thử lại</button>'
     : '<p role="status">Đang tải lịch…</p>';
   if (screen === 'profile') {
@@ -325,13 +377,19 @@ function setRoute(next, moveFocus = false) {
   const enteringCalendar = next === 'calendar' && screen !== next;
   const enteringHome = next === 'home' && screen !== next;
   screen = next;
-  if (userId && enteringCalendar) void loadSchedule();
+  if (userId && enteringCalendar) {
+    void loadSchedule();
+    refreshCalendarBookings();
+  }
   if (userId && enteringHome) void loadAvailability();
   if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
   renderAccount();
   if (moveFocus) focusScreen(main);
   if (userId && screen === 'profile' && !profile && !profileError) void loadProfile();
-  if (userId && screen === 'jobs' && jobsTab === 'posted' && !requestsList.ready) void loadRequests();
+  if (userId && screen === 'jobs') {
+    if (jobsTab === 'posted' && !requestsList.ready) void loadRequests();
+    else if (jobsTab !== 'posted') void invitationInbox.load(jobsTab);
+  }
 }
 
 function showSheet(title, body) {
@@ -371,11 +429,14 @@ function applySession(session, returnedDraft = null) {
   }
   scheduleRequest++;
   schedule = null;
+  calendarBookingRequest++;
+  calendarBookings = emptyBookings();
   clearTimeout(availabilityTimer);
   availabilityUntil = null;
   availabilityStatus = 'loading';
   workerEditor.reset();
   recruitmentEditor.reset();
+  invitationInbox.reset();
   requestsList = newRequestsList();
   if (sheet.open) sheet.close();
 
@@ -396,10 +457,16 @@ function applySession(session, returnedDraft = null) {
   profileLoad = null;
   toast.textContent = '';
   renderAccount();
-  if (id && screen === 'calendar') void loadSchedule();
+  if (id && screen === 'calendar') {
+    void loadSchedule();
+    void loadCalendarBookings();
+  }
   if (id && screen === 'home') void loadAvailability();
   if (id && screen === 'profile') void loadProfile();
-  if (id && screen === 'jobs' && jobsTab === 'posted') void loadRequests();
+  if (id && screen === 'jobs') {
+    if (jobsTab === 'posted') void loadRequests();
+    else void invitationInbox.load(jobsTab);
+  }
 }
 
 async function loadProfile(force = false) {
@@ -513,12 +580,14 @@ async function editProfile(section) {
 function chooseJobsTab(next) {
   jobsTab = next;
   if (next === 'posted' && !requestsList.ready) void loadRequests();
+  else if (next !== 'posted') void invitationInbox.load(next);
   renderAccount();
   document.querySelector(`#job-tab-${next}`).focus({ preventScroll: true });
 }
 
 function chooseCalendar(button, day = calendar.day) {
   calendar.day = day;
+  void loadCalendarBookings();
   renderAccount();
   const controls = [...main.querySelectorAll(`[data-action="${button.dataset.action}"]`)];
   const next = button.dataset.action === 'calendar-day'
@@ -560,7 +629,13 @@ const actions = {
     showSheet(PROFILE_SECTIONS.find(item => item.id === section).title, accountSection(section));
   },
   location: () => void editProfile('location'),
-  notifications: () => showSheet('Thông báo', '<p class="account-message">Bạn chưa có thông báo nào.</p>'),
+  notifications: () => void invitationInbox.showNotifications(),
+  'invitation-open': button => void invitationInbox.open(button.dataset.value),
+  'invitation-refresh': () => void invitationInbox.load(jobsTab),
+  'invitation-more': () => void invitationInbox.load(jobsTab, true),
+  'invitation-accept': button => void invitationInbox.respond(button.dataset.value, true),
+  'invitation-refuse': button => void invitationInbox.respond(button.dataset.value, false),
+  job: button => void invitationInbox.open(button.dataset.value),
   availability() {
     if (availabilityStatus === 'error') void loadAvailability();
     if (availabilityStatus !== 'ready') return;
@@ -586,6 +661,7 @@ const actions = {
   'calendar-today': button => chooseCalendar(button, todayInVietnam()),
   'calendar-day': button => chooseCalendar(button, button.dataset.value),
   'retry-schedule': () => void loadSchedule(),
+  'retry-bookings': refreshCalendarBookings,
   'add-slot': () => openSchedule(calendar.day),
   'edit-week': button => openSchedule(button.dataset.value),
   weekly: () => showWeek(showSheet,schedule.weekly),
@@ -641,6 +717,7 @@ async function startAccount() {
     workerActivities = createWorkerActivitiesRepository(services.client);
     recruitment = createRecruitmentRepository(services.client);
     matching = createMatchingRepository(services.client);
+    invitations = createInvitationRepository(services.client);
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {
@@ -706,5 +783,10 @@ window.addEventListener('pageshow', event => {
   }
   refreshVisibleAvailability();
 });
-document.addEventListener('visibilitychange', refreshVisibleAvailability);
+document.addEventListener('visibilitychange', () => {
+  refreshVisibleAvailability();
+  if (document.visibilityState === 'visible' && !sheet.open && screen === 'jobs' && jobsTab !== 'posted') {
+    void invitationInbox.load(jobsTab);
+  }
+});
 void startAccount();

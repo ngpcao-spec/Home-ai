@@ -2,6 +2,7 @@ import { icon } from '../components/icons.js';
 import { currentPosition } from '../services/live-availability.js';
 import { RADIUS_OPTIONS } from '../services/profile-repository.js';
 import { escapeHtml as html } from '../utils/html.js';
+import { invitationConfirmation, invitationMessages } from './invitations.js';
 
 const title = 'Chọn người';
 const labels = { manual: 'Tự chọn', auto: 'Tự động', favorites: 'Người yêu thích' };
@@ -22,7 +23,7 @@ const action = (id, label, style = 'outline', extra = '') => '<button type="butt
   + '" data-match-action="' + id + '" ' + extra + '>' + label + '</button>';
 
 const photos = /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/;
-function candidateCard(candidate, selected, mode, activity, busy) {
+function candidateCard(candidate, state, mode, activity) {
   const name = html(candidate.name || 'Ứng viên Làm Thêm');
   const avatar = photos.test(candidate.avatar ?? '') ? '<img src="' + html(candidate.avatar)
     + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '';
@@ -31,12 +32,15 @@ function candidateCard(candidate, selected, mode, activity, busy) {
       + html(candidate.review_count) + ' đánh giá</span>';
   const distance = candidate.distance_m === 0 ? 'Đường chim bay dưới 0,5 km'
     : 'Đường chim bay khoảng ' + formatDistance.format(candidate.distance_m / 1000) + ' km';
-  const selectedLabel = candidate.planned_selection ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';
-  const checkout = mode === 'auto' ? '' : '<label class="match-check"><input type="checkbox" data-match-candidate value="'
-    + html(candidate.id) + '" aria-label="Chọn ' + name + '"' + (selected.has(candidate.id) ? ' checked' : '') + '></label>';
+  const invited = state.invited?.has(candidate.id);
+  const selectedLabel = invited ? '<span class="badge">Đã gửi lời mời</span>'
+    : candidate.planned_selection && !state.invited?.size ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';
+  const checkout = mode === 'auto' || invited ? '' : '<label class="match-check"><input type="checkbox" data-match-candidate value="'
+    + html(candidate.id) + '" aria-label="Chọn ' + name + '"' + (state.selected.has(candidate.id) ? ' checked' : '')
+    + (state.busy ? ' disabled' : '') + '></label>';
   const favorite = '<button class="icon-button match-heart" type="button" data-match-action="favorite" value="'
     + html(candidate.id) + '" aria-pressed="' + Boolean(candidate.favorite) + '" aria-label="'
-    + (candidate.favorite ? 'Bỏ yêu thích ' : 'Thêm vào yêu thích ') + name + '"' + (busy ? ' disabled' : '')
+    + (candidate.favorite ? 'Bỏ yêu thích ' : 'Thêm vào yêu thích ') + name + '"' + (state.busy ? ' disabled' : '')
     + '>' + icon('heart') + '</button>';
   return '<article class="card match-candidate"><span class="match-photo">' + icon('person') + avatar + '</span>'
     + '<div><h3>' + name + '</h3>'
@@ -63,9 +67,11 @@ function renderResults(result, state) {
     ? '<p class="card match-notice">' + emptyMessage + '</p>' : '';
   const rated = result.candidates.filter(candidate => candidate.rating !== null);
   const newcomers = result.candidates.filter(candidate => candidate.rating === null);
-  const group = candidates => candidates.map(candidate => candidateCard(candidate, state.selected, result.mode, result.activity, state.busy)).join('');
+  const group = candidates => candidates.map(candidate => candidateCard(candidate, state, result.mode, result.activity)).join('');
   const plan = result.mode === 'auto'
-    ? '<p class="recruitment-note">Dự kiến chọn ' + result.planned_count + ' người cho lượt đầu. Chưa gửi lời mời.</p>'
+    ? '<p class="recruitment-note">' + (state.invited?.size
+      ? 'Lượt tiếp theo chọn trong số người phù hợp chưa được mời.'
+      : 'Dự kiến chọn ' + result.planned_count + ' người cho lượt đầu. Chưa gửi lời mời.') + '</p>'
     : '<p class="recruitment-note" data-match-selected role="status">Đã chọn ' + state.selected.size + ' người. Chưa gửi lời mời.</p>';
   const paging = result.pages > 1 ? '<nav class="match-pagination" aria-label="Trang kết quả">'
     + action('previous', 'Trước', 'outline', result.page === 1 ? 'disabled' : '')
@@ -74,13 +80,16 @@ function renderResults(result, state) {
   const expand = result.needs_expansion
     ? '<div class="card match-notice"><p>Danh sách yêu thích chưa đủ người phù hợp.</p>' + action('expand', 'Tìm ngoài danh sách yêu thích') + '</div>' : '';
   const distanceNote = result.eligible_count ? '<p class="recruitment-note">Khoảng cách đường chim bay chỉ để tham khảo. Giờ đến tùy hành trình thực tế.</p>' : '';
+  const preview = result.eligible_count && result.remaining > 0 && state.canInvite
+    ? action('preview-wave', 'Xem và gửi lời mời', 'primary', state.busy || (state.mode !== 'auto' && !state.selected.size) ? 'disabled' : '') : '';
   return count + searched + notices + empty + distanceNote + plan
     + (rated.length ? '<h3>Đã có đánh giá</h3>' + group(rated) : '')
     + (newcomers.length ? '<h3>Người mới</h3>' + group(newcomers) : '')
-    + paging + expand;
+    + paging + expand + preview;
 }
 
 export function renderMatching(state) {
+  if (state.confirmation) return invitationConfirmation(state);
   const result = state.result;
   const modeOptions = Object.entries(labels).map(([key, name]) => option(key, name, state.mode)).join('');
   const radiusOptions = Object.entries(radii).map(([key, name]) => option(key, name, state.radius)).join('');
@@ -99,11 +108,11 @@ export function renderMatching(state) {
     + renderResults(result, state) + action('back', 'Quay lại yêu cầu') + '</section>';
 }
 
-export function createRecruitmentMatching({ body, showSheet, repository, current, back }) {
+export function createRecruitmentMatching({ body, showSheet, repository, invitationRepository, current, back, sent }) {
   let active;
   const valid = () => active && current(active.editor) && body.querySelector('[data-recruitment-view="matching"]');
   const paint = (scroll = 0) => {
-    showSheet(title, renderMatching(active));
+    showSheet(active.confirmation ? 'Xác nhận gửi lời mời' : title, renderMatching(active));
     body.scrollTop = scroll;
   };
 
@@ -112,7 +121,8 @@ export function createRecruitmentMatching({ body, showSheet, repository, current
     const request = editor.draft;
     active = { editor, request, activity: editor.metadata.catalogue.find(item => item.code === request.activity_code)?.label || 'Yêu cầu tuyển người',
       mode: Object.hasOwn(labels, request.selection_mode) ? request.selection_mode : 'manual', radius: '5000', page: 1,
-      expand: false, error: '', selected: new Set(), result: null, busy: false };
+      expand: false, error: '', selected: new Set(), result: null, busy: false, canInvite: Boolean(invitationRepository),
+      invited: new Set(editor.progress?.invitations?.map(item => item.candidate)) };
     paint();
   }
   async function run(state, { page = 1, expand = state.expand, locate = false } = {}) {
@@ -172,11 +182,43 @@ export function createRecruitmentMatching({ body, showSheet, repository, current
     }
   }
 
+  async function updateWave(state, confirm) {
+    const criteria = { mode: state.mode, radius: state.radius, expand: state.expand, selected: [...state.selected] };
+    state.busy = true;
+    state.error = '';
+    paint(confirm ? 0 : body.scrollTop);
+    try {
+      const result = await invitationRepository().wave(state.editor.owner, state.request.id, criteria,
+        confirm ? state.confirmation : null);
+      if (active !== state || !valid()) return;
+      if (result.status === 'ready') {
+        state.confirmation = { ...result, key: crypto.randomUUID() };
+      } else if (result.status === 'sent') {
+        active = null;
+        sent(state.editor, result.count);
+        return;
+      } else {
+        state.confirmation = null;
+        if (result.status === 'selection_changed') {
+          state.selected = new Set(result.candidates);
+        }
+        state.error = invitationMessages[result.status] || statusMessages[result.status] || 'Chưa thể chuẩn bị lời mời.';
+      }
+    } catch {
+      state.error = confirm
+        ? 'Chưa xác nhận được kết quả gửi. Bạn có thể gửi lại cùng lượt hoặc kiểm tra tiến độ.'
+        : 'Không thể kiểm tra người được chọn. Hãy kiểm tra kết nối và thử lại.';
+    } finally {
+      state.busy = false;
+      if (active === state && valid()) paint();
+    }
+  }
+
   body.addEventListener('click', event => {
     const button = event.target.closest('[data-match-action]');
     if (!button || !valid()) return;
     const actionName = button.dataset.matchAction;
-    if (actionName === 'back') {
+    if (actionName === 'back' && !active.busy) {
       const { editor } = active;
       active = null;
       back(editor);
@@ -190,6 +232,13 @@ export function createRecruitmentMatching({ body, showSheet, repository, current
       if (actionName === 'previous') void run(active, { page: active.page - 1 });
       if (actionName === 'next') void run(active, { page: active.page + 1 });
       if (actionName === 'favorite') void changeFavorite(active, button.value);
+      if (actionName === 'preview-wave') void updateWave(active, false);
+      if (actionName === 'send-wave') void updateWave(active, true);
+      if (actionName === 'back-confirmation') {
+        active.confirmation = null;
+        active.error = '';
+        paint();
+      }
     }
   });
   body.addEventListener('error', event => {
@@ -202,6 +251,8 @@ export function createRecruitmentMatching({ body, showSheet, repository, current
       if (field.checked) active.selected.add(field.value);
       else active.selected.delete(field.value);
       body.querySelector('[data-match-selected]').textContent = 'Đã chọn ' + active.selected.size + ' người. Chưa gửi lời mời.';
+      const preview = body.querySelector('[data-match-action="preview-wave"]');
+      if (preview) preview.disabled = !active.selected.size;
     } else if (field.matches('[data-match-mode], [data-match-radius]')) {
       active.mode = body.querySelector('[data-match-mode]').value;
       active.radius = body.querySelector('[data-match-radius]').value;

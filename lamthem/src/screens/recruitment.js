@@ -4,6 +4,7 @@ import {
   displayDuration, recruitmentAmount, recruitmentTotals, recruitmentVnd,
 } from '../domain/recruitment.js';
 import { escapeHtml as html } from '../utils/html.js';
+import { invitationProgress } from './invitations.js';
 
 const timingLabels = { instant: 'Cần người ngay', planned: 'Lên lịch trước' };
 const payLabels = { hourly: 'Theo giờ', fixed: 'Trọn gói mỗi người' };
@@ -131,7 +132,7 @@ function detail(label, glyph, content, field, editable) {
 }
 
 const value = text => html(text || empty);
-export function recruitmentReview(request, catalogue) {
+export function recruitmentReview(request, catalogue, progress) {
   const editable = request.state !== 'confirmed';
   const activity = catalogue.find(item => item.code === request.activity_code)?.label ?? request.activity;
   const place = [request.address, request.area, request.address_alias].filter(Boolean).map(html);
@@ -139,7 +140,7 @@ export function recruitmentReview(request, catalogue) {
   const pay = amount ? `${recruitmentVnd(amount)}${request.pay_type === 'hourly' ? '/giờ' : '/người'}` : empty;
   const slotList = request.slots.map(({ day, start, end }) => `<li>${html(localDayLabel(day))} · ${html(start)} – ${html(end)}</li>`).join('');
   return `<form class="sheet-form recruitment-review" data-recruitment-view="review">
-    ${editable ? '' : `<p class="sheet-callout">${icon('check')} Đã lưu riêng tư · Chưa tìm người</p>`}
+    ${editable ? '' : `<section data-recruitment-progress>${invitationProgress(progress)}</section>`}
     <div class="sheet-callout recruitment-description">
       <strong>Mô tả của bạn</strong><p>${value(request.description)}</p>
       ${editable ? '<button class="button recruitment-edit-link" type="button" data-recruitment-action="edit" data-field="description" aria-label="Sửa mô tả">Sửa</button>' : ''}
@@ -162,7 +163,9 @@ export function recruitmentReview(request, catalogue) {
     <div class="recruitment-pair recruitment-actions">
       <button class="button outline" type="button" data-recruitment-action="edit">Quay lại sửa</button>
       <button class="button primary" type="submit">Xác nhận yêu cầu</button>
-    </div>` : `<button class="button primary" type="button" data-recruitment-action="matching">Tìm người phù hợp</button>
+    </div>` : `<button class="button primary" type="button" data-recruitment-action="matching"
+      ${progress?.state === 'filled' || progress?.state === 'stopped' ? 'hidden' : ''}>
+      ${progress?.state === 'recruiting' ? 'Tiếp tục tuyển người' : 'Tìm người phù hợp'}</button>
     <div class="recruitment-pair recruitment-actions">
       <button class="button outline" type="button" data-recruitment-action="duplicate">Dùng lại yêu cầu</button>
       <button class="button primary" type="button" data-recruitment-action="done">Đóng</button>
