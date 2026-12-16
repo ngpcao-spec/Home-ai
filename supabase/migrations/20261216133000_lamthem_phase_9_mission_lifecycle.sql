@@ -9,6 +9,16 @@ alter table lamthem.recruitment_assignments
   add column arrived_at timestamptz,
   add column work_started_at timestamptz,
   add column work_reported_at timestamptz,
+  add column work_confirmed_at timestamptz,
+  add column work_disputed_at timestamptz,
+  add column work_dispute_reason text,
+  add column interruption_at timestamptz,
+  add column interruption_by uuid,
+  add column interruption_reason text,
+  add column interruption_decision text,
+  add column interruption_resolved_at timestamptz,
+  add column interruption_dispute_reason text,
+  add column interruption_released_slots jsonb not null default '[]',
   add column cancelled_at timestamptz,
   add column estimate_claimed_at timestamptz,
   add column estimate_seconds integer,
@@ -20,12 +30,30 @@ alter table lamthem.recruitment_assignments
     and (cancelled_at is null or (cancelled_at >= greatest(confirmed_at,departed_at,arrived_at) and work_started_at is null))
     and (estimate_claimed_at is null or (departed_at is not null and estimate_claimed_at >= departed_at))
     and (estimate_seconds is null or (estimate_claimed_at is not null and estimate_seconds >= 0))
+  ),
+  add constraint lamthem_assignment_resolution_order check (
+    (work_confirmed_at is null or (work_reported_at is not null and work_confirmed_at >= work_reported_at
+      and work_disputed_at is null and interruption_at is null))
+    and (work_disputed_at is null or (work_reported_at is not null and work_disputed_at >= work_reported_at and interruption_at is null))
+    and (work_disputed_at is null) = (work_dispute_reason is null)
+    and (work_dispute_reason is null or char_length(trim(work_dispute_reason)) between 1 and 500)
+    and num_nulls(interruption_at,interruption_by,interruption_reason) in (0,3)
+    and (interruption_at is null or (work_started_at is not null and interruption_at >= greatest(work_started_at,work_reported_at)))
+    and (interruption_reason is null or char_length(trim(interruption_reason)) between 1 and 500)
+    and (interruption_decision is null or interruption_decision in ('agreed','disputed'))
+    and (interruption_decision is null) = (interruption_resolved_at is null)
+    and (interruption_resolved_at is null or (interruption_at is not null and interruption_resolved_at >= interruption_at))
+    and coalesce(interruption_decision='disputed',false) = (interruption_dispute_reason is not null)
+    and (interruption_dispute_reason is null or char_length(trim(interruption_dispute_reason)) between 1 and 500)
+    and jsonb_typeof(interruption_released_slots)='array'
+    and (coalesce(interruption_decision='agreed',false) or interruption_released_slots='[]'::jsonb)
   );
 
 alter table lamthem.invitation_events drop constraint invitation_events_kind_check,
   add constraint invitation_events_kind_check check (kind in (
     'received','accepted','worker_accepted','worker_refused','unavailable','filled',
-    'worker_departed','worker_arrived','worker_started','worker_reported','worker_cancelled'
+    'worker_departed','worker_arrived','worker_started','worker_reported','worker_cancelled',
+    'work_confirmed','work_disputed','interruption_reported','interruption_agreed','interruption_disputed'
   ));
 
 -- Store the actual mode chosen for each new wave. Existing wave receipts are immutable.
@@ -53,7 +81,8 @@ $$;
 create function lamthem.mission_actions(p_assignment lamthem.recruitment_assignments,p_first timestamptz,
   p_first_day_end timestamptz,p_last timestamptz,p_in_slot boolean,p_now timestamptz)
 returns text[] language sql stable set search_path = '' as $$
-  select case when p_assignment.cancelled_at is not null or p_assignment.work_reported_at is not null or p_first is null
+  select case when p_assignment.cancelled_at is not null or p_assignment.work_reported_at is not null
+    or p_assignment.interruption_at is not null or p_first is null
     then '{}'::text[]
     else array_remove(array[
       case when p_assignment.departed_at is null and p_assignment.arrived_at is null and p_now < p_first_day_end
@@ -66,11 +95,28 @@ returns text[] language sql stable set search_path = '' as $$
     ],null) end;
 $$;
 
+create function lamthem.mission_resolution_actions(p_assignment lamthem.recruitment_assignments,p_actor uuid,p_requester uuid)
+returns text[] language sql immutable set search_path = '' as $$
+  select case
+    when p_assignment.work_started_at is null or p_assignment.cancelled_at is not null
+      or p_assignment.work_confirmed_at is not null or p_assignment.work_disputed_at is not null
+      or p_assignment.interruption_decision is not null then '{}'::text[]
+    when p_assignment.interruption_at is not null then case when p_assignment.interruption_by <> p_actor
+      then array['agree_interruption','dispute_interruption'] else '{}'::text[] end
+    when p_assignment.work_reported_at is not null and p_actor=p_requester then array['confirm_work','dispute_work','interrupt']
+    else array['interrupt'] end;
+$$;
+
 -- Private projection. Callers must first verify the worker or the requester.
 create function lamthem.mission_participation(p_invitation uuid,p_worker_view boolean,p_now timestamptz)
 returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('state',case
       when a.cancelled_at is not null then 'cancelled'
+      when a.interruption_decision='agreed' then 'interrupted'
+      when a.interruption_decision='disputed' then 'interruption_disputed'
+      when a.interruption_at is not null then 'interruption_pending'
+      when a.work_disputed_at is not null then 'work_disputed'
+      when a.work_confirmed_at is not null then 'work_confirmed'
       when a.work_reported_at is not null then 'reported'
       when b.last_end <= p_now then 'scheduled_end'
       when a.work_started_at is not null then 'working'
@@ -79,6 +125,15 @@ returns jsonb language sql stable set search_path = '' as $$
       when a.reconfirmed_at is not null then 'reconfirmed' else 'confirmed' end,
     'departed_at',a.departed_at,'arrived_at',a.arrived_at,'started_at',a.work_started_at,
     'reported_at',a.work_reported_at,'cancelled_at',a.cancelled_at,
+    'work_confirmed_at',a.work_confirmed_at,'work_disputed_at',a.work_disputed_at,'work_dispute_reason',a.work_dispute_reason,
+    'settlement_status',case when a.work_confirmed_at is not null then 'pending' end,
+    'interruption',case when a.interruption_at is not null then jsonb_build_object(
+      'at',a.interruption_at,'reported_by',case when a.interruption_by=i.worker_id then 'worker' else 'requester' end,
+      'reason',a.interruption_reason,'decision',a.interruption_decision,'resolved_at',a.interruption_resolved_at,
+      'dispute_reason',a.interruption_dispute_reason,'released_slots',a.interruption_released_slots) end,
+    'resolution_actions',case when j.state='confirmed' and i.state='accepted' then
+      to_jsonb(lamthem.mission_resolution_actions(a,case when p_worker_view then i.worker_id else j.requester_id end,j.requester_id))
+      else '[]'::jsonb end,
     'estimate_status',case when a.departed_at is null then null when a.estimate_seconds is null then 'unavailable' else 'estimated' end,
     'estimate_seconds',a.estimate_seconds,'estimated_arrival_at',a.departed_at + make_interval(secs=>a.estimate_seconds),
     'actions',case when p_worker_view and j.state='confirmed' and i.state='accepted'
@@ -207,6 +262,83 @@ begin
 end;
 $$;
 
+create function lamthem.mission_resolution(p_owner uuid,p_invitation uuid,p_action text,p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := lamthem.recruitment_actor(p_owner);
+  offer lamthem.invitations%rowtype;
+  job lamthem.jobs%rowtype;
+  assignment lamthem.recruitment_assignments%rowtype;
+  reason text := nullif(trim(p_reason),'');
+  now_at timestamptz;
+  previous_at timestamptz;
+  event_kind text;
+  released jsonb := '[]';
+begin
+  if p_action is null or p_action not in ('confirm_work','dispute_work','interrupt','agree_interruption','dispute_interruption')
+    or octet_length(coalesce(p_reason,''))>2000
+    or ((p_action in ('dispute_work','interrupt','dispute_interruption')) is distinct from (reason is not null))
+    or char_length(reason)>500 then
+    raise exception 'LAMTHEM_MISSION_RESOLUTION_INVALID' using errcode='22023';
+  end if;
+
+  select i.* into offer from lamthem.invitations i join lamthem.jobs j on j.id=i.job_id
+    where i.id=p_invitation and i.state='accepted' and actor in (i.worker_id,j.requester_id);
+  if not found then raise exception 'LAMTHEM_MISSION_RESOLUTION_DENIED' using errcode='42501'; end if;
+  select * into job from lamthem.jobs where id=offer.job_id and state='confirmed' for no key update;
+  if not found or (p_action in ('confirm_work','dispute_work') and actor<>job.requester_id) then
+    raise exception 'LAMTHEM_MISSION_RESOLUTION_DENIED' using errcode='42501';
+  end if;
+  if p_action='agree_interruption' then
+    perform 1 from lamthem.profiles where user_id=offer.worker_id for no key update;
+  end if;
+  select * into assignment from lamthem.recruitment_assignments where invitation_id=p_invitation for no key update;
+  if not found or (p_action in ('agree_interruption','dispute_interruption') and assignment.interruption_by=actor) then
+    raise exception 'LAMTHEM_MISSION_RESOLUTION_DENIED' using errcode='42501';
+  end if;
+
+  previous_at := case p_action
+    when 'confirm_work' then assignment.work_confirmed_at when 'dispute_work' then assignment.work_disputed_at
+    when 'interrupt' then case when assignment.interruption_by=actor then assignment.interruption_at end
+    when 'agree_interruption' then case when assignment.interruption_decision='agreed' then assignment.interruption_resolved_at end
+    else case when assignment.interruption_decision='disputed' then assignment.interruption_resolved_at end end;
+  if previous_at is not null then return jsonb_build_object('owner',actor,'status','already_recorded','at',previous_at); end if;
+  if not (p_action=any(lamthem.mission_resolution_actions(assignment,actor,job.requester_id))) then
+    return jsonb_build_object('owner',actor,'status','not_available');
+  end if;
+
+  now_at := clock_timestamp();
+  if p_action='agree_interruption' then
+    -- Only release slots still in the future at agreement. Keep the frozen terms and a record of every release.
+    with slots as (
+      delete from lamthem.match_bookings where job_id=job.id and worker_id=offer.worker_id and starts_at>now_at
+      returning starts_at,ends_at
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('start',starts_at,'end',ends_at) order by starts_at),'[]'::jsonb) into released from slots;
+    update lamthem.mission_reminders set processed_at=now_at where invitation_id=p_invitation and processed_at is null;
+  end if;
+
+  update lamthem.recruitment_assignments a set
+    work_confirmed_at=case when p_action='confirm_work' then now_at else a.work_confirmed_at end,
+    work_disputed_at=case when p_action='dispute_work' then now_at else a.work_disputed_at end,
+    work_dispute_reason=case when p_action='dispute_work' then reason else a.work_dispute_reason end,
+    interruption_at=case when p_action='interrupt' then now_at else a.interruption_at end,
+    interruption_by=case when p_action='interrupt' then actor else a.interruption_by end,
+    interruption_reason=case when p_action='interrupt' then reason else a.interruption_reason end,
+    interruption_decision=case p_action when 'agree_interruption' then 'agreed' when 'dispute_interruption' then 'disputed' else a.interruption_decision end,
+    interruption_resolved_at=case when p_action in ('agree_interruption','dispute_interruption') then now_at else a.interruption_resolved_at end,
+    interruption_dispute_reason=case when p_action='dispute_interruption' then reason else a.interruption_dispute_reason end,
+    interruption_released_slots=case when p_action='agree_interruption' then released else a.interruption_released_slots end
+  where a.invitation_id=p_invitation;
+
+  event_kind := case p_action when 'confirm_work' then 'work_confirmed' when 'dispute_work' then 'work_disputed'
+    when 'interrupt' then 'interruption_reported' when 'agree_interruption' then 'interruption_agreed' else 'interruption_disputed' end;
+  insert into lamthem.invitation_events(recipient_id,invitation_id,kind,happened_at)
+    values(case when actor=job.requester_id then offer.worker_id else job.requester_id end,p_invitation,event_kind,now_at);
+  return jsonb_build_object('owner',actor,'status','recorded','at',now_at);
+end;
+$$;
+
 -- Only the Edge service can claim the attempt. Commit this claim before calling Routes.
 create function public.lamthem_claim_departure_estimate(p_worker uuid,p_invitation uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -242,6 +374,11 @@ $$;
 create function public.lamthem_mission_action(p_owner uuid,p_invitation uuid,p_action text)
 returns jsonb language sql security invoker set search_path = '' as $$
   select lamthem.mission_action(p_owner,p_invitation,p_action);
+$$;
+
+create function public.lamthem_mission_resolution(p_owner uuid,p_invitation uuid,p_action text,p_reason text)
+returns jsonb language sql security invoker set search_path = '' as $$
+  select lamthem.mission_resolution(p_owner,p_invitation,p_action,p_reason);
 $$;
 
 create function lamthem.mission_invitation_detail(p_owner uuid,p_invitation uuid)
@@ -289,11 +426,17 @@ begin
       when details->>'state'='cancelled' then (item-'presence') || jsonb_build_object('state','cancelled','mission',details)
       else item || jsonb_build_object('mission',details) end order by position),'[]'::jsonb),
     jsonb_build_object('total',count(details),'cancelled',count(*) filter (where details->>'state'='cancelled'),
+      'disputed',count(*) filter (where details->>'state' in ('work_disputed','interruption_disputed')),
+      'interruptions_pending',count(*) filter (where details->>'state'='interruption_pending'),
+      'resolved',count(*) filter (where details->>'state' in ('work_confirmed','interrupted')),
       'working',count(*) filter (where details->>'state'='working'),
       'reported',count(*) filter (where details->>'state'='reported'))
   into cards,overview from parts;
   if (overview->>'total')::integer>0 then
     overview := overview || jsonb_build_object('state',case
+      when (overview->>'disputed')::integer>0 then 'disputed'
+      when (overview->>'interruptions_pending')::integer>0 then 'interruption_pending'
+      when (overview->>'resolved')::integer>0 and (overview->>'resolved')::integer=(overview->>'total')::integer-(overview->>'cancelled')::integer then 'resolved'
       when (result->>'confirmed')::integer=0 then case when result->>'state'='stopped' or
         (select min(starts_at) from lamthem.job_slots where job_id=p_job_id)<=now_at then 'cancelled' else 'recruiting' end
       when (overview->>'reported')::integer=(result->>'confirmed')::integer then 'reported'
@@ -337,6 +480,7 @@ begin
         case when s.ends_at<=now_at then s.ends_at end desc limit 1
     ) b on true
     where i.worker_id=actor and i.state='accepted' and a.cancelled_at is null and a.work_reported_at is null
+      and a.interruption_decision is distinct from 'agreed'
     order by (b.ends_at<=now_at),b.starts_at,j.id limit 1
   ));
 end;
@@ -364,18 +508,19 @@ $$;
 
 revoke all on function lamthem.mission_bounds(uuid,timestamptz,timestamptz),
   lamthem.mission_actions(lamthem.recruitment_assignments,timestamptz,timestamptz,timestamptz,boolean,timestamptz),
+  lamthem.mission_resolution_actions(lamthem.recruitment_assignments,uuid,uuid),
   lamthem.mission_participation(uuid,boolean,timestamptz),lamthem.mission_wave_mode(lamthem.invitations),
   lamthem.replace_cancelled_worker(lamthem.invitations,uuid,timestamptz),
-  lamthem.mission_action(uuid,uuid,text),lamthem.mission_invitation_detail(uuid,uuid),lamthem.mission_inbox(uuid,boolean,uuid),
+  lamthem.mission_action(uuid,uuid,text),lamthem.mission_resolution(uuid,uuid,text,text),lamthem.mission_invitation_detail(uuid,uuid),lamthem.mission_inbox(uuid,boolean,uuid),
   lamthem.mission_recruitment_progress(uuid,uuid),lamthem.mission_upcoming(uuid),
   public.lamthem_claim_departure_estimate(uuid,uuid),public.lamthem_record_departure_estimate(uuid,uuid,integer),
-  public.lamthem_mission_action(uuid,uuid,text),public.lamthem_mission_invitation_detail(uuid,uuid),
+  public.lamthem_mission_action(uuid,uuid,text),public.lamthem_mission_resolution(uuid,uuid,text,text),public.lamthem_mission_invitation_detail(uuid,uuid),
   public.lamthem_mission_inbox(uuid,boolean,uuid),public.lamthem_mission_recruitment_progress(uuid,uuid),public.lamthem_mission_upcoming(uuid)
   from public,anon,authenticated,service_role;
 
-grant execute on function lamthem.mission_action(uuid,uuid,text),lamthem.mission_invitation_detail(uuid,uuid),
+grant execute on function lamthem.mission_action(uuid,uuid,text),lamthem.mission_resolution(uuid,uuid,text,text),lamthem.mission_invitation_detail(uuid,uuid),
   lamthem.mission_inbox(uuid,boolean,uuid),lamthem.mission_recruitment_progress(uuid,uuid),lamthem.mission_upcoming(uuid),
-  public.lamthem_mission_action(uuid,uuid,text),public.lamthem_mission_invitation_detail(uuid,uuid),
+  public.lamthem_mission_action(uuid,uuid,text),public.lamthem_mission_resolution(uuid,uuid,text,text),public.lamthem_mission_invitation_detail(uuid,uuid),
   public.lamthem_mission_inbox(uuid,boolean,uuid),public.lamthem_mission_recruitment_progress(uuid,uuid),public.lamthem_mission_upcoming(uuid)
   to authenticated;
 grant execute on function public.lamthem_claim_departure_estimate(uuid,uuid),public.lamthem_record_departure_estimate(uuid,uuid,integer)

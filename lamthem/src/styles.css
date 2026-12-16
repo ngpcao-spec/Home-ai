@@ -1352,6 +1352,7 @@ img { display: block; max-inline-size: 100%; }
 .mission-times dt, .mission-note { font-size: 13px; color: var(--muted); }
 .mission-times dd { margin: 0; font-size: 13px; }
 .mission-note { margin: 0; }
+.mission-interruption { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .invitation-status[data-state="cancelled"] { background: #FFF0D9; color: #8B4D0B; }
 .invitation-card h3 { font-size: 17px; margin: 0 0 3px; }
 .invitation-deadline strong:not(:empty) { display: block; font-variant-numeric: tabular-nums; }

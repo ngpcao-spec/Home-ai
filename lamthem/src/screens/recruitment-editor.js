@@ -6,6 +6,7 @@ import { canRecordRecruitmentVoice, recordRecruitmentVoice } from '../services/r
 import { recruitmentBudget, recruitmentForm, recruitmentReview, recruitmentVoice } from './recruitment.js';
 import { createRecruitmentMatching } from './recruitment-matching.js';
 import { invitationProgress } from './invitations.js';
+import { resolutionForm, resolutionReason } from './mission-resolution.js';
 
 const fields = [
   'description', 'activity_code', 'headcount', 'timing', 'address', 'area', 'address_alias',
@@ -125,10 +126,49 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const matchingButton = form?.querySelector('[data-recruitment-action="matching"]');
     if (!panel || !matchingButton) return;
     panel.innerHTML = invitationProgress(value.progress);
+    if (value.resolutionNotice) {
+      const notice = document.createElement('p');
+      notice.className = 'form-error';
+      notice.setAttribute('role', 'status');
+      notice.textContent = value.resolutionNotice;
+      panel.prepend(notice);
+      value.resolutionNotice = '';
+    }
     matchingButton.hidden = ['filled', 'stopped'].includes(value.progress.state)
-      || ['cancelled', 'working', 'reported', 'scheduled_end'].includes(value.progress.mission?.state);
+      || ['cancelled', 'working', 'reported', 'scheduled_end', 'disputed', 'interruption_pending', 'resolved'].includes(value.progress.mission?.state);
     matchingButton.textContent = value.progress.replacement ? 'Tìm người thay thế'
       : value.progress.state === 'recruiting' ? 'Tiếp tục tuyển người' : 'Tìm người phù hợp';
+  }
+
+  function openResolution(value, button) {
+    const { value: invitation, operation } = button.dataset;
+    const card = value.progress?.invitations?.find(item => item.id === invitation);
+    if (!card?.mission?.resolution_actions?.includes(operation)) return;
+    value.resolution = { invitation, operation };
+    const form = resolutionForm(operation, 'requester');
+    showSheet(form.title, form.body);
+  }
+
+  async function resolveMission(value, form) {
+    if (!value.resolution || value.busy || !current(value)) return;
+    const reason = resolutionReason(form);
+    if (reason === undefined) return;
+    value.busy = true;
+    const { invitation, operation } = value.resolution;
+    for (const control of form.elements) control.disabled = true;
+    try {
+      const receipt = await invitationRepository().missionResolution(value.owner, invitation, operation, reason);
+      if (receipt.status === 'not_available') value.resolutionNotice = 'Trạng thái đã thay đổi. Hãy kiểm tra lại công việc.';
+    } catch {
+      value.resolutionNotice = 'Không nhận được phản hồi. Hãy đối chiếu trạng thái vừa tải lại.';
+    } finally {
+      value.busy = false;
+      value.resolution = null;
+      if (current(value) && body.contains(form)) {
+        value.progress = null;
+        renderReview(value);
+      }
+    }
   }
 
   function renderStop() {
@@ -362,6 +402,11 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     done: () => sheet.close(),
     matching: value => matching.open(value),
     'refresh-progress': value => void refreshProgress(value),
+    resolution: openResolution,
+    'resolution-back': value => {
+      value.resolution = null;
+      renderReview(value);
+    },
     'stop-recruiting': renderStop,
     'stop-cancel': renderReview,
     'stop-confirm': (value, button) => void stopRecruitment(value, button),
@@ -382,6 +427,11 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   });
   body.addEventListener('submit', event => {
     const form = event.target;
+    if (form.dataset.missionResolution === 'requester' && editor) {
+      event.preventDefault();
+      void resolveMission(editor, form);
+      return;
+    }
     const step = form.dataset.recruitmentView;
     if (!step || !editor) return;
     event.preventDefault();

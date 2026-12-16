@@ -3,6 +3,7 @@ import { TIME_ZONE, timeInVietnam } from '../domain/calendar.js';
 import { notificationLink } from '../domain/notification-links.js';
 import { recruitmentVnd } from '../domain/recruitment.js';
 import { escapeHtml as html } from '../utils/html.js';
+import { resolutionButtons } from './mission-resolution.js';
 
 const day = new Intl.DateTimeFormat('vi-VN', { timeZone: TIME_ZONE, dateStyle: 'short' });
 const distance = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
@@ -14,9 +15,12 @@ const missionLabels = {
   confirmed: 'Đã xác nhận công việc', reconfirmed: 'Đã xác nhận có mặt', departed: 'Đang trên đường',
   arrived: 'Đã đến nơi', working: 'Đang làm việc', scheduled_end: 'Đã hết giờ làm dự kiến',
   reported: 'Đã báo hoàn thành', cancelled: 'Đã hủy tham gia', recruiting: 'Đang tìm người thay thế',
+  work_confirmed: 'Đã xác nhận hoàn thành', work_disputed: 'Có bất đồng về kết quả',
+  interruption_pending: 'Đã báo gián đoạn', interruption_disputed: 'Có bất đồng về gián đoạn',
+  interrupted: 'Đã kết thúc do gián đoạn', disputed: 'Có bất đồng cần xử lý', resolved: 'Đã giải quyết các phần việc',
 };
 const missionActions = {
-  depart: 'Tôi bắt đầu đi', arrive: 'Tôi đã đến nơi', start: 'Bắt đầu làm việc', report: 'Báo đã hoàn thành',
+  depart: 'Tôi bắt đầu đi', arrive: 'Tôi đã đến nơi', start: 'Bắt đầu làm việc', report: 'Tôi đã hoàn thành công việc',
   cancel: 'Báo không thể đến',
 };
 export const invitationMessages = {
@@ -89,9 +93,25 @@ function missionTimes(mission) {
       + html(Math.ceil(mission.estimate_seconds / 60)) + ' phút</dd></div>' : '';
   return '<dl class="mission-times">' + time('Khởi hành', mission.departed_at) + mileage
     + time('Đến nơi', mission.arrived_at) + time('Bắt đầu làm', mission.started_at)
-    + time('Báo hoàn thành', mission.reported_at) + time('Hủy tham gia', mission.cancelled_at) + '</dl>'
+    + time('Báo hoàn thành', mission.reported_at) + time('Xác nhận hoàn thành', mission.work_confirmed_at)
+    + time('Báo bất đồng', mission.work_disputed_at) + time('Hủy tham gia', mission.cancelled_at) + '</dl>'
     + (mission.estimate_status === 'estimated' ? '<p class="mission-note">Ước tính khi khởi hành</p>'
-      : mission.state === 'departed' ? '<p class="mission-note">Chưa có thời gian đến dự kiến</p>' : '');
+      : mission.state === 'departed' ? '<p class="mission-note">Chưa có thời gian đến dự kiến</p>' : '')
+    + (mission.settlement_status === 'pending' ? '<p class="mission-note">Chờ thanh toán</p>' : '')
+    + (mission.work_dispute_reason ? '<p class="mission-note">Lý do bất đồng: ' + html(mission.work_dispute_reason) + '</p>' : '')
+    + interruptionDetails(mission.interruption);
+}
+
+function interruptionDetails(interruption) {
+  if (!interruption) return '';
+  const party = interruption.reported_by === 'worker' ? 'Người làm' : 'Người tuyển';
+  const released = interruption.released_slots?.length ?? 0;
+  return '<div class="mission-interruption"><p class="mission-note">' + party + ' báo lúc ' + html(stamp(interruption.at)) + '</p>'
+    + '<p class="mission-note">Lý do: ' + html(interruption.reason) + '</p>'
+    + (interruption.resolved_at ? '<p class="mission-note">Phản hồi lúc ' + html(stamp(interruption.resolved_at)) + '</p>' : '')
+    + (interruption.dispute_reason ? '<p class="mission-note">Lý do bất đồng: ' + html(interruption.dispute_reason) + '</p>' : '')
+    + (interruption.decision === 'agreed' ? '<p class="mission-note">Đã giải phóng ' + html(released) + ' khung giờ chưa bắt đầu.</p>' : '')
+    + '</div>';
 }
 
 function missionCard(invitation, { busy, uncertain, confirmCancel, estimating }) {
@@ -108,7 +128,8 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating })
   })).join('');
   return state + (actions.includes('depart') ? '<p class="mission-note">Bạn có thể chia sẻ vị trí một lần để ước tính thời gian đến.</p>' : '')
     + (estimating ? '<p class="mission-note" role="status">Đang kiểm tra thời gian đến dự kiến…</p>' : '')
-    + (controls ? '<div class="mission-actions">' + controls + '</div>' : '') + '</section>';
+    + (controls ? '<div class="mission-actions">' + controls + '</div>' : '')
+    + (busy || uncertain ? '' : resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
 }
 
 export function upcomingMission(upcoming) {
@@ -158,7 +179,7 @@ export function invitationProgress(progress) {
       + html(presenceLabel(item.presence)) + '</span>' : '')
     + (item.mission ? '<div class="mission-person">' + (item.mission.state !== 'reconfirmed'
       ? '<strong>' + html(missionLabels[item.mission.state] ?? '') + '</strong>' : '')
-      + missionTimes(item.mission) + '</div>' : '') + '</li>').join('') + '</ul>';
+      + missionTimes(item.mission) + resolutionButtons(item.mission, item.id, 'requester') + '</div>' : '') + '</li>').join('') + '</ul>';
   return '<div class="invitation-progress">'
     + '<section class="invitation-progress-card"><h2>' + title + '</h2>'
     + '<div class="invitation-meter"><svg viewBox="0 0 124 124" aria-hidden="true">'
@@ -227,6 +248,9 @@ const notificationLabels = {
   worker_departed: 'Người làm đang trên đường', worker_arrived: 'Người làm đã đến nơi',
   worker_started: 'Người làm đã bắt đầu làm việc', worker_reported: 'Người làm đã báo hoàn thành',
   worker_cancelled: 'Người làm báo không thể đến',
+  work_confirmed: 'Người tuyển đã xác nhận hoàn thành', work_disputed: 'Người tuyển chưa đồng ý về kết quả',
+  interruption_reported: 'Có báo cáo gián đoạn', interruption_agreed: 'Hai bên đã đồng ý gián đoạn',
+  interruption_disputed: 'Có bất đồng về gián đoạn',
 };
 export function invitationNotifications(notifications) {
   if (!notifications.length) return '<p class="account-message">Bạn chưa có thông báo nào.</p>';

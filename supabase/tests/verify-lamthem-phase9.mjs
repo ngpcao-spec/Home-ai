@@ -17,7 +17,7 @@ export async function verifyMissionLifecycle({ db, open, down }) {
     ((clock_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date+3+time '10:00') at time zone 'Asia/Ho_Chi_Minh' as future`)).rows[0];
   const sameDay = new Date(Math.max(dates.midnight.getTime(), dates.now.getTime() - 300000));
   const passes = [];
-  const metrics = { depart: [], arrive: [], requester: [] };
+  const metrics = { depart: [], arrive: [], requester: [], confirm_work: [], interrupt: [], agree_interruption: [] };
   let number = 990000;
 
   async function seed({ start = sameDay, end = at(dates.now, 40), days = 1, workers = [firstWorker],
@@ -229,6 +229,95 @@ export async function verifyMissionLifecycle({ db, open, down }) {
   assert.ok(outcomes.filter(r=>r.invitation_id===race.offers[0]).every(r=>r.processed_at && !r.published_at));
   assert.ok(outcomes.filter(r=>r.kind!=='mission_24h' && [reminder.offers[0],one,two].includes(r.invitation_id)).every(r=>!r.published_at));
   pass('U — concurrence Cron et annulation, présence et rappels compatibles');
+
+  const resolve = (client, actor, offer, operation, reason = null) => rpc(client, actor, 'lamthem_mission_resolution', [offer, operation, reason], metrics[operation]);
+  const began = at(dates.now,-60);
+  async function engaged({ ended = false, people = [firstWorker], days = 1 } = {}) {
+    const mission = await seed({start:began,end:at(dates.now,ended?-10:20),days,workers:people});
+    await db.query(`update lamthem.recruitment_assignments set arrived_at=$2,work_started_at=$2
+      where invitation_id=any($1::uuid[])`,[mission.offers,began]);
+    return mission;
+  }
+
+  const finished = await engaged({ended:true,people:[firstWorker,secondWorker]});
+  const [reportedOffer,otherOffer] = finished.offers;
+  assert.equal((await progress(a,finished.job)).mission.state,'scheduled_end');
+  assert.equal((await resolve(a,owner,reportedOffer,'confirm_work')).status,'not_available');
+  assert.equal((await action(a,firstWorker,reportedOffer,'report')).status,'recorded');
+  await assert.rejects(resolve(a,firstWorker,reportedOffer,'confirm_work'),{code:'42501'});
+  await assert.rejects(resolve(a,other,reportedOffer,'confirm_work'),{code:'42501'});
+  const confirms=await Promise.all([resolve(a,owner,reportedOffer,'confirm_work'),resolve(b,owner,reportedOffer,'confirm_work')]);
+  assert.deepEqual(confirms.map(x=>x.status).sort(),['already_recorded','recorded']);
+  assert.equal(await events(reportedOffer,'work_confirmed'),1);
+  const confirmed=(await detail(b,firstWorker,reportedOffer)).invitation.mission;
+  assert.equal(confirmed.state,'work_confirmed');
+  assert.equal(confirmed.settlement_status,'pending');
+  assert.equal((await detail(b,secondWorker,otherOffer)).invitation.mission.state,'scheduled_end');
+  assert.notEqual((await progress(a,finished.job)).mission.state,'resolved');
+  assert.equal(await count(finished.job,firstWorker),1);
+  assert.equal(await count(finished.job,secondWorker),1);
+  pass('Finalisation F/G/I/M/O/P/R — déclaration explicite, confirmation idempotente et règlement en attente');
+
+  assert.equal((await action(b,secondWorker,otherOffer,'report')).status,'recorded');
+  await assert.rejects(resolve(a,owner,otherOffer,'dispute_work','  '),{code:'22023'});
+  const dispute=await resolve(a,owner,otherOffer,'dispute_work','La réalisation doit être vérifiée.');
+  assert.equal(dispute.status,'recorded');
+  assert.equal((await resolve(a,owner,otherOffer,'confirm_work')).status,'not_available');
+  assert.equal((await resolve(b,owner,otherOffer,'dispute_work','Un autre texte')).status,'already_recorded');
+  const disputed=(await detail(b,secondWorker,otherOffer)).invitation.mission;
+  assert.equal(disputed.state,'work_disputed');
+  assert.equal(disputed.work_dispute_reason,'La réalisation doit être vérifiée.');
+  assert.equal(disputed.settlement_status,null);
+  assert.equal((await progress(a,finished.job)).mission.state,'disputed');
+  pass('Finalisation H — désaccord de réalisation enregistré, état litigieux durable');
+
+  const multiDay=await engaged({days:3,people:[firstWorker,secondWorker]});
+  const [interrupted,continuing]=multiDay.offers;
+  await assert.rejects(resolve(b,other,interrupted,'interrupt','Tiers'),{code:'42501'});
+  assert.equal((await resolve(a,firstWorker,interrupted,'interrupt','Je ne peux pas continuer.')).status,'recorded');
+  assert.equal((await action(a,firstWorker,interrupted,'report')).status,'not_available');
+  assert.equal(await count(multiDay.job,firstWorker),3);
+  await assert.rejects(resolve(a,firstWorker,interrupted,'agree_interruption'),{code:'42501'});
+  const agreements=await Promise.all([resolve(a,owner,interrupted,'agree_interruption'),resolve(b,owner,interrupted,'agree_interruption')]);
+  assert.deepEqual(agreements.map(x=>x.status).sort(),['already_recorded','recorded']);
+  const end=(await detail(a,firstWorker,interrupted)).invitation.mission;
+  assert.equal(end.state,'interrupted');
+  assert.equal(end.interruption.reported_by,'worker');
+  assert.equal(end.interruption.released_slots.length,2);
+  assert.equal(end.settlement_status,null);
+  assert.equal((await detail(b,secondWorker,continuing)).invitation.mission.state,'working');
+  assert.equal(await count(multiDay.job,firstWorker),1);
+  assert.equal(await count(multiDay.job,secondWorker),3);
+  assert.equal(await events(interrupted,'interruption_agreed'),1);
+  assert.equal((await progress(a,multiDay.job)).invitations.length,2);
+  pass('Finalisation J/K/M/N/S — accord explicite, seuls les deux créneaux futurs concernés sont libérés');
+
+  const contested=await engaged({days:2});
+  const contestedOffer=contested.offers[0];
+  assert.equal((await resolve(a,owner,contestedOffer,'interrupt','Interruption signalée par le demandeur.')).status,'recorded');
+  assert.equal((await resolve(b,firstWorker,contestedOffer,'dispute_interruption','Je conteste cette interruption.')).status,'recorded');
+  assert.equal((await resolve(a,firstWorker,contestedOffer,'agree_interruption')).status,'not_available');
+  const contestedState=(await detail(b,firstWorker,contestedOffer)).invitation.mission;
+  assert.equal(contestedState.state,'interruption_disputed');
+  assert.equal(contestedState.interruption.reported_by,'requester');
+  assert.equal(contestedState.interruption.dispute_reason,'Je conteste cette interruption.');
+  assert.equal(await count(contested.job,firstWorker),2);
+  pass('Finalisation L — le désaccord conserve les réservations et interdit une clôture forcée');
+
+  const raceReport=await engaged({ended:true});
+  const rr=raceReport.offers[0];
+  const parallel=await Promise.all([action(a,firstWorker,rr,'report'),resolve(b,owner,rr,'interrupt','Vérifier le travail interrompu.')]);
+  assert.equal(parallel[1].status,'recorded');
+  assert.ok(['recorded','not_available'].includes(parallel[0].status));
+  assert.equal((await detail(a,firstWorker,rr)).invitation.mission.state,'interruption_pending');
+  assert.equal((await resolve(b,owner,rr,'confirm_work')).status,'not_available');
+  const raceConfirm=await engaged({ended:true});
+  const rc=raceConfirm.offers[0];
+  assert.equal((await action(a,firstWorker,rc,'report')).status,'recorded');
+  const finalRace=await Promise.all([resolve(a,owner,rc,'confirm_work'),resolve(b,firstWorker,rc,'interrupt','Interruption concurrente.')]);
+  assert.deepEqual(finalRace.map(x=>x.status).sort(),['not_available','recorded']);
+  assert.ok(['work_confirmed','interruption_pending'].includes((await detail(b,firstWorker,rc)).invitation.mission.state));
+  pass('Finalisation concurrence — réalisation, confirmation et interruption sérialisées');
 
   await assert.rejects(db.query(down),/LAMTHEM_PHASE_9_HAS_HISTORY/);
   await db.query('rollback');

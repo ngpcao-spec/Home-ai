@@ -32,6 +32,9 @@ export function createInvitationRepository(client) {
     upcoming: owner => call('lamthem_mission_upcoming', owner),
     reconfirm: (owner, id) => call('lamthem_reconfirm_presence', owner, { p_invitation: id }),
     missionAction: (owner, id, action) => call('lamthem_mission_action', owner, { p_invitation: id, p_action: action }),
+    missionResolution: (owner, id, action, reason) => call('lamthem_mission_resolution', owner, {
+      p_invitation: id, p_action: action, p_reason: reason,
+    }),
     departureAvailable: async owner => (await departure(owner, 'availability')).available === true,
     estimateDeparture: (owner, id, { latitude, longitude }) => departure(owner, 'estimate', id, { latitude, longitude }),
   };

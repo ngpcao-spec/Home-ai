@@ -1,5 +1,6 @@
 import { invitationDetail, invitationList, invitationMessages, invitationNotifications } from './invitations.js';
 import { currentPosition } from '../services/live-availability.js';
+import { resolutionForm, resolutionReason } from './mission-resolution.js';
 
 const empty = () => ({ items: [], next: null, ready: false, loading: false, error: false });
 const detailTitle = 'Lời mời làm việc';
@@ -256,12 +257,59 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     }
   }
 
+  function openResolution(id, action) {
+    const state = detail;
+    if (!state || !isCurrent(state) || state.id !== id || state.busy || state.uncertain
+      || !state.value?.mission?.resolution_actions?.includes(action)) return;
+    state.resolution = action;
+    const form = resolutionForm(action, 'worker');
+    showSheet(form.title, form.body);
+  }
+
+  function backFromResolution() {
+    if (detail?.resolution && !detail.busy) void open(detail.id);
+  }
+
+  async function resolve(form) {
+    const state = detail;
+    if (!state?.resolution || !isCurrent(state) || state.busy || !body.contains(form)) return;
+    const reason = resolutionReason(form);
+    if (reason === undefined) return;
+    state.busy = true;
+    for (const control of form.elements) control.disabled = true;
+    const gateway = repository();
+    let receipt;
+    try { receipt = await gateway.missionResolution(state.owner, state.id, state.resolution, reason); } catch {
+      // The request may have committed. Read back before allowing another action.
+    }
+    try {
+      if (!isCurrent(state)) return;
+      const result = await gateway.detail(state.owner, state.id);
+      if (!isCurrent(state)) return;
+      state.resolution = null;
+      paint(state, result, { message: receipt?.status === 'not_available' ? 'Trạng thái đã thay đổi. Hãy kiểm tra lại công việc.' : '' });
+      missionChanged();
+    } catch {
+      state.resolution = null;
+      paint(state, { invitation: state.value }, { uncertain: true, message: 'Chưa tải được trạng thái. Hãy kiểm tra lại trước khi thử lại.' });
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  body.addEventListener('submit', event => {
+    if (event.target.dataset.missionResolution !== 'worker') return;
+    event.preventDefault();
+    void resolve(event.target);
+  });
+
   function refreshVisibleNotifications() {
     if (notifications?.owner === owner() && sheet.open && body.querySelector('[data-notification-center]')) {
       void showNotifications();
     }
   }
 
-  return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, showNotifications, refreshVisibleNotifications, pending: () => pending,
+  return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, openResolution, backFromResolution,
+    showNotifications, refreshVisibleNotifications, pending: () => pending,
     render: tab => invitationList(lists[tab], tab === 'accepted') };
 }

@@ -705,6 +705,8 @@ const actions = {
   'mission-cancel': button => invitationInbox.confirmCancellation(button.dataset.value, true),
   'mission-cancel-back': button => invitationInbox.confirmCancellation(button.dataset.value, false),
   'mission-cancel-confirm': button => void invitationInbox.transition(button.dataset.value, 'cancel'),
+  'mission-resolution': button => invitationInbox.openResolution(button.dataset.value, button.dataset.operation),
+  'mission-resolution-back': () => invitationInbox.backFromResolution(),
   'upcoming-retry': () => void loadUpcoming(),
   job: button => void invitationInbox.open(button.dataset.value),
   availability() {
