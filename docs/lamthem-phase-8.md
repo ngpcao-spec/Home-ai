@@ -27,9 +27,11 @@ La migration ajoute `lamthem.mission_reminders` et une date de reconfirmation su
 
 Le planificateur et la reconfirmation utilisent le même verrou d’affectation. Le planificateur ignore les écritures concurrentes verrouillées, relit les réservations après le verrou et vérifie l’échéance, la mission et l’acceptation avant publication. En phase 09, les transitions de désistement devront sérialiser sur cette même affectation. Le traitement et la visibilité de la notification sont établis dans la même transaction. Une erreur SQL annule le lot, dont les rappels restent éligibles à la prochaine exécution. Le retour d’exécution contient seulement les compteurs créés et ignorés.
 
-[Activation manuelle proposée](../supabase/operations/enable_lamthem_mission_reminders.sql) pour une tâche `lamthem_mission_reminders`, chaque minute, avec des lots de 200 affectations. Elle est distincte du nettoyage GPS. Le script refuse les doublons de configuration et les rappels RECETTE P7 encore en attente. Appliquer d’abord la migration et effectuer la recette isolée. Une activation distante nécessite une intervention ultérieure.
+[Le script d’activation](../supabase/operations/enable_lamthem_mission_reminders.sql) configure une tâche `lamthem_mission_reminders` par minute, avec un lot de 200 affectations par défaut. Il refuse les écarts de configuration et les rappels RECETTE P7 encore en attente. Appliquer la migration et contrôler les demandes de recette avant de publier l’interface. Après vérification de la version servie, activer la tâche puis relever deux exécutions dans `cron.job_run_details`.
 
 Une ligne créée est une notification interne durable. Elle devient visible quand le destinataire ouvre le centre avec le bon compte. La recette couvre la relecture après coupure et le cas d’une permission de notification refusée. Aucun canal de livraison vers un appareil fermé n’est activé par ces fichiers. Le retour arrière SQL local est réservé à une base où le planificateur est arrêté et aucune notification publiée ou reconfirmation n’est enregistrée.
+
+En production, désactiver au besoin uniquement la tâche de rappels avec `cron.alter_job` en vérifiant son nom et son identifiant. Un retour applicatif doit porter uniquement sur les fichiers Làm Thêm de la phase 08 et passer par `PRESERVE_HOME_AI`. Les RPC de phase 07 restent compatibles avec la migration additive. Conserver la base et l’historique de phase 08 pour la remise en service.
 
 ## Trois demandes RECETTE P7
 
