@@ -4,10 +4,11 @@ set local lock_timeout = '250ms';
 
 lock table only lamthem.invitation_events, only lamthem.recruitment_assignments, only lamthem.invitations,
   only lamthem.invitation_waves, only lamthem.invitation_recruitments in access exclusive mode nowait;
+lock table only lamthem.match_bookings in share mode nowait;
 
 do $$
 begin
-  if exists (select from lamthem.invitation_recruitments) then
+  if exists (select from lamthem.invitation_recruitments) or exists (select from lamthem.match_bookings) then
     raise exception 'LAMTHEM_PHASE_7_HAS_DATA: keep invitations, assignments and bookings; use a forward correction';
   end if;
 end;

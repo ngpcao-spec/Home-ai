@@ -30,4 +30,8 @@ Les invitations sont créées par action utilisateur. Aucun appel OpenAI, aucun 
 
 ## Retour arrière
 
-Sur un environnement où aucune invitation n’a été enregistrée, désactiver d’abord les écrans de phase 07 puis appliquer `20261216105946_lamthem_phase_7_invitations.down.sql`. Le script refuse de s’exécuter si une vague existe. Une intervention après collecte de données conserve les invitations, les affectations et les réservations. Suspendre les nouveaux envois de manière ciblée, conserver les accès aux missions confirmées et appliquer une correction compatible. La phase 07 n’a pas été appliquée en production dans cette intervention.
+Une fois la migration appliquée, publier le client de phase 07 avec `PRESERVE_HOME_AI`. Le client de phase 06 reste compatible avec le schéma enrichi pendant cette transition.
+
+Si un incident survient après les premiers recrutements, utiliser [la suspension ciblée](../supabase/operations/pause_lamthem_phase_7_writes.sql) sur le projet concerné. Le script retire l’accès aux commandes d’envoi, de réponse et d’arrêt, y compris via les fonctions sous-jacentes. Conserver le client de phase 07 ou publier une correction qui conserve les vues privées. Le suivi, les missions confirmées et les réservations restent consultables. Après validation de la correction, [rétablir les droits](../supabase/operations/resume_lamthem_phase_7_writes.sql). Les deux scripts sont des opérations manuelles. Les transactions déjà engagées peuvent se terminer.
+
+Le retour arrière SQL destructif est réservé à un environnement sans recrutement ni réservation. Remettre d’abord en service un client sans les appels de phase 07. Le script de retour arrière prend les verrous nécessaires et s’arrête s’il trouve un recrutement ou une réservation. En présence de données, conserver le schéma et corriger en place.
