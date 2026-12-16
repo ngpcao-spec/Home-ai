@@ -19,6 +19,7 @@ declare
   a jsonb := pg_temp.match_search(910001);
   future jsonb := pg_temp.match_search(910002);
   multi jsonb := pg_temp.match_search(910003);
+  mixed jsonb := pg_temp.match_search(910006);
   favorites jsonb := pg_temp.match_search(910002,'favorites');
   reserved jsonb;
 begin
@@ -28,7 +29,9 @@ begin
     and not pg_temp.match_has(a,910001,11) and not pg_temp.match_has(a,910001,12)
     and not pg_temp.match_has(a,910001,14) and not pg_temp.match_has(a,910001,900001));
   perform pg_temp.match_assert('A requester radius and worker radius both apply',
-    not pg_temp.match_has(a,910001,13) and not pg_temp.match_has(future,910002,25));
+    not pg_temp.match_has(a,910001,13) and not pg_temp.match_has(future,910002,25)
+    and pg_temp.match_has(pg_temp.match_search(910001,'manual',false,'1000'),910001,2)
+    and not pg_temp.match_has(pg_temp.match_search(910001,'manual',false,'1000'),910001,1));
   perform pg_temp.match_assert('B high minimum, exact/minimum and null',
     not pg_temp.match_has(a,910001,5) and pg_temp.match_has(a,910001,1) and pg_temp.match_has(a,910001,4));
   perform pg_temp.match_assert('C insufficient coverage, merged adjacent ranges and an actual gap',
@@ -40,10 +43,8 @@ begin
   perform pg_temp.match_assert('D overlap and multiple bookings with one overlap',
     not pg_temp.match_has(future,910002,7) and not pg_temp.match_has(future,910002,23)
     and not pg_temp.match_has(multi,910003,19));
-  perform pg_temp.match_assert('D adjacent reservations enter route checks',
-    pg_temp.match_has(future,910002,18) and pg_temp.match_has(future,910002,24)
-    and exists (select from jsonb_array_elements(future->'candidates') c,
-      jsonb_array_elements(c->'legs') leg where leg->>'direction'='outbound'));
+  perform pg_temp.match_assert('D adjacent reservations have no overlap',
+    pg_temp.match_has(future,910002,18) and pg_temp.match_has(future,910002,24));
   perform pg_temp.match_assert('E expiry, incomplete immediate coverage and old sample',
     not pg_temp.match_has(a,910001,8) and not pg_temp.match_has(a,910001,26)
     and not pg_temp.match_has(a,910001,27));
@@ -54,13 +55,29 @@ begin
   perform pg_temp.match_assert('G one participant must cover the whole job',
     pg_temp.match_has(multi,910003,1) and not pg_temp.match_has(multi,910003,6)
     and not pg_temp.match_has(multi,910003,19) and pg_temp.match_has(pg_temp.match_search(910010),910010,1));
-  perform pg_temp.match_assert('G missing departure is reported for planned dates only',
-    not exists (select from jsonb_array_elements(a->'candidates') c where (c->>'departure_pending')::boolean)
-    and exists (select from jsonb_array_elements(future->'candidates') c
-      where c->>'name'='Ứng viên 18' and not (c->>'departure_pending')::boolean)
-    and exists (select from jsonb_array_elements(multi->'candidates') c
-      where c->>'name'='Trần Văn Nam' and (c->>'departure_pending')::boolean));
-  perform pg_temp.match_assert('G mixed case stays explicit',pg_temp.match_search(910006)->>'status'='mixed_timing');
+  perform pg_temp.match_assert('G mixed requires a valid immediate point and every subsequent scheduled slot',
+    mixed->>'status'='ok' and pg_temp.match_has(mixed,910006,1) and pg_temp.match_has(mixed,910006,22)
+    and not pg_temp.match_has(mixed,910006,8) and not pg_temp.match_has(mixed,910006,9)
+    and not pg_temp.match_has(mixed,910006,10) and not pg_temp.match_has(mixed,910006,17)
+    and (mixed->'counts'->>'unknown_location')::int > 0);
+  perform pg_temp.match_assert('G immediate today covers both slots, mixed uses live only for the first',
+    not pg_temp.match_has(pg_temp.match_search(910011),910011,26)
+    and pg_temp.match_has(pg_temp.match_search(910012),910012,26)
+    and not pg_temp.match_has(pg_temp.match_search(910012),910012,6)
+    and pg_temp.match_search(910013)->>'status'='instant_day_required');
+  perform pg_temp.match_assert('G candidate payload omits exact points and all route data',
+    not exists (select from jsonb_array_elements(mixed->'candidates') c
+      where (c-'id'-'name'-'avatar'-'rating'-'review_count'-'distance_m'-'favorite') <> '{}'::jsonb));
+  update lamthem.match_reference_locations set longitude=109.26 where worker_id=pg_temp.match_id(2);
+  perform pg_temp.match_assert('G far reference excludes a worker from mixed only when planning is needed',
+    pg_temp.match_has(pg_temp.match_search(910001),910001,2)
+    and not pg_temp.match_has(pg_temp.match_search(910006),910006,2));
+  update lamthem.match_reference_locations set longitude=109.198 where worker_id=pg_temp.match_id(2);
+  update lamthem.live_availability set longitude=109.26 where user_id=pg_temp.match_id(2);
+  perform pg_temp.match_assert('G far live position cannot be replaced by the planned reference',
+    pg_temp.match_has(pg_temp.match_search(910002),910002,2)
+    and not pg_temp.match_has(pg_temp.match_search(910006),910006,2));
+  update lamthem.live_availability set longitude=109.199 where user_id=pg_temp.match_id(2);
   perform pg_temp.match_assert('H newcomer has no score',
     a->'candidates'->(jsonb_array_length(a->'candidates')-1)->'rating'='null'::jsonb and pg_temp.match_has(a,910001,4));
   perform pg_temp.match_assert('I UUID tie order independent of reviews and distance',
@@ -154,6 +171,23 @@ begin
 end $$;
 
 select set_config('request.jwt.claim.sub',pg_temp.match_id(900001)::text,true);
+do $$
+declare
+  local_minute timestamp := date_trunc('minute',statement_timestamp() at time zone 'Asia/Ho_Chi_Minh');
+  today_slot jsonb := jsonb_build_object('day',to_char(local_minute,'YYYY-MM-DD'),
+    'start',to_char(local_minute,'HH24:MI'),'end',to_char(local_minute+interval '1 minute','HH24:MI'));
+  tomorrow_slot jsonb := jsonb_build_object('day',to_char(local_minute+interval '1 day','YYYY-MM-DD'),'start','08:00','end','12:00');
+  actor uuid := pg_temp.match_id(900001);
+  result jsonb;
+begin
+  result := public.lamthem_save_recruitment(actor,gen_random_uuid(),0,gen_random_uuid(),
+    jsonb_build_object('description','Thử nghiệm hỗn hợp','activity_code','restaurant_service','headcount',2,
+      'timing','instant','pay_type','hourly','pay_vnd_per_person','35000','address','Địa chỉ thử nghiệm',
+      'slots',jsonb_build_array(tomorrow_slot,today_slot)),true);
+  perform pg_temp.match_assert('G a mixed request can be confirmed without reordering the input slots',
+    result->>'timing' = 'instant' and result->>'state' = 'confirmed');
+end $$;
+
 do $$
 declare
   actor uuid := pg_temp.match_id(900001);

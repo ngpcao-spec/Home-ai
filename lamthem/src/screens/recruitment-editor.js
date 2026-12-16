@@ -173,7 +173,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
           ? 'Không thể lưu. Hãy kiểm tra lại hoạt động, ngày giờ và tiền công.'
           : 'Không thể lưu yêu cầu. Vui lòng thử lại.';
       const message = error?.message === 'LAMTHEM_RECRUITMENT_INSTANT_DATE'
-        ? 'Chỉ dùng Cần người ngay cho khung giờ bắt đầu hôm nay theo giờ Việt Nam.'
+        ? 'Cần người ngay yêu cầu khung giờ đầu tiên bắt đầu hôm nay theo giờ Việt Nam.'
         : fallback;
       errorMessage(connectionMessage(error, message), form);
     } finally {

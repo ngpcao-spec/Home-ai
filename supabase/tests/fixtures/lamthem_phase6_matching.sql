@@ -102,6 +102,11 @@ begin
   perform pg_temp.match_job(910009,'planned',array[future_slot],'hourly',35000,'',109.193,false);
   perform pg_temp.match_job(910010,'planned',array[tstzrange(lower(future_slot),lower(future_slot)+interval '2 hours'),
     tstzrange(lower(future_slot)+interval '3 hours',upper(future_slot))]);
+  perform pg_temp.match_job(910011,'instant',array[tstzrange(lower(instant_slot),lower(instant_slot)+interval '2 hours'),
+    tstzrange(lower(instant_slot)+interval '2 hours',upper(instant_slot))]);
+  perform pg_temp.match_job(910012,'instant',array[tstzrange(lower(instant_slot),lower(instant_slot)+interval '2 hours'),
+    tstzrange(lower(instant_slot)+interval '2 hours',upper(instant_slot)),future_slot]);
+  perform pg_temp.match_job(910013,'instant',array[future_slot]);
 
   perform pg_temp.match_job(920001,'planned',array[tstzrange(lower(future_slot)-interval '1 hour',lower(future_slot)+interval '1 hour')]);
   perform pg_temp.match_job(920002,'planned',array[tstzrange(lower(three_slots[3])+interval '1 hour',lower(three_slots[3])+interval '2 hours')]);

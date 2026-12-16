@@ -22,7 +22,7 @@ async function readInput(request) {
   return JSON.parse(new TextDecoder().decode(buffer.subarray(0, bytes)));
 }
 
-export function createMatchingHandler({ env, fetcher = fetch, routing, now = Date.now, log = (_metrics) => {} }) {
+export function createMatchingHandler({ env, fetcher = fetch, log = (_metrics) => {} }) {
   const origins = new Set([publicOrigin, ...(env('LAMTHEM_MATCH_ORIGINS') ?? '').split(',').map(item => item.trim()).filter(Boolean)]);
   return async request => {
     const origin = request.headers.get('Origin');
@@ -74,13 +74,13 @@ export function createMatchingHandler({ env, fetcher = fetch, routing, now = Dat
         : json(503, { error: 'MATCH_UNAVAILABLE' });
       const rpcMs = performance.now() - sqlStarted;
       const status = payload?.status;
-      if (['unconfirmed', 'incomplete', 'activity_unavailable', 'mixed_timing', 'started',
+      if (['unconfirmed', 'incomplete', 'activity_unavailable', 'instant_day_required', 'started',
         'job_location_required', 'zone_unavailable'].includes(status)) {
         return json(200, { owner: actor.id, result: { status } });
       }
       if (status !== 'ok' || !Array.isArray(payload.candidates)) return json(503, { error: 'MATCH_UNAVAILABLE' });
 
-      const { result, metrics } = await decideWorkers(payload, routing, { page: input.page, expanded: input.expand, now, signal });
+      const { result, metrics } = decideWorkers(payload, { page: input.page, expanded: input.expand });
       log({ component: 'lamthem-match-workers', ...metrics, sql_queries: 1, rpc_ms: Math.round(rpcMs * 100) / 100,
         total_ms: Math.round((performance.now() - started) * 100) / 100 });
       return json(200, { owner: actor.id, result });

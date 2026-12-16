@@ -12,7 +12,7 @@ const statusMessages = {
   unconfirmed: 'Bạn cần xác nhận yêu cầu trước khi tìm người.',
   incomplete: 'Yêu cầu còn thiếu thông tin. Hãy kiểm tra lại nội dung và khung giờ.',
   activity_unavailable: 'Hoạt động này hiện không còn nhận yêu cầu.',
-  mixed_timing: 'Chưa hỗ trợ tìm người cho yêu cầu vừa cần ngay, vừa có khung giờ vào ngày khác.',
+  instant_day_required: 'Khung giờ đầu tiên của yêu cầu cần người ngay phải bắt đầu hôm nay theo giờ Việt Nam.',
   started: 'Khung giờ đầu tiên đã bắt đầu. Hãy tạo yêu cầu với thời gian mới.',
   job_location_required: 'Hãy đến địa chỉ ghi trên yêu cầu rồi xác nhận vị trí nơi làm việc.',
   zone_unavailable: 'Ranh giới Nha Trang chưa được xác nhận. Hãy chọn một bán kính tính bằng kilômét.',
@@ -31,8 +31,6 @@ function candidateCard(candidate, selected, mode, activity, busy) {
       + html(candidate.review_count) + ' đánh giá</span>';
   const distance = candidate.distance_m === 0 ? 'Đường chim bay dưới 0,5 km'
     : 'Đường chim bay khoảng ' + formatDistance.format(candidate.distance_m / 1000) + ' km';
-  const eta = candidate.eta_seconds === null ? '' : '<span> · ' + (candidate.eta_seconds < 60 ? 'Đi đường dưới 1 phút'
-    : 'Đi đường khoảng ' + Math.ceil(candidate.eta_seconds / 60) + ' phút') + '</span>';
   const selectedLabel = candidate.planned_selection ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';
   const checkout = mode === 'auto' ? '' : '<label class="match-check"><input type="checkbox" data-match-candidate value="'
     + html(candidate.id) + '" aria-label="Chọn ' + name + '"' + (selected.has(candidate.id) ? ' checked' : '') + '></label>';
@@ -42,7 +40,7 @@ function candidateCard(candidate, selected, mode, activity, busy) {
     + '>' + icon('heart') + '</button>';
   return '<article class="card match-candidate"><span class="match-photo">' + icon('person') + avatar + '</span>'
     + '<div><h3>' + name + '</h3>'
-    + '<p>' + html(activity) + '</p><p>' + rating + '</p><p class="match-distance">' + icon('pin') + ' ' + distance + eta + '</p>'
+    + '<p>' + html(activity) + '</p><p>' + rating + '</p><p class="match-distance">' + icon('pin') + ' ' + distance + '</p>'
     + selectedLabel + '</div><div class="match-candidate-actions">' + checkout + favorite + '</div></article>';
 }
 
@@ -55,10 +53,8 @@ function renderResults(result, state) {
     return '<div class="card match-notice" role="status"><p>' + html(statusMessages[result.status] || 'Chưa thể tìm người lúc này.') + '</p>' + locate + '</div>';
   }
   const note = [];
-  if (result.unverified.locations) note.push(result.unverified.locations + ' người thiếu vị trí tham chiếu.');
+  if (result.unverified.locations) note.push(result.unverified.locations + ' người chưa đủ thông tin vị trí để xác định khoảng cách.');
   if (result.unverified.requirements) note.push('Cần xác nhận yêu cầu bắt buộc với ' + result.unverified.requirements + ' người.');
-  if (result.unverified.departures) note.push('Chưa có mốc khởi hành để xác minh thời gian di chuyển của ' + result.unverified.departures + ' người.');
-  if (result.unverified.routes) note.push('Chưa xác minh được thời gian di chuyển của ' + result.unverified.routes + ' người.');
   const searched = state.expand ? '<p class="recruitment-note">Đang xem cả ứng viên ngoài danh sách yêu thích.</p>' : '';
   const notices = note.length ? '<div class="card match-notice" role="status"><p>' + note.join('</p><p>') + '</p></div>' : '';
   const count = '<strong role="status">' + result.eligible_count + ' người phù hợp</strong>';
@@ -77,7 +73,8 @@ function renderResults(result, state) {
     + action('next', 'Tiếp', 'outline', result.page === result.pages ? 'disabled' : '') + '</nav>' : '';
   const expand = result.needs_expansion
     ? '<div class="card match-notice"><p>Danh sách yêu thích chưa đủ người phù hợp.</p>' + action('expand', 'Tìm ngoài danh sách yêu thích') + '</div>' : '';
-  return count + searched + notices + empty + plan
+  const distanceNote = result.eligible_count ? '<p class="recruitment-note">Khoảng cách đường chim bay chỉ để tham khảo. Giờ đến tùy hành trình thực tế.</p>' : '';
+  return count + searched + notices + empty + distanceNote + plan
     + (rated.length ? '<h3>Đã có đánh giá</h3>' + group(rated) : '')
     + (newcomers.length ? '<h3>Người mới</h3>' + group(newcomers) : '')
     + paging + expand;

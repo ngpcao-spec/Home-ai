@@ -280,13 +280,15 @@ test('recruitment repository scopes mutations to the session and ignores another
   assert.equal(params[0][1].p_confirm, true);
 });
 
-test('immediate requests reject a different Vietnamese day in drafts and confirmations', () => {
+test('immediate requests keep the first slot today and may include later slots', () => {
   const nowAtMidnight = new Date('2026-12-15T17:00:00Z');
   const sameVietnamDay = recruitment();
   const tomorrow = recruitment({ slots: [{ ...slot, day: '2026-12-17' }] });
+  const mixed = recruitment({ slots: [...tomorrow.slots, slot] });
   assert.deepEqual(validateRecruitment(sameVietnamDay, { confirm: true, now: nowAtMidnight }), {});
   for (const confirm of [true, false]) {
     assert.match(validateRecruitment(tomorrow, { confirm, now: nowAtMidnight }).timing, /Lên lịch trước/);
+    assert.deepEqual(validateRecruitment(mixed, { confirm, now: nowAtMidnight }), {});
   }
   assert.deepEqual(validateRecruitment({ ...tomorrow, timing: 'planned' }, { confirm: true, now: nowAtMidnight }), {});
 });

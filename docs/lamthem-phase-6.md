@@ -1,5 +1,7 @@
 # Làm Thêm · Phase 06 · Filtrage et classement
 
+La décision V1 du 16 décembre 2026 est consignée dans le [cahier fonctionnel](lamthem-v1/cahier-fonctionnel.md), le [cahier technique](lamthem-v1/cahier-technique.md) et le [plan de recette](lamthem-v1/PLAN-RECETTE.csv).
+
 ## Parcours local
 
 Ouvrir une demande confirmée dans **Công việc → Đã đăng**, puis choisir **Tìm người phù hợp**. Le rayon initial est de 5 km. Le demandeur peut choisir le mode et relancer avec un rayon de 1, 3, 5, 10, 15 ou 20 km. L’option **Cả Nha Trang** utilise la limite géographique validée dans le schéma privé. Le mode manuel conserve les sélections durant la consultation. Le mode favoris démarre dans la liste du demandeur. Le bouton **Tìm ngoài danh sách yêu thích** autorise explicitement l’élargissement pour la recherche en cours.
@@ -14,31 +16,30 @@ Le plan de recette réserve l’envoi et l’acceptation des invitations à la p
 
 - Le serveur authentifie le compte avec Supabase Auth. La recherche vérifie le propriétaire, la confirmation, l’activité encore active et l’intégrité des créneaux avant de lire le vivier.
 - Le code utilise l’identifiant d’activité du catalogue. Il écarte le demandeur, les activités désactivées et les suspensions présentes dans la projection privée.
-- Pour une demande immédiate, la position provient du mode **Sẵn sàng làm việc** encore actif. Son expiration est vérifiée à la lecture. Les créneaux doivent finir au plus tard à l’heure de fin déclarée. Le contrôle de la position reprend la fenêtre de prise de mesure de la phase 4.
-- Pour une demande planifiée, le point vient de l’adresse de référence du travailleur. Une règle datée remplace la règle hebdomadaire, y compris lorsqu’elle bloque la journée. La couverture utilise l’union des plages adjacentes. Le même profil doit couvrir tous les créneaux en heure vietnamienne.
-- Toute réservation confirmée qui chevauche un créneau exclut le candidat. Les bornes sont semi-ouvertes. Les réservations immédiatement voisines des créneaux demandés nécessitent un contrôle de trajet. Les réservations passées sont écartées de ce calcul.
-- La présélection utilise une bande de latitude suivie d’une distance géodésique. Le profil doit respecter le rayon de recherche et son propre rayon de déplacement. Le navigateur reçoit une distance arrondie par tranches de 500 m.
+- Pour une demande immédiate sur une journée, tous les créneaux utilisent la position ponctuelle du mode **Sẵn sàng làm việc**. Son expiration est vérifiée à la lecture, y compris avant le prochain passage de Cron. L’heure de fin de disponibilité doit couvrir chacun de ces créneaux.
+- Pour une demande planifiée, le point vient de l’adresse de référence du travailleur. Une règle datée remplace la règle hebdomadaire, y compris lorsqu’elle bloque la journée. La couverture utilise l’union des plages adjacentes.
+- Pour une demande immédiate qui commence aujourd’hui et se poursuit sur une autre date, le premier créneau dans l’ordre chronologique utilise la disponibilité immédiate. Tous les suivants utilisent le planning et le point de référence. Le même profil doit couvrir l’intégralité de la mission en heure vietnamienne.
+- Toute réservation confirmée qui chevauche un créneau exclut le candidat. Les créneaux adjacents restent compatibles. Les bornes sont semi-ouvertes.
+- La présélection utilise une bande de latitude suivie d’une distance géodésique. Chaque point applicable doit respecter le rayon de recherche et celui du travailleur. Pour une demande mixte, la distance informative est la plus grande des deux. Le navigateur reçoit une distance arrondie par tranches de 500 m.
 - Le tarif est comparé par activité. Pour un forfait, PostgreSQL compare les produits en décimal exact à partir des secondes réellement travaillées. Un minimum absent accepte le montant proposé.
 - Le texte libre d’une exigence indispensable nécessite une preuve autorisée correspondant à la version de la demande. Un résultat négatif écarte le profil. Une preuve absente compte comme non vérifiée. Les critères de ce type restent à alimenter depuis une source autorisée.
 - Les profils notés sont triés par moyenne travailleur décroissante. Le UUID interne départage une égalité exacte par ordre croissant. L’identifiant visible est dérivé de la demande et du profil. Les nouveaux sont groupés à part et affichent **Mới**.
 
-## Trajets
+## Distance et données manquantes
 
-Amazon Location fournit une matrice d’itinéraires compatible en principe avec GrabMaps au Vietnam. La fonction Làm Thêm utilise un adaptateur autonome et le contrat de l’API Routes v2. Une recherche déduplique ses paires identiques et regroupe les trajets par origine ou destination commune, direction et heure de départ. Le service est appelé après les filtres SQL. Le nombre de paires par recherche est plafonné par la configuration du serveur. Le coût est calculé par paire et dépend de la catégorie tarifaire de l’appel. Singapour prévoit 0,0005 USD par paire Core et 0,0015 USD par paire Advanced au tarif public observé le 15 décembre 2026. [Tarifs AWS par région](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonLocationService/current/ap-southeast-1/index.json) · [Règles de facturation](https://docs.aws.amazon.com/location/latest/developerguide/routes-pricing.html)
+Le matching V1 filtre à vol d’oiseau et affiche une distance approximative. Le calcul d’itinéraires, le temps de trajet, les fenêtres de départ et les limites de paires sont abandonnés pour ce parcours. La distance et la compatibilité des créneaux servent au recrutement. L’heure d’arrivée dépend du trajet réel.
 
-Pour une mission immédiate, la durée d’itinéraire doit tenir avant le début du premier créneau, en tenant compte de la réservation qui le précède lorsqu’elle existe. Pour une mission planifiée, l’intervalle entre deux créneaux confirme ou écarte les trajets liés à une réservation voisine. Une paire exacte au même point indique un lieu commun. Un fournisseur indisponible, un horaire invalide ou un point absent laisse le contrôle en attente. Si une journée planifiée manque d’heure de départ vérifiable avant son premier créneau, le profil reste en attente de vérification. Ce cas apparaît séparément dans le résultat et n’engage aucun appel cartographique pour ce profil.
-
-Le cahier laisse à confirmer le seuil général entre immédiat et planifié, la durée de trajet maximale éventuelle et les missions mêlant des créneaux immédiats et futurs. Le moteur utilise les fenêtres réellement disponibles et renvoie un état explicite pour les missions mixtes. L’activation d’Amazon Location demande un identifiant autorisé pour `geo-routes:CalculateRouteMatrix`, un mode de transport validé et un plafond de paires. Une clé limitée à des référents web peut être incompatible avec un appel Edge. La compatibilité effective et les droits du projet HOME AI restent à vérifier dans un essai distinct. [GrabMaps](https://docs.aws.amazon.com/location/latest/developerguide/GrabMaps.html) · [Droits et restrictions des clés AWS](https://docs.aws.amazon.com/location/latest/developerguide/using-apikeys.html)
+Un point de mission absent déclenche une demande de confirmation explicite de la position sur place. Un profil sans point de référence requis reste hors des résultats et rejoint le compteur de positions manquantes. La phase de gestion des missions porte la future action ponctuelle **Tôi bắt đầu đi** décrite dans le cahier fonctionnel.
 
 ## Frontière d’accès
 
-La fonction Edge `lamthem-match-workers` vérifie l’identité avant un seul appel SQL groupé. Le rôle serveur est le seul à pouvoir appeler le point d’entrée SQL de matching. Le schéma métier reste privé et les tables nouvelles activent la RLS forcée. Les RPC de position effectuent une vérification de propriétaire. Le navigateur reçoit des cartes paginées avec nom affichable, photo autorisée, activité, note, nombre d’avis, distance approximative et estimation disponible. Les comptes anonymes et les demandes d’un tiers sont refusés. Les journaux contiennent des durées et des compteurs agrégés.
+La fonction Edge `lamthem-match-workers` vérifie l’identité avant un seul appel SQL groupé. Le rôle serveur est le seul à pouvoir appeler le point d’entrée SQL de matching. Le schéma métier reste privé et les nouvelles tables activent la RLS forcée. Les RPC de position vérifient le propriétaire. Les coordonnées restent dans PostgreSQL. Le navigateur reçoit des cartes paginées avec nom affichable, photo autorisée, activité, note, nombre d’avis et distance approximative. Les comptes anonymes et les demandes d’un tiers sont refusés. Les journaux contiennent des durées et des compteurs agrégés.
 
-Les réservations confirmées, suspensions et notes sont des projections de lecture. Leurs producteurs appartiennent aux fonctionnalités correspondantes. Les favoris sont enregistrés dans `lamthem.match_favorites` par les RPC de phase 6. L’ajout vérifie le compte et sa demande confirmée et utilise l’identifiant opaque du résultat. Le listing retourne seulement les favoris du compte sous la forme d’identifiants opaques et de noms affichables. Les contrôles de trajet utilisent `LAMTHEM_MATCH_ROUTE_KEY`, `LAMTHEM_MATCH_ROUTE_REGION`, `LAMTHEM_MATCH_TRAVEL_MODE` et `LAMTHEM_MATCH_ROUTE_PAIR_LIMIT`. Le matcher est indépendant des modèles d’assistance de phase 5.
+Les réservations confirmées, suspensions et notes sont des projections de lecture. Leurs producteurs appartiennent aux fonctionnalités correspondantes. Les favoris sont enregistrés dans `lamthem.match_favorites` par les RPC de phase 6. L’ajout vérifie le compte et sa demande confirmée et utilise l’identifiant opaque du résultat. Le listing retourne les seuls favoris du compte, sous la forme d’identifiants opaques et de noms affichables. Le matching utilise uniquement Supabase Auth et PostgreSQL, avec zéro appel OpenAI et zéro appel d’itinéraire.
 
 ## Rejouer la recette
 
-Exécuter `npm run lint`, `npm test` et `npm run build`. Le build isolé avec `LAMTHEM_AUTH_SANDBOX=true` permet de tester le parcours mobile avec des identités et des trajets simulés.
+Exécuter `npm run lint`, `npm test` et `npm run build`. Le build isolé avec `LAMTHEM_AUTH_SANDBOX=true` permet de tester le parcours mobile avec des identités et des positions fictives. La recette réseau autorise uniquement l’authentification Supabase et le RPC de matching.
 
 Dans PostgreSQL 17 isolé, appliquer les migrations Làm Thêm dans l’ordre, puis la migration de phase 6. Charger `supabase/tests/fixtures/lamthem_phase6_matching.sql` et exécuter `supabase/tests/035_lamthem_phase6_matching.sql` dans la même session. Les scénarios SQL annulent leurs écritures. Pour évaluer un volume, utiliser une transaction isolée.
 
@@ -55,10 +56,14 @@ select lamthem.match_snapshot(pg_temp.match_id(900001), pg_temp.match_id(910001)
 rollback;
 ~~~
 
-Le jeu accepte 100, 1 000 et 10 000 travailleurs. Pour inspecter les étapes internes, utiliser `auto_explain` avec les instructions imbriquées sur la base isolée. Les étapes partageant une même requête, leurs durées de plan peuvent se recouvrir.
+Le jeu accepte 30, 100, 1 000 et 10 000 travailleurs. Pour inspecter les étapes internes, utiliser `auto_explain` avec les instructions imbriquées sur la base isolée. Les étapes partageant une même requête, leurs durées de plan peuvent se recouvrir.
 
-La recette physique du microphone sur iPhone prévue en phase 5 reste à faire par Téo. Les contrôles de cette phase utilisent des trajets simulés. Ils servent aussi à vérifier le repli explicite lorsque le fournisseur ne répond pas.
+La recette physique du microphone sur iPhone prévue en phase 5 reste à faire par Téo. Les [critères V1](lamthem-v1/cahier-technique.md#critères-de-validation) distinguent le résultat vide des positions manquantes et couvrent les trois types de mission.
+
+## Publication ciblée
+
+Contrôler l’historique Supabase, appliquer la seule migration de phase 6 si elle manque et déployer `lamthem-match-workers`. Publier le front par GitHub Pages avec `PRESERVE_HOME_AI`. Comparer l’artefact au site servi et effectuer la recette avec un compte autorisé. La migration ajoute le contrôle de la première date immédiate dans la fonction de sauvegarde Làm Thêm existante. Les jobs de recette utilisent un marqueur unique et se nettoient selon la procédure de phase 5.
 
 ## Retour arrière
 
-Préparer la révision précédente des seuls fichiers Làm Thêm avec le contrôle `PRESERVE_HOME_AI`. Le script SQL d’annulation est réservé à des tables de phase 6 vides. S’il existe déjà des données, utiliser une correction compatible qui les préserve.
+Préparer la révision précédente des seuls fichiers Làm Thêm avec le contrôle `PRESERVE_HOME_AI`. Le retour arrière SQL est réservé à des tables de phase 6 vides et à une base sans demande mixte. Il restaure le contrôle de date de phase 5. Avec des données collectées, utiliser une correction compatible qui les préserve.

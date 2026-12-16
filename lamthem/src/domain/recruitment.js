@@ -85,8 +85,9 @@ export function validateRecruitment(request, { confirm = false, now = Date.now()
   }
   if ((confirm || timing) && !['instant', 'planned'].includes(timing)) errors.timing = 'Hãy chọn thời điểm làm việc.';
   const today = todayInVietnam(new Date(now));
-  if (timing === 'instant' && slots.some(slot => isDay(slot.day) && slot.day !== today)) {
-    errors.timing = 'Cần người ngay chỉ áp dụng cho các khung giờ bắt đầu hôm nay theo giờ Việt Nam. Hãy chọn Lên lịch trước.';
+  const firstDay = slots.map(slot => slot.day).filter(isDay).sort()[0];
+  if (timing === 'instant' && firstDay && firstDay !== today) {
+    errors.timing = 'Cần người ngay yêu cầu khung giờ đầu tiên bắt đầu hôm nay theo giờ Việt Nam. Hãy chọn Lên lịch trước nếu bắt đầu vào ngày khác.';
   }
   if (!slots.length) errors.slots = 'Hãy thêm ít nhất một khung giờ.';
   for (const [index, slot] of slots.entries()) {

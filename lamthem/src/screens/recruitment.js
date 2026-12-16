@@ -92,6 +92,7 @@ export function recruitmentForm(request, { catalogue, locations }, { feedback = 
       </div>`)}
     ${fieldGroup('Thời gian làm việc', 'calendar', `
       <p class="recruitment-note">Cùng một nhóm làm tất cả các khung giờ. Giờ Việt Nam · 00:00 là cuối ngày khi giờ bắt đầu muộn hơn.</p>
+      <p class="recruitment-note">Với yêu cầu cần người ngay kéo dài nhiều ngày, khung giờ đầu dùng chế độ sẵn sàng và các khung giờ sau dùng lịch làm việc.</p>
       ${request.slots.map((slot, index) => slotRow(slot, index, request.slots.length > 1)).join('')}
       <button class="button outline" type="button" data-recruitment-action="add-slot">
         ${icon('plus')} Thêm khung giờ
