@@ -3,9 +3,10 @@ import config from './auth-config.js';
 import { icon } from './components/icons.js';
 import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
 import { monthDays, shiftDays, shiftMonths, todayInVietnam, weekDays } from './domain/calendar.js';
+import { notificationRoute } from './domain/notification-links.js';
 import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
-import { renderHome, renderReadyCard } from './screens/home.js';
+import { renderHome, renderReadyCard, renderUpcoming } from './screens/home.js';
 import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
@@ -39,8 +40,9 @@ const emptyData = {
   mode: 'account', invitations: [], accepted: [], posted: [], completed: [], available: [],
   weekly: Array.from({ length: 7 }, () => []),
 };
-let screen = tabFromHash(location.hash) ?? 'home';
-let jobsTab = 'invitations';
+let pendingNotification = notificationRoute(location.hash);
+let screen = pendingNotification ? 'jobs' : tabFromHash(location.hash) ?? 'home';
+let jobsTab = pendingNotification?.kind === 'recruitment' ? 'posted' : 'invitations';
 let loginState = 'checking';
 let loginMessage = '';
 let userId = null;
@@ -66,6 +68,7 @@ let availabilityRequest = 0;
 let recruitment;
 let matching;
 let invitations;
+let upcoming = {};
 const emptyBookings = () => ({ range: '', items: [], error: false, ready: false });
 let calendarBookings = emptyBookings();
 let calendarBookingRequest = 0;
@@ -199,6 +202,28 @@ async function loadCalendarBookings() {
   if (screen === 'calendar') renderAccount();
 }
 
+async function loadUpcoming() {
+  const owner = userId;
+  if (!owner || screen !== 'home' || upcoming.loading) return;
+  const load = { loading: true };
+  const paint = () => {
+    if (upcoming !== load || owner !== userId || screen !== 'home') return;
+    const panel = main.querySelector('.upcoming');
+    if (panel) panel.innerHTML = renderUpcoming({ upcoming: load });
+  };
+  upcoming = load;
+  paint();
+  try {
+    const result = await invitations.upcoming(owner);
+    load.item = result.upcoming;
+  } catch {
+    load.error = true;
+  } finally {
+    load.loading = false;
+    paint();
+  }
+}
+
 function refreshCalendarBookings() {
   calendarBookingRequest++;
   calendarBookings = emptyBookings();
@@ -293,6 +318,7 @@ const invitationInbox = createInvitationInbox({
     }
   },
   accepted: refreshCalendarBookings,
+  reconfirmed: () => void loadUpcoming(),
 });
 sheet.addEventListener('close', () => { if (!sheet.open) invitationInbox.close(); });
 
@@ -356,6 +382,7 @@ function renderAccount() {
     ...emptyData, ...schedule,
     today: todayInVietnam(),
     profile: { city: profile?.city || 'Nha Trang' },
+    upcoming,
   };
   document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
   if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request);
@@ -384,12 +411,22 @@ function setRoute(next, moveFocus = false) {
   if (userId && enteringHome) void loadAvailability();
   if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
   renderAccount();
+  if (userId && enteringHome) void loadUpcoming();
   if (moveFocus) focusScreen(main);
   if (userId && screen === 'profile' && !profile && !profileError) void loadProfile();
   if (userId && screen === 'jobs') {
     if (jobsTab === 'posted' && !requestsList.ready) void loadRequests();
     else if (jobsTab !== 'posted') void invitationInbox.load(jobsTab);
   }
+  openPendingNotification();
+}
+
+function openPendingNotification() {
+  if (!userId || !pendingNotification || screen !== 'jobs') return;
+  const route = pendingNotification;
+  pendingNotification = null;
+  if (route.kind === 'invitation') void invitationInbox.open(route.id);
+  else void recruitmentEditor.open(userId, { id: route.id });
 }
 
 function showSheet(title, body) {
@@ -437,6 +474,7 @@ function applySession(session, returnedDraft = null) {
   workerEditor.reset();
   recruitmentEditor.reset();
   invitationInbox.reset();
+  upcoming = {};
   requestsList = newRequestsList();
   if (sheet.open) sheet.close();
 
@@ -461,12 +499,16 @@ function applySession(session, returnedDraft = null) {
     void loadSchedule();
     void loadCalendarBookings();
   }
-  if (id && screen === 'home') void loadAvailability();
+  if (id && screen === 'home') {
+    void loadAvailability();
+    void loadUpcoming();
+  }
   if (id && screen === 'profile') void loadProfile();
   if (id && screen === 'jobs') {
     if (jobsTab === 'posted') void loadRequests();
     else void invitationInbox.load(jobsTab);
   }
+  openPendingNotification();
 }
 
 async function loadProfile(force = false) {
@@ -503,7 +545,11 @@ async function restoreAccount() {
   const returned = attempted.hasReturn ? returnStore.take() : null;
   if (attempted.hasReturn) {
     history.replaceState(null, '', attempted.cleanUrl);
-    if (NAV_TABS.some(tab => tab.id === returned?.screen)) screen = returned.screen;
+    pendingNotification = notificationRoute(returned?.screen) ?? pendingNotification;
+    if (pendingNotification) {
+      screen = 'jobs';
+      jobsTab = pendingNotification.kind === 'recruitment' ? 'posted' : 'invitations';
+    } else if (NAV_TABS.some(tab => tab.id === returned?.screen)) screen = returned.screen;
   }
 
   try {
@@ -533,7 +579,7 @@ async function beginSignIn() {
   renderAccount();
   try {
     const authorization = await auth.beginGoogle();
-    returnStore.save(screen, suspendedDraft);
+    returnStore.save(pendingNotification?.hash ?? screen, suspendedDraft);
     location.assign(authorization);
   } catch (error) {
     loginState = 'ready';
@@ -635,6 +681,8 @@ const actions = {
   'invitation-more': () => void invitationInbox.load(jobsTab, true),
   'invitation-accept': button => void invitationInbox.respond(button.dataset.value, true),
   'invitation-refuse': button => void invitationInbox.respond(button.dataset.value, false),
+  'invitation-reconfirm': button => void invitationInbox.reconfirm(button.dataset.value),
+  'upcoming-retry': () => void loadUpcoming(),
   job: button => void invitationInbox.open(button.dataset.value),
   availability() {
     if (availabilityStatus === 'error') void loadAvailability();
@@ -774,7 +822,11 @@ main.addEventListener('keydown', event => {
 sheet.addEventListener('click', event => {
   if (event.target === sheet) sheet.close();
 });
-window.addEventListener('hashchange', () => setRoute(tabFromHash(location.hash) ?? 'home', true));
+window.addEventListener('hashchange', () => {
+  pendingNotification = notificationRoute(location.hash);
+  if (pendingNotification) jobsTab = pendingNotification.kind === 'recruitment' ? 'posted' : 'invitations';
+  setRoute(pendingNotification ? 'jobs' : tabFromHash(location.hash) ?? 'home', true);
+});
 window.addEventListener('pageshow', event => {
   if (!event.persisted) return;
   if (loginState === 'connecting' && !userId) {
@@ -785,8 +837,12 @@ window.addEventListener('pageshow', event => {
 });
 document.addEventListener('visibilitychange', () => {
   refreshVisibleAvailability();
-  if (document.visibilityState === 'visible' && !sheet.open && screen === 'jobs' && jobsTab !== 'posted') {
+  if (document.visibilityState !== 'visible') return;
+  invitationInbox.refreshVisibleNotifications();
+  if (!sheet.open && screen === 'home') void loadUpcoming();
+  if (!sheet.open && screen === 'jobs' && jobsTab !== 'posted') {
     void invitationInbox.load(jobsTab);
   }
 });
+window.addEventListener('online', invitationInbox.refreshVisibleNotifications);
 void startAccount();

@@ -1339,6 +1339,10 @@ img { display: block; max-inline-size: 100%; }
   background: #FFF0D9;
   color: #8B4D0B;
 }
-.invitation-notice { text-align: start; display: grid; gap: 3px; padding: 12px; min-height: 44px; }
+.invitation-notice { text-align: start; display: grid; gap: 3px; padding: 12px; min-height: 44px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.invitation-person-presence { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.invitation-person-presence[data-alerted="true"] { color: #8B4D0B; font-weight: 650; }
+.presence-card { border-color: #B8E4D0; }
+.invitation-card h3 { font-size: 17px; margin: 0 0 3px; }
 .invitation-deadline strong:not(:empty) { display: block; font-variant-numeric: tabular-nums; }
 .invitation-notice small { color: var(--muted); }

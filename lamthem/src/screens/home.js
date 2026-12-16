@@ -2,6 +2,7 @@ import { timeInVietnam, todayInVietnam } from '../domain/calendar.js';
 import { compactJob } from '../components/cards.js';
 import { icon } from '../components/icons.js';
 import { escapeHtml } from '../utils/html.js';
+import { upcomingMission } from './invitations.js';
 
 export function availabilityLabel(expiry, now = new Date()) {
   if (!expiry || expiry <= now) return 'Bật để nhận lời mời';
@@ -31,7 +32,6 @@ export function renderReadyCard(state) {
 }
 
 export function renderHome(data, state, request) {
-  const next = data.accepted[0];
   return `<h1 class="sr-only">Trang chủ</h1>
     <div class="home-layout">
       <button class="location-button" type="button" data-action="location">
@@ -53,9 +53,17 @@ export function renderHome(data, state, request) {
           </form>
         </div>
       </section>
-      <section class="upcoming" aria-labelledby="upcoming-title">
-        <h2 id="upcoming-title">Công việc sắp tới</h2>
-        ${next ? compactJob(next, data.today) : '<p class="card account-empty">Chưa có công việc sắp tới.</p>'}
-      </section>
+      <section class="upcoming" aria-labelledby="upcoming-title">${renderUpcoming(data)}</section>
     </div>`;
+}
+
+export function renderUpcoming(data) {
+  const legacyNext = data.accepted?.[0];
+  const status = data.upcoming;
+  const content = status?.loading ? '<p class="card account-empty" role="status">Đang tải công việc sắp tới…</p>'
+    : status?.error ? '<p class="card account-empty" role="alert">Chưa tải được công việc sắp tới. '
+      + '<button class="button outline" type="button" data-action="upcoming-retry">Thử lại</button></p>'
+      : status?.item ? upcomingMission(status.item) : legacyNext ? compactJob(legacyNext, data.today)
+        : '<p class="card account-empty">Chưa có công việc sắp tới.</p>';
+  return '<h2 id="upcoming-title">Công việc sắp tới</h2>' + content;
 }

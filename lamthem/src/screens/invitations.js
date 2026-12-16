@@ -1,5 +1,6 @@
 import { icon } from '../components/icons.js';
 import { TIME_ZONE, timeInVietnam } from '../domain/calendar.js';
+import { notificationLink } from '../domain/notification-links.js';
 import { recruitmentVnd } from '../domain/recruitment.js';
 import { escapeHtml as html } from '../utils/html.js';
 
@@ -52,6 +53,32 @@ function badge(state) {
   return '<span class="badge invitation-status" data-state="' + html(state) + '">' + html(stateLabels[state] ?? '') + '</span>';
 }
 
+function presenceLabel(presence) {
+  if (presence.state === 'reconfirmed') return 'Đã xác nhận có mặt';
+  if (presence.alerted) return 'Người làm chưa xác nhận sẽ có mặt.';
+  if (presence.state === 'waiting') return 'Chờ xác nhận có mặt';
+  if (presence.state === 'closed') return 'Đã qua thời gian xác nhận có mặt';
+  return 'Có thể xác nhận có mặt từ ' + stamp(presence.opens_at);
+}
+
+function presenceCard(invitation, busy, uncertain) {
+  if (!invitation.presence || invitation.state !== 'accepted') return '';
+  const presence = invitation.presence;
+  return '<section class="card invitation-facts presence-card"><h3>Xác nhận có mặt</h3><p>'
+    + html(presenceLabel(presence)) + (presence.reconfirmed_at ? ' · ' + html(stamp(presence.reconfirmed_at)) : '')
+    + '</p>' + (presence.state === 'waiting' && !uncertain
+      ? button('invitation-reconfirm', busy ? 'Đang xác nhận…' : 'Xác nhận có mặt',
+        { value: invitation.id, style: 'primary', disabled: busy }) : '') + '</section>';
+}
+
+export function upcomingMission(upcoming) {
+  return '<article class="card invitation-card"><div class="invitation-card-heading"><span class="invitation-symbol">'
+    + icon('briefcase') + '</span><div><h3>' + html(upcoming.activity) + '</h3><p>'
+    + html(slotLine(upcoming.next_slot)) + '</p></div></div>'
+    + button('invitation-open', upcoming.presence?.state === 'waiting' ? 'Xem và xác nhận có mặt' : 'Xem công việc',
+      { value: upcoming.id, style: upcoming.presence?.state === 'waiting' ? 'primary' : 'outline' }) + '</article>';
+}
+
 export function invitationConfirmation(state) {
   const selection = state.confirmation;
   const request = state.request;
@@ -83,7 +110,9 @@ export function invitationProgress(progress) {
   const avatar = item => /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/.test(item.avatar ?? '')
     ? '<img src="' + html(item.avatar) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : icon('person');
   const rows = items => '<ul class="invitation-people">' + items.map(item => '<li><span class="invitation-avatar">'
-    + avatar(item) + '</span><strong>' + html(item.name || 'Thành viên Làm Thêm') + '</strong>' + badge(item.state) + '</li>').join('') + '</ul>';
+    + avatar(item) + '</span><strong>' + html(item.name || 'Thành viên Làm Thêm') + '</strong>' + badge(item.state)
+    + (item.presence ? '<span class="invitation-person-presence" data-alerted="' + Boolean(item.presence.alerted) + '">'
+      + html(presenceLabel(item.presence)) + '</span>' : '') + '</li>').join('') + '</ul>';
   return '<div class="invitation-progress">'
     + '<section class="invitation-progress-card"><h2>' + title + '</h2>'
     + '<div class="invitation-meter"><svg viewBox="0 0 124 124" aria-hidden="true">'
@@ -132,7 +161,8 @@ export function invitationDetail(invitation, { message = '', uncertain = false, 
     + info('coins', 'Tiền công', html(pay) + '<strong class="invite-price">' + recruitmentVnd(invitation.individual_vnd) + '</strong>')
     + (invitation.requirements ? info('check', 'Yêu cầu bắt buộc', html(invitation.requirements)) : '')
     + (invitation.notes ? info('info', 'Hướng dẫn thêm', html(invitation.notes)) : '')
-    + '</div>' + (open ? '<p class="invitation-deadline">' + icon('clock') + '<span><strong data-invitation-countdown></strong>'
+    + '</div>' + presenceCard(invitation, busy, uncertain)
+    + (open ? '<p class="invitation-deadline">' + icon('clock') + '<span><strong data-invitation-countdown></strong>'
       + 'Hạn phản hồi ' + html(stamp(invitation.expires_at)) + '</span></p>' : '')
     + (message ? '<p class="form-error" role="status">' + html(message) + '</p>' : '')
     + (uncertain ? button('invitation-open', 'Kiểm tra trạng thái', { value: invitation.id, style: 'primary' }) : open
@@ -144,11 +174,21 @@ export function invitationDetail(invitation, { message = '', uncertain = false, 
 const notificationLabels = {
   received: 'Có lời mời mới', accepted: 'Đã xác nhận công việc', worker_accepted: 'Có người nhận công việc',
   worker_refused: 'Có người từ chối', unavailable: 'Lời mời không còn hiệu lực', filled: 'Đã tuyển đủ người', expired: 'Lời mời đã hết hạn',
+  mission_24h: 'Nhắc lịch làm việc', presence_2h: 'Hãy xác nhận có mặt', presence_1h: 'Nhắc lại xác nhận có mặt',
+  presence_30m: 'Người làm chưa xác nhận sẽ có mặt.',
 };
 export function invitationNotifications(notifications) {
   if (!notifications.length) return '<p class="account-message">Bạn chưa có thông báo nào.</p>';
-  return '<div class="invitation-notifications">' + notifications.map(item =>
-    '<button type="button" class="card invitation-notice" data-action="' + (item.invitation ? 'invitation-open' : 'recruitment-open')
-    + '" data-value="' + html(item.invitation || item.job) + '"><strong>' + html(notificationLabels[item.kind])
-    + '</strong><span>' + html(item.activity) + '</span><small>' + html(stamp(item.at)) + '</small></button>').join('') + '</div>';
+  return '<div class="invitation-notifications">' + notifications.map(item => {
+    const href = notificationLink(item);
+    if (!href) return '';
+    const label = item.kind === 'presence_30m' && item.reconfirmed_at
+      ? 'Người làm đã xác nhận có mặt' : notificationLabels[item.kind] ?? 'Thông báo công việc';
+    const time = item.first_start ? '<span>Bắt đầu ' + html(stamp(item.first_start)) + '</span>' : '';
+    const details = item.kind === 'mission_24h' && item.address
+      ? '<span>' + html(item.address) + ' · ' + html(recruitmentVnd(item.individual_vnd)) + '</span>' : '';
+    return '<a class="card invitation-notice" href="' + html(href) + '"><strong>' + html(label)
+      + '</strong><span>' + html(item.activity) + '</span>' + time + details
+      + '<small>' + html(stamp(item.at)) + '</small></a>';
+  }).join('') + '</div>';
 }

@@ -4,7 +4,7 @@ const empty = () => ({ items: [], next: null, ready: false, loading: false, erro
 const detailTitle = 'Lời mời làm việc';
 const unavailable = 'Không thể tải lời mời này. Hãy kiểm tra kết nối và thử lại.';
 
-export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted }) {
+export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted, reconfirmed }) {
   let lists;
   let pending;
   let detail;
@@ -140,13 +140,49 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
       && body.querySelector('[data-invitation-notifications]');
     try {
       const result = await repository().notifications(token.owner);
-      if (current()) showSheet('Thông báo', invitationNotifications(result.notifications));
+      if (current()) showSheet('Thông báo', '<div data-notification-center>'
+        + invitationNotifications(result.notifications) + '</div>');
     } catch {
       if (current()) showSheet('Thông báo', '<p role="alert">Chưa tải được thông báo.</p>'
         + '<button type="button" class="button outline" data-action="notifications">Thử lại</button>');
     }
   }
 
-  return { reset, close, load, open, respond, showNotifications, pending: () => pending,
+  async function reconfirm(id) {
+    const state = detail;
+    if (!state || !isCurrent(state) || state.id !== id || state.busy || state.uncertain
+      || state.value?.presence?.state !== 'waiting') return;
+    state.busy = true;
+    showSheet('Công việc đã nhận', invitationDetail(state.value, { busy: true }));
+    try {
+      // Even a failed response may have committed. Re-read the assignment before allowing a retry.
+      await repository().reconfirm(state.owner, id).catch(() => {});
+      if (!isCurrent(state)) return;
+      const result = await repository().detail(state.owner, id);
+      const confirmed = result.invitation.presence?.state === 'reconfirmed';
+      paint(state, result, { message: confirmed ? '' : 'Chưa xác nhận được. Hãy kiểm tra thời gian và thử lại.' });
+      if (confirmed && isCurrent(state)) {
+        announce('Đã xác nhận có mặt.');
+        reconfirmed();
+      }
+    } catch {
+      if (isCurrent(state)) {
+        state.uncertain = true;
+        showSheet('Công việc đã nhận', invitationDetail(state.value, {
+          uncertain: true, message: 'Chưa tải được trạng thái. Hãy kiểm tra lại khi có kết nối.',
+        }));
+      }
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  function refreshVisibleNotifications() {
+    if (notifications?.owner === owner() && sheet.open && body.querySelector('[data-notification-center]')) {
+      void showNotifications();
+    }
+  }
+
+  return { reset, close, load, open, respond, reconfirm, showNotifications, refreshVisibleNotifications, pending: () => pending,
     render: tab => invitationList(lists[tab], tab === 'accepted') };
 }
