@@ -31,3 +31,7 @@ verify_jwt = false
 # The function verifies the user through Supabase Auth before the server-only lookup.
 [functions.lamthem-match-workers]
 verify_jwt = false
+
+# The function verifies the worker with Supabase Auth before claiming one estimate.
+[functions.lamthem-estimate-departure]
+verify_jwt = false

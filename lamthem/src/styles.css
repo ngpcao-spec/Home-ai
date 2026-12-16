@@ -1343,6 +1343,16 @@ img { display: block; max-inline-size: 100%; }
 .invitation-person-presence { flex-basis: 100%; font-size: 13px; color: var(--muted); }
 .invitation-person-presence[data-alerted="true"] { color: #8B4D0B; font-weight: 650; }
 .presence-card { border-color: #B8E4D0; }
+.mission-card { border-color: #B8E4D0; }
+.mission-actions { display: grid; gap: 8px; margin-block-start: 6px; }
+.mission-person { flex-basis: 100%; min-width: 0; }
+.mission-times { display: grid; gap: 4px; margin: 0; }
+.mission-times:empty { display: none; }
+.mission-times > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.mission-times dt, .mission-note { font-size: 13px; color: var(--muted); }
+.mission-times dd { margin: 0; font-size: 13px; }
+.mission-note { margin: 0; }
+.invitation-status[data-state="cancelled"] { background: #FFF0D9; color: #8B4D0B; }
 .invitation-card h3 { font-size: 17px; margin: 0 0 3px; }
 .invitation-deadline strong:not(:empty) { display: block; font-variant-numeric: tabular-nums; }
 .invitation-notice small { color: var(--muted); }

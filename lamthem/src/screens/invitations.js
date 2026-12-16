@@ -8,7 +8,16 @@ const day = new Intl.DateTimeFormat('vi-VN', { timeZone: TIME_ZONE, dateStyle: '
 const distance = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const stateLabels = {
   open: 'Đang chờ phản hồi', accepted: 'Đã nhận', refused: 'Đã từ chối',
-  closed: 'Lời mời đã đóng', expired: 'Lời mời đã hết hạn',
+  closed: 'Lời mời đã đóng', expired: 'Lời mời đã hết hạn', cancelled: 'Đã hủy tham gia',
+};
+const missionLabels = {
+  confirmed: 'Đã xác nhận công việc', reconfirmed: 'Đã xác nhận có mặt', departed: 'Đang trên đường',
+  arrived: 'Đã đến nơi', working: 'Đang làm việc', scheduled_end: 'Đã hết giờ làm dự kiến',
+  reported: 'Đã báo hoàn thành', cancelled: 'Đã hủy tham gia', recruiting: 'Đang tìm người thay thế',
+};
+const missionActions = {
+  depart: 'Tôi bắt đầu đi', arrive: 'Tôi đã đến nơi', start: 'Bắt đầu làm việc', report: 'Báo đã hoàn thành',
+  cancel: 'Báo không thể đến',
 };
 export const invitationMessages = {
   full: 'Đã đủ người. Chỗ này không còn trống.',
@@ -63,6 +72,7 @@ function presenceLabel(presence) {
 
 function presenceCard(invitation, busy, uncertain) {
   if (!invitation.presence || invitation.state !== 'accepted') return '';
+  if (invitation.mission?.arrived_at) return '';
   const presence = invitation.presence;
   return '<section class="card invitation-facts presence-card"><h3>Xác nhận có mặt</h3><p>'
     + html(presenceLabel(presence)) + (presence.reconfirmed_at ? ' · ' + html(stamp(presence.reconfirmed_at)) : '')
@@ -71,12 +81,45 @@ function presenceCard(invitation, busy, uncertain) {
         { value: invitation.id, style: 'primary', disabled: busy }) : '') + '</section>';
 }
 
+function missionTimes(mission) {
+  if (!mission) return '';
+  const time = (label, date) => date ? '<div><dt>' + label + '</dt><dd>' + html(stamp(date)) + '</dd></div>' : '';
+  const mileage = mission.estimate_status === 'estimated'
+    ? time('Dự kiến đến', mission.estimated_arrival_at) + '<div><dt>Thời gian đi dự kiến</dt><dd>'
+      + html(Math.ceil(mission.estimate_seconds / 60)) + ' phút</dd></div>' : '';
+  return '<dl class="mission-times">' + time('Khởi hành', mission.departed_at) + mileage
+    + time('Đến nơi', mission.arrived_at) + time('Bắt đầu làm', mission.started_at)
+    + time('Báo hoàn thành', mission.reported_at) + time('Hủy tham gia', mission.cancelled_at) + '</dl>'
+    + (mission.estimate_status === 'estimated' ? '<p class="mission-note">Ước tính khi khởi hành</p>'
+      : mission.state === 'departed' ? '<p class="mission-note">Chưa có thời gian đến dự kiến</p>' : '');
+}
+
+function missionCard(invitation, { busy, uncertain, confirmCancel, estimating }) {
+  const mission = invitation.mission;
+  if (!mission) return '';
+  const actions = uncertain ? [] : (mission.actions ?? []).filter(action => Object.hasOwn(missionActions, action));
+  const state = '<section class="card invitation-facts mission-card"><h3>Tiến độ công việc</h3><strong>'
+    + html(missionLabels[mission.state] ?? '') + '</strong>' + missionTimes(mission);
+  if (confirmCancel) return state + '<p role="alert">Bạn có chắc không thể tham gia? Chỗ của bạn sẽ được mở lại.</p>'
+    + '<div class="recruitment-pair">' + button('mission-cancel-back','Quay lại',{value:invitation.id,disabled:busy})
+    + button('mission-cancel-confirm','Xác nhận không thể đến',{value:invitation.id,style:'primary',disabled:busy}) + '</div></section>';
+  const controls = actions.map((action,index) => button('mission-' + action, missionActions[action], {
+    value: invitation.id, style: index === 0 && action !== 'cancel' ? 'primary' : 'outline', disabled: busy,
+  })).join('');
+  return state + (actions.includes('depart') ? '<p class="mission-note">Bạn có thể chia sẻ vị trí một lần để ước tính thời gian đến.</p>' : '')
+    + (estimating ? '<p class="mission-note" role="status">Đang kiểm tra thời gian đến dự kiến…</p>' : '')
+    + (controls ? '<div class="mission-actions">' + controls + '</div>' : '') + '</section>';
+}
+
 export function upcomingMission(upcoming) {
+  const target = upcoming.mission?.actions?.find(action => action !== 'cancel' && Object.hasOwn(missionActions, action));
+  const waiting = upcoming.presence?.state === 'waiting' && !upcoming.mission?.arrived_at;
+  const label = waiting ? 'Xem và xác nhận có mặt' : target ? missionActions[target] : 'Xem công việc';
   return '<article class="card invitation-card"><div class="invitation-card-heading"><span class="invitation-symbol">'
     + icon('briefcase') + '</span><div><h3>' + html(upcoming.activity) + '</h3><p>'
     + html(slotLine(upcoming.next_slot)) + '</p></div></div>'
-    + button('invitation-open', upcoming.presence?.state === 'waiting' ? 'Xem và xác nhận có mặt' : 'Xem công việc',
-      { value: upcoming.id, style: upcoming.presence?.state === 'waiting' ? 'primary' : 'outline' }) + '</article>';
+    + (upcoming.mission ? '<p class="mission-note">' + html(missionLabels[upcoming.mission.state] ?? '') + '</p>' : '')
+    + button('invitation-open', label, { value: upcoming.id, style: waiting || target ? 'primary' : 'outline' }) + '</article>';
 }
 
 export function invitationConfirmation(state) {
@@ -111,15 +154,19 @@ export function invitationProgress(progress) {
     ? '<img src="' + html(item.avatar) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : icon('person');
   const rows = items => '<ul class="invitation-people">' + items.map(item => '<li><span class="invitation-avatar">'
     + avatar(item) + '</span><strong>' + html(item.name || 'Thành viên Làm Thêm') + '</strong>' + badge(item.state)
-    + (item.presence ? '<span class="invitation-person-presence" data-alerted="' + Boolean(item.presence.alerted) + '">'
-      + html(presenceLabel(item.presence)) + '</span>' : '') + '</li>').join('') + '</ul>';
+    + (item.presence && !item.mission?.arrived_at ? '<span class="invitation-person-presence" data-alerted="' + Boolean(item.presence.alerted) + '">'
+      + html(presenceLabel(item.presence)) + '</span>' : '')
+    + (item.mission ? '<div class="mission-person">' + (item.mission.state !== 'reconfirmed'
+      ? '<strong>' + html(missionLabels[item.mission.state] ?? '') + '</strong>' : '')
+      + missionTimes(item.mission) + '</div>' : '') + '</li>').join('') + '</ul>';
   return '<div class="invitation-progress">'
     + '<section class="invitation-progress-card"><h2>' + title + '</h2>'
     + '<div class="invitation-meter"><svg viewBox="0 0 124 124" aria-hidden="true">'
     + '<circle cx="62" cy="62" r="57"></circle><circle cx="62" cy="62" r="57" pathLength="100" stroke-dasharray="'
     + Math.min(100, Math.round(progress.confirmed / progress.headcount * 100)) + ' 100"></circle></svg>'
     + '<div><strong>' + progress.confirmed + '/' + progress.headcount + '</strong><span>Đã xác nhận</span></div></div>'
-    + '<p>Còn ' + progress.remaining + ' chỗ</p></section>'
+    + '<p>Còn ' + progress.remaining + ' chỗ</p>'
+    + (progress.mission ? '<p class="mission-note">' + html(missionLabels[progress.mission.state] ?? '') + '</p>' : '') + '</section>'
     + '<section class="card invitation-facts"><h3>Đội đã xác nhận</h3>'
     + (confirmed.length ? rows(confirmed) : '<p>Chưa có người xác nhận.</p>') + '</section>'
     + '<section class="card invitation-facts"><h3>Lời mời</h3><p>' + progress.pending + ' đang chờ · ' + progress.refused + ' đã từ chối</p>'
@@ -146,7 +193,8 @@ export function invitationList(state, accepted) {
     : '<p class="card account-empty">' + (accepted ? 'Bạn chưa nhận công việc nào.' : 'Bạn chưa có lời mời nào.') + '</p>';
 }
 
-export function invitationDetail(invitation, { message = '', uncertain = false, busy = false } = {}) {
+export function invitationDetail(invitation, options = {}) {
+  const { message = '', uncertain = false, busy = false } = options;
   const open = invitation.state === 'open';
   const approximate = invitation.distance_m === 0 ? 'Dưới 0,5 km đường chim bay'
     : 'Khoảng ' + distance.format(invitation.distance_m / 1000) + ' km đường chim bay';
@@ -161,7 +209,7 @@ export function invitationDetail(invitation, { message = '', uncertain = false, 
     + info('coins', 'Tiền công', html(pay) + '<strong class="invite-price">' + recruitmentVnd(invitation.individual_vnd) + '</strong>')
     + (invitation.requirements ? info('check', 'Yêu cầu bắt buộc', html(invitation.requirements)) : '')
     + (invitation.notes ? info('info', 'Hướng dẫn thêm', html(invitation.notes)) : '')
-    + '</div>' + presenceCard(invitation, busy, uncertain)
+    + '</div>' + presenceCard(invitation, busy, uncertain) + missionCard(invitation, options)
     + (open ? '<p class="invitation-deadline">' + icon('clock') + '<span><strong data-invitation-countdown></strong>'
       + 'Hạn phản hồi ' + html(stamp(invitation.expires_at)) + '</span></p>' : '')
     + (message ? '<p class="form-error" role="status">' + html(message) + '</p>' : '')
@@ -176,6 +224,9 @@ const notificationLabels = {
   worker_refused: 'Có người từ chối', unavailable: 'Lời mời không còn hiệu lực', filled: 'Đã tuyển đủ người', expired: 'Lời mời đã hết hạn',
   mission_24h: 'Nhắc lịch làm việc', presence_2h: 'Hãy xác nhận có mặt', presence_1h: 'Nhắc lại xác nhận có mặt',
   presence_30m: 'Người làm chưa xác nhận sẽ có mặt.',
+  worker_departed: 'Người làm đang trên đường', worker_arrived: 'Người làm đã đến nơi',
+  worker_started: 'Người làm đã bắt đầu làm việc', worker_reported: 'Người làm đã báo hoàn thành',
+  worker_cancelled: 'Người làm báo không thể đến',
 };
 export function invitationNotifications(notifications) {
   if (!notifications.length) return '<p class="account-message">Bạn chưa có thông báo nào.</p>';

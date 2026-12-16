@@ -125,8 +125,10 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const matchingButton = form?.querySelector('[data-recruitment-action="matching"]');
     if (!panel || !matchingButton) return;
     panel.innerHTML = invitationProgress(value.progress);
-    matchingButton.hidden = ['filled', 'stopped'].includes(value.progress.state);
-    matchingButton.textContent = value.progress.state === 'recruiting' ? 'Tiếp tục tuyển người' : 'Tìm người phù hợp';
+    matchingButton.hidden = ['filled', 'stopped'].includes(value.progress.state)
+      || ['cancelled', 'working', 'reported', 'scheduled_end'].includes(value.progress.mission?.state);
+    matchingButton.textContent = value.progress.replacement ? 'Tìm người thay thế'
+      : value.progress.state === 'recruiting' ? 'Tiếp tục tuyển người' : 'Tìm người phù hợp';
   }
 
   function renderStop() {

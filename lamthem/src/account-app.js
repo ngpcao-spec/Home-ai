@@ -51,6 +51,7 @@ let profileError = '';
 let profileLoad = null;
 let epoch = 0;
 let signingOut = false;
+let signOutError = '';
 let request = '';
 let suspendedDraft = null;
 let toastTimer;
@@ -319,6 +320,10 @@ const invitationInbox = createInvitationInbox({
   },
   accepted: refreshCalendarBookings,
   reconfirmed: () => void loadUpcoming(),
+  missionChanged: () => {
+    refreshCalendarBookings();
+    void loadUpcoming();
+  },
 });
 sheet.addEventListener('close', () => { if (!sheet.open) invitationInbox.close(); });
 
@@ -395,7 +400,7 @@ function renderAccount() {
     : schedule === false ? '<p role="alert">Không thể tải lịch.</p><button class="button outline" data-action="retry-schedule">Thử lại</button>'
     : '<p role="status">Đang tải lịch…</p>';
   if (screen === 'profile') {
-    main.innerHTML = renderAccountProfile(profile, { error: profileError, loading: Boolean(profileLoad), sandbox, signingOut });
+    main.innerHTML = renderAccountProfile(profile, { error: profileError, loading: Boolean(profileLoad), sandbox, signingOut, signOutError });
   }
   highlightNavigation(navigation, screen);
 }
@@ -490,6 +495,7 @@ function applySession(session, returnedDraft = null) {
 
   userId = id;
   epoch += 1;
+  signOutError = '';
   profile = null;
   profileError = '';
   profileLoad = null;
@@ -590,17 +596,27 @@ async function beginSignIn() {
 
 async function signOut() {
   if (signingOut || !userId) return;
+  const owner = userId;
   signingOut = true;
+  signOutError = '';
   renderAccount();
-  try {
-    await auth.signOut();
+  const clearLocalView = message => {
     suspendedDraft = null;
     returnStore.clear();
     loginState = 'ready';
-    loginMessage = '';
+    loginMessage = message;
     applySession(null);
+  };
+  try {
+    await auth.signOut();
+    if (!userId || userId === owner) clearLocalView('');
   } catch (error) {
-    announce(connectionMessage(error, 'Không thể đăng xuất. Vui lòng thử lại.'));
+    signOutError = connectionMessage(error, 'Không thể đăng xuất. Vui lòng thử lại.');
+    // Supabase can clear the local session even if the server rejects revocation.
+    const session = await auth.restore().catch(() => undefined);
+    if (session === null && (!userId || userId === owner)) {
+      clearLocalView('Bạn đã đăng xuất trên thiết bị này. Máy chủ chưa xác nhận đăng xuất.');
+    } else if (userId === owner) announce(signOutError);
   } finally {
     signingOut = false;
     renderAccount();
@@ -682,6 +698,13 @@ const actions = {
   'invitation-accept': button => void invitationInbox.respond(button.dataset.value, true),
   'invitation-refuse': button => void invitationInbox.respond(button.dataset.value, false),
   'invitation-reconfirm': button => void invitationInbox.reconfirm(button.dataset.value),
+  'mission-depart': button => void invitationInbox.transition(button.dataset.value, 'depart'),
+  'mission-arrive': button => void invitationInbox.transition(button.dataset.value, 'arrive'),
+  'mission-start': button => void invitationInbox.transition(button.dataset.value, 'start'),
+  'mission-report': button => void invitationInbox.transition(button.dataset.value, 'report'),
+  'mission-cancel': button => invitationInbox.confirmCancellation(button.dataset.value, true),
+  'mission-cancel-back': button => invitationInbox.confirmCancellation(button.dataset.value, false),
+  'mission-cancel-confirm': button => void invitationInbox.transition(button.dataset.value, 'cancel'),
   'upcoming-retry': () => void loadUpcoming(),
   job: button => void invitationInbox.open(button.dataset.value),
   availability() {

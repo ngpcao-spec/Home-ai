@@ -1,10 +1,16 @@
 import { invitationDetail, invitationList, invitationMessages, invitationNotifications } from './invitations.js';
+import { currentPosition } from '../services/live-availability.js';
 
 const empty = () => ({ items: [], next: null, ready: false, loading: false, error: false });
 const detailTitle = 'Lời mời làm việc';
 const unavailable = 'Không thể tải lời mời này. Hãy kiểm tra kết nối và thử lại.';
+const missionFields = { depart: 'departed_at', arrive: 'arrived_at', start: 'started_at', report: 'reported_at', cancel: 'cancelled_at' };
+const missionMessages = {
+  depart: 'Đã báo đang trên đường.', arrive: 'Đã báo đến nơi.', start: 'Đã báo bắt đầu làm việc.',
+  report: 'Đã báo hoàn thành công việc.', cancel: 'Đã báo không thể tham gia.',
+};
 
-export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted, reconfirmed }) {
+export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted, reconfirmed, missionChanged }) {
   let lists;
   let pending;
   let detail;
@@ -55,7 +61,8 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     clearTimeout(expiry);
     state.value = result.invitation;
     state.uncertain = Boolean(options.uncertain);
-    showSheet(state.value.state === 'accepted' ? 'Công việc đã nhận' : detailTitle, invitationDetail(state.value, options));
+    showSheet(state.value.state === 'accepted' || state.value.mission ? 'Công việc đã nhận' : detailTitle,
+      invitationDetail(state.value, { confirmCancel: state.confirmCancel, ...options, estimating: state.estimating }));
     if (state.value.state === 'open' && !state.uncertain && !state.busy) {
       const delay = Date.parse(state.value.expires_at) - Date.parse(result.server_now);
       const deadline = performance.now() + delay;
@@ -177,12 +184,84 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     }
   }
 
+  function confirmCancellation(id, confirmCancel) {
+    const state = detail;
+    if (!state || !isCurrent(state) || state.id !== id || state.busy || state.uncertain
+      || !state.value?.mission?.actions?.includes('cancel')) return;
+    state.confirmCancel = confirmCancel;
+    paint(state, { invitation: state.value }, { confirmCancel });
+  }
+
+  async function estimateDeparture(state, gateway) {
+    if (!isCurrent(state)) return;
+    const departure = state.value;
+    state.estimating = true;
+    paint(state, { invitation: state.value });
+    let attempted = false;
+    try {
+      if (!await gateway.departureAvailable(state.owner) || !isCurrent(state) || state.busy) return;
+      const position = await currentPosition(navigator.geolocation);
+      if (!isCurrent(state) || state.busy || state.value.mission?.state !== 'departed') return;
+      attempted = true;
+      await gateway.estimateDeparture(state.owner, state.id, position);
+    } catch {
+      // The departure is already saved. GPS and traffic estimation are optional.
+    } finally {
+      state.estimating = false;
+      if (isCurrent(state) && !state.busy && !state.uncertain) {
+        let result = { invitation: state.value };
+        try {
+          if (attempted) result = await gateway.detail(state.owner, state.id);
+        } catch {
+          // Keep the saved departure visible when the estimate cannot be reloaded.
+        }
+        if (!state.busy && !state.uncertain && state.value === departure) paint(state, result);
+      }
+    }
+  }
+
+  async function transition(id, action) {
+    const state = detail;
+    if (!state || !isCurrent(state) || state.id !== id || state.busy || state.uncertain
+      || !state.value?.mission?.actions?.includes(action) || (action === 'cancel' && !state.confirmCancel)) return;
+    state.busy = true;
+    state.confirmCancel = false;
+    paint(state, { invitation: state.value }, { busy: true });
+    const gateway = repository();
+    let receipt;
+    try {
+      receipt = await gateway.missionAction(state.owner, id, action);
+    } catch {
+      // The write may have committed. Wait for the canonical state before allowing a retry.
+    }
+    try {
+      if (owner() !== state.owner) return;
+      const result = await gateway.detail(state.owner, id);
+      if (owner() !== state.owner) return;
+      const saved = Boolean(result.invitation.mission?.[missionFields[action]]);
+      state.busy = false;
+      paint(state, result, { message: saved ? '' : 'Chưa lưu được thay đổi. Hãy kiểm tra thời gian và thử lại.' });
+      if (saved) {
+        missionChanged();
+        if (action === 'cancel' && lists.accepted.ready) void load('accepted');
+        if (isCurrent(state)) announce(missionMessages[action]);
+        if (action === 'depart' && receipt?.status === 'recorded' && receipt.estimate) void estimateDeparture(state, gateway);
+      }
+    } catch {
+      state.busy = false;
+      paint(state, { invitation: state.value }, { uncertain: true,
+        message: 'Kết nối bị gián đoạn. Hãy kiểm tra trạng thái trước khi thử lại.' });
+    } finally {
+      state.busy = false;
+    }
+  }
+
   function refreshVisibleNotifications() {
     if (notifications?.owner === owner() && sheet.open && body.querySelector('[data-notification-center]')) {
       void showNotifications();
     }
   }
 
-  return { reset, close, load, open, respond, reconfirm, showNotifications, refreshVisibleNotifications, pending: () => pending,
+  return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, showNotifications, refreshVisibleNotifications, pending: () => pending,
     render: tab => invitationList(lists[tab], tab === 'accepted') };
 }

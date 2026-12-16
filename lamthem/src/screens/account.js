@@ -41,12 +41,12 @@ function profilePicture(profile) {
   </span>`;
 }
 
-export function renderAccountProfile(profile, { error, loading, sandbox, signingOut }) {
+export function renderAccountProfile(profile, { error, loading, sandbox, signingOut, signOutError }) {
   const heading = '<h1 class="page-title">Cá nhân</h1>';
   const signOut = `<button class="button outline account-sign-out" type="button"
     data-action="sign-out" ${signingOut ? 'disabled aria-busy="true"' : ''}>
     ${signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-  </button>`;
+  </button>${signOutError ? `<p class="form-error" role="alert">${escapeHtml(signOutError)}</p>` : ''}`;
 
   if (!profile) {
     return `${heading}<section class="card account-state">
