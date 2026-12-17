@@ -17,7 +17,7 @@ function sampleJpeg(width = 64, height = 48, metadata = 'Exif\0\0GPS_RECIPE_ONLY
   return Uint8Array.from([0xff,0xd8,0xff,0xe1,(tag.length+2)>>8,(tag.length+2)&255,...tag,...source.subarray(2)]);
 }
 
-function testHarness() {
+function testHarness(mode: 'normal' | 'discarded' | 'lost' = 'normal') {
   const calls: Array<{ pathname: string; method: string }> = [];
   const required = { p_invitation: invitation };
   let saved: { id: string; photo: boolean } | undefined;
@@ -46,10 +46,18 @@ function testHarness() {
         assert.equal(fields.p_actor,owner);
         assert.equal(headers.get('Authorization'),'Bearer fake-service');
         assert.ok(stored);
+        if (mode==='discarded') return Response.json({owner,discarded:true});
         saved={id:'1',photo:true};
+        if (mode==='lost') throw new TypeError('Connection lost after commit');
         return Response.json({owner,message:saved});
       }
       assert.equal(headers.get('Authorization'),'Bearer fake-service');
+      if (request.method==='DELETE') {
+        assert.equal(pathname,'/storage/v1/object/lamthem-chat-photos');
+        assert.deepEqual(await request.json(),{prefixes:[photoPath]});
+        stored=undefined;
+        return Response.json([]);
+      }
       assert.ok(pathname.endsWith(photoPath));
       if (request.method==='POST') {
         assert.equal(headers.get('x-upsert'),'false');
@@ -105,4 +113,20 @@ Deno.test('formulaire, JPEG invalide, dimensions, volume, origine ou participant
   assert.equal(qa.calls.filter(c=>c.pathname.startsWith('/storage/')).length,0);
   const withoutSession=await qa.handler(new Request('https://sandbox.invalid/chat',{method:'POST',body:'{}'}));
   assert.equal(withoutSession.status,401);
+});
+
+Deno.test('seul le transfert abandonné est retiré, un reçu perdu conserve la photo publiée', async () => {
+  const photo = sampleJpeg();
+  const discarded = testHarness('discarded');
+  const closed = await discarded.upload(photo);
+  assert.equal(closed.status,409);
+  assert.equal((await closed.json()).error,'LAMTHEM_CHAT_CLOSED');
+  assert.equal(discarded.stored(),undefined);
+  assert.equal(discarded.calls.filter(call=>call.method==='DELETE').length,1);
+
+  const lost = testHarness('lost');
+  assert.equal((await lost.upload(photo)).status,503);
+  assert.ok(lost.stored());
+  assert.equal((await (await lost.upload(photo)).json()).message.id,'1');
+  assert.equal(lost.calls.filter(call=>call.method==='DELETE').length,0);
 });

@@ -171,9 +171,12 @@ export async function verifyPrivateChat({ db, open }) {
   assert.equal((await history(two,b)).messages.filter(x=>x.collective).length,1);
   await assert.rejects(post(two,b,randomUUID(),'Non autorisé'),/LAMTHEM_CHAT_CLOSED/);
   await assert.rejects(rpc(two,'chat_photo_prepare',[b,randomUUID(),digest]),/LAMTHEM_CHAT_CLOSED/);
-  await assert.rejects(publish(two,b,stagedKey),/LAMTHEM_CHAT_CLOSED/);
+  assert.deepEqual(await publish(two,b,stagedKey),{owner:two,discarded:true});
+  assert.deepEqual(await publish(two,b,stagedKey),{owner:two,discarded:true});
+  assert.equal((await db.query('select discarded from lamthem.chat_photo_uploads where invitation_id=$1 and client_key=$2',
+    [b,stagedKey])).rows[0].discarded,true);
   assert.equal((await db.query('select count(*)::int n from lamthem.chat_messages where photo_path=$1',[staged.path])).rows[0].n,0);
-  report('Q — annulation réelle, historique conservé, écritures refusées');
+  report('Q — annulation réelle, historique conservé, transfert anticipé abandonné de manière idempotente');
 
   assert.equal((await broadcast(randomUUID(),'Lời dặn mới',before.audience)).status,'changed');
   const next = await broadcast();

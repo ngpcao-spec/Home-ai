@@ -60,6 +60,7 @@ create table lamthem.chat_photo_uploads (
   sender_id uuid,
   client_key uuid,
   digest text not null check (digest ~ '^[a-f0-9]{64}$'),
+  discarded boolean not null default false,
   created_at timestamptz not null default clock_timestamp(),
   primary key (invitation_id,sender_id,client_key)
 );
@@ -322,7 +323,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   actor uuid := lamthem.recruitment_actor(p_owner);
   message lamthem.chat_messages%rowtype;
-  original_digest text;
+  upload lamthem.chat_photo_uploads%rowtype;
 begin
   if p_key is null or p_digest is null or p_digest !~ '^[a-f0-9]{64}$' then
     raise exception 'LAMTHEM_CHAT_PHOTO_INVALID' using errcode='22023';
@@ -339,8 +340,8 @@ begin
   perform lamthem.chat_require_open(p_invitation);
   insert into lamthem.chat_photo_uploads(invitation_id,sender_id,client_key,digest) values(p_invitation,actor,p_key,p_digest)
     on conflict do nothing;
-  select digest into original_digest from lamthem.chat_photo_uploads where invitation_id=p_invitation and sender_id=actor and client_key=p_key;
-  if original_digest is distinct from p_digest then
+  select * into upload from lamthem.chat_photo_uploads where invitation_id=p_invitation and sender_id=actor and client_key=p_key;
+  if upload.digest is distinct from p_digest or upload.discarded then
     raise exception 'LAMTHEM_CHAT_KEY_CONFLICT' using errcode='22023';
   end if;
 
@@ -353,6 +354,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   path text := lamthem.chat_photo_path(p_actor,p_invitation,p_key);
   message lamthem.chat_messages%rowtype;
+  upload lamthem.chat_photo_uploads%rowtype;
+  close_reason text;
 begin
   perform lamthem.chat_member_lock(p_actor,p_invitation);
   select * into message from lamthem.chat_messages where invitation_id=p_invitation and sender_id=p_actor and client_key=p_key;
@@ -361,11 +364,22 @@ begin
       raise exception 'LAMTHEM_CHAT_KEY_CONFLICT' using errcode='22023';
     end if;
   else
-    perform lamthem.chat_require_open(p_invitation);
-    if not exists(select from lamthem.chat_photo_uploads
-      where invitation_id=p_invitation and sender_id=p_actor and client_key=p_key and digest=p_digest)
-      or not exists(select from storage.objects o where o.bucket_id='lamthem-chat-photos' and o.name=path
-        and o.metadata->>'mimetype'='image/jpeg') then
+    select * into upload from lamthem.chat_photo_uploads
+      where invitation_id=p_invitation and sender_id=p_actor and client_key=p_key and digest=p_digest;
+    if not found then raise exception 'LAMTHEM_CHAT_PHOTO_MISSING' using errcode='22023'; end if;
+
+    select reason into close_reason from lamthem.chat_status(p_invitation,clock_timestamp());
+    if upload.discarded or close_reason in ('cancelled','expired') then
+      -- A discarded key can never publish, including when a concurrent upload still holds its ticket.
+      update lamthem.chat_photo_uploads set discarded=true
+        where invitation_id=p_invitation and sender_id=p_actor and client_key=p_key and not discarded;
+      return jsonb_build_object('owner',p_actor,'discarded',true);
+    end if;
+    if close_reason is distinct from 'open' then
+      raise exception 'LAMTHEM_CHAT_CLOSED' using errcode='P0001';
+    end if;
+    if not exists(select from storage.objects o where o.bucket_id='lamthem-chat-photos' and o.name=path
+      and o.metadata->>'mimetype'='image/jpeg') then
       raise exception 'LAMTHEM_CHAT_PHOTO_MISSING' using errcode='22023';
     end if;
 

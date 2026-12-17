@@ -112,7 +112,17 @@ export function createChatPhotoHandler({ jpeg, url, anonKey, serviceKey, allowed
         throw new PhotoError('PHOTO_UNAVAILABLE', 503);
       }
     }
-    return rpc('lamthem_chat_photo_publish', { p_actor: owner, ...common });
+    const result = await rpc('lamthem_chat_photo_publish', { p_actor: owner, ...common });
+    if (result.owner !== owner) throw new PhotoError('PHOTO_UNAVAILABLE', 503);
+    if (result.discarded === true) {
+      // Only a committed, permanently discarded upload may be removed. A lost response may hide a published message.
+      await call('/storage/v1/object/' + BUCKET, {
+        method: 'DELETE', headers: { ...serviceHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefixes: [path] }),
+      }).catch(() => {});
+      throw new PhotoError('LAMTHEM_CHAT_CLOSED', 409);
+    }
+    return result;
   }
 
   async function download(request, authorization, headers) {
