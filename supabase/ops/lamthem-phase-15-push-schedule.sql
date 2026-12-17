@@ -1,29 +1,21 @@
--- Preparation only. Run separately after authorizing the pilot.
--- Create Vault entries lamthem_push_dispatch_key and lamthem_push_project_url first.
--- The dispatch key is purpose-specific and does not grant access to Auth, SQL or Storage.
+-- Run only after the controlled Web Push pilot has been validated for activation.
 begin;
-create or replace function lamthem.push_wake()
-returns bigint language plpgsql security definer set search_path = '' as $$
+do $$
 declare
-  dispatch_key text;
-  project_url text;
+  existing record;
 begin
-  if not exists (select from lamthem.push_settings where singleton and enabled)
-    or not exists (select from lamthem.push_deliveries where status in ('pending','leased') and next_at<=statement_timestamp()) then
-    return null;
+  if not exists (select from lamthem.push_settings where singleton and enabled and public_key is not null)
+    or (select count(*) from lamthem.push_pilot_accounts)<>2 then
+    raise exception 'LAMTHEM_PUSH_PILOT_INCOMPLETE';
   end if;
-  select decrypted_secret into dispatch_key from vault.decrypted_secrets where name='lamthem_push_dispatch_key';
-  select decrypted_secret into project_url from vault.decrypted_secrets where name='lamthem_push_project_url';
-  if not coalesce(dispatch_key ~ '^[a-f0-9]{64}$',false)
-    or not coalesce(project_url ~ '^https://[a-z0-9]{20}\.supabase\.co$',false) then
-    return null;
+  select jobid,schedule,command,active into existing from cron.job where jobname='lamthem_web_push';
+  if not found then
+    perform cron.schedule('lamthem_web_push','20 seconds','select lamthem.push_wake()');
+  elsif existing.schedule<>'20 seconds' or existing.command<>'select lamthem.push_wake()' then
+    raise exception 'LAMTHEM_PUSH_EXISTING_CRON_MISMATCH';
+  elsif not existing.active then
+    perform cron.alter_job(existing.jobid::bigint,active=>true);
   end if;
-  -- Retain the dedicated credential inside this project. No dynamic endpoint input.
-  return net.http_post(url=>project_url||'/functions/v1/lamthem-web-push',
-    headers=>jsonb_build_object('Content-Type','application/json','x-lamthem-push-key',dispatch_key),
-    body=>'{}'::jsonb,timeout_milliseconds=>45000);
 end;
 $$;
-revoke all on function lamthem.push_wake() from public,anon,authenticated,service_role;
-select cron.schedule('lamthem_web_push','20 seconds','select lamthem.push_wake()');
 commit;

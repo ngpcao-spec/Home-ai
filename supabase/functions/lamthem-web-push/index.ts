@@ -1,34 +1,21 @@
-import { createECDH, timingSafeEqual } from 'node:crypto';
 import webpush from 'npm:web-push@3.6.7';
 import { createPushSender } from './sender.js';
+import { generateVapidPair, validateVapidPair } from './vapid.js';
 
-const secret = Deno.env.get('LAMTHEM_PUSH_DISPATCH_KEY') ?? '';
 const url = Deno.env.get('SUPABASE_URL');
 const role = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-const vapidDetails = {
-  subject: Deno.env.get('LAMTHEM_PUSH_VAPID_SUBJECT') ?? '',
-  publicKey: Deno.env.get('LAMTHEM_PUSH_VAPID_PUBLIC_KEY') ?? '',
-  privateKey: Deno.env.get('LAMTHEM_PUSH_VAPID_PRIVATE_KEY') ?? '',
-};
-const encoder = new TextEncoder();
-function authorized(request: Request) {
-  const supplied = encoder.encode(request.headers.get('x-lamthem-push-key') ?? '');
-  const expected = encoder.encode(secret);
-  return expected.length >= 43 && supplied.length === expected.length && timingSafeEqual(supplied, expected);
-}
+const subject = 'https://ngpcao-spec.github.io/Home-ai/lamthem/';
+type Vapid = { subject: string; publicKey: string; privateKey: string };
+let cached: { key: string; sender: ReturnType<typeof createPushSender> } | undefined;
 
-function configured() {
-  try {
-    // http_ece has an opt-in crypto debug logger. Never send if it is enabled.
-    if (Deno.env.get('ECE_KEYLOG') === '1') return false;
-    const ecdh = createECDH('prime256v1');
-    ecdh.setPrivateKey(vapidDetails.privateKey, 'base64url');
-    if (ecdh.getPublicKey('base64url') !== vapidDetails.publicKey) return false;
-    webpush.setVapidDetails(vapidDetails.subject, vapidDetails.publicKey, vapidDetails.privateKey);
-    return !!url && !!role;
-  } catch {
-    return false;
-  }
+async function senderFor(publicKey: string, privateKey: string) {
+  if (cached?.key === publicKey) return cached.sender;
+  await validateVapidPair(publicKey, privateKey);
+  const vapidDetails: Vapid = { subject, publicKey, privateKey };
+  webpush.setVapidDetails(subject, publicKey, privateKey);
+  const sender = createPushSender({ webpush, vapidDetails });
+  cached = { key: publicKey, sender };
+  return sender;
 }
 
 async function rpc(name: string, body: unknown) {
@@ -37,26 +24,57 @@ async function rpc(name: string, body: unknown) {
     body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error('PUSH_DB');
+    const failure = await response.json().catch(() => null);
+    const code = typeof failure?.code === 'string' && /^[A-Z0-9]{5,8}$/.test(failure.code) ? failure.code : 'UNKNOWN';
+    throw new Error('PUSH_DB_' + response.status + '_' + code);
   }
   return response.json();
 }
 
-const ready = configured();
-const sender = createPushSender({ webpush, vapidDetails });
 Deno.serve(async request => {
   const respond = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
   if (request.method !== 'POST') return respond(405, { error: 'METHOD_NOT_ALLOWED' });
-  if (!authorized(request)) return respond(401, { error: 'UNAUTHORIZED' });
-  if (!ready) return respond(503, { error: 'PUSH_CONFIGURATION' });
+  const ticket = request.headers.get('x-lamthem-push-ticket') ?? '';
+  const signature = request.headers.get('x-lamthem-push-signature') ?? '';
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ticket) || !/^[a-f0-9]{64}$/.test(signature)) {
+    return respond(401, { error: 'UNAUTHORIZED' });
+  }
+  if (!url || !role || Deno.env.get('ECE_KEYLOG') === '1') return respond(503, { error: 'PUSH_CONFIGURATION' });
+  let stage = 'ticket';
   try {
-    const batch = await rpc('lamthem_push_claim', { p_public_key: vapidDetails.publicKey, p_limit: 50 });
+    const runtime = await rpc('lamthem_push_runtime', { p_ticket: ticket, p_signature: signature });
+    if (!runtime) return respond(401, { error: 'UNAUTHORIZED' });
+    if (runtime.purpose === 'bootstrap') {
+      if (runtime.privateKey || runtime.publicKey) {
+        stage = 'verify';
+        await senderFor(runtime.publicKey, runtime.privateKey);
+        return respond(200, { configured: true, reused: true });
+      }
+      stage = 'generate';
+      const pair = await generateVapidPair();
+      stage = 'verify';
+      await senderFor(pair.publicKey, pair.privateKey);
+      stage = 'store';
+      const stored = await rpc('lamthem_push_store_vapid', { p_public: pair.publicKey, p_private: pair.privateKey });
+      return respond(stored ? 200 : 409, { configured: stored });
+    }
+    if (!runtime.publicKey || !runtime.privateKey) return respond(503, { error: 'PUSH_CONFIGURATION' });
+    stage = 'verify';
+    const sender = await senderFor(runtime.publicKey, runtime.privateKey);
+    if (runtime.purpose === 'probe') return respond(200, { configured: true, processed: 0 });
+    if (runtime.purpose !== 'dispatch') return respond(401, { error: 'UNAUTHORIZED' });
+    stage = 'claim';
+    const batch = await rpc('lamthem_push_claim', { p_public_key: runtime.publicKey, p_limit: 50 });
     if (!Array.isArray(batch) || batch.length > 50) throw new Error('PUSH_BATCH');
+    stage = 'send';
     const results = await sender.run(batch);
+    stage = 'finish';
     const finished = results.length ? await rpc('lamthem_push_finish', { p_results: results }) : 0;
     return respond(200, { processed: finished });
-  } catch {
-    return respond(503, { error: 'PUSH_TEMPORARY_FAILURE' });
+  } catch (error) {
+    // Never include exception contents or request data in gateway logs.
+    const code = error instanceof Error && /^PUSH_DB_[0-9]{3}_[A-Z0-9]{5,8}$/.test(error.message)
+      ? error.message : 'PUSH_TEMPORARY_FAILURE';
+    return respond(503, { error: code, stage });
   }
 });

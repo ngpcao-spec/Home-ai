@@ -59,6 +59,7 @@ function frontend({ permission = 'granted', response = 'granted', apple = false,
   const state = { installation:null,active:null,pending:null,retired:[],seen:{} };
   const remote = new Map();
   const calls = [];
+  const pilot = { enabled:true };
   let permissions = 0;
   let currentSubscription = null;
   const manager = {
@@ -88,7 +89,7 @@ function frontend({ permission = 'granted', response = 'granted', apple = false,
   };
   const client = { async rpc(name,args) {
     calls.push([name,args]);
-    if (name === 'lamthem_push_devices') return {data:{key:sampleKey,devices:[...remote.values()]}};
+    if (name === 'lamthem_push_devices') return {data:{key:pilot.enabled ? sampleKey : null,devices:[...remote.values()]}};
     if (name === 'lamthem_push_enroll') {
       remote.set(args.p_binding,{binding:args.p_binding,label:args.p_label,enrolled_at:new Date().toISOString()});
       return {data:args.p_binding};
@@ -96,9 +97,27 @@ function frontend({ permission = 'granted', response = 'granted', apple = false,
     if (name === 'lamthem_push_revoke') { remote.delete(args.p_binding); return {data:null}; }
     throw new Error(name);
   } };
-  return { state, env, remote, calls, permissionCalls:()=>permissions, app:createLamThemPush({client,env,changed:()=>{},
+  return { state, env, remote, calls, pilot, permissionCalls:()=>permissions, app:createLamThemPush({client,env,changed:()=>{},
     stateStore:async change=>{change?.(state);return structuredClone(state);}}) };
 }
+
+test('a pilot pause preserves the local subscription and resumes it with the same binding', async () => {
+  const fixture = frontend();
+  await fixture.app.account('worker');
+  await fixture.app.inspect();
+  await fixture.app.enable();
+  const binding = fixture.state.active.binding;
+  fixture.pilot.enabled = false;
+  await fixture.app.inspect();
+  assert.equal(fixture.app.state().status, 'paused');
+  assert.equal(fixture.state.active.binding, binding);
+  assert.ok(fixture.remote.has(binding));
+  assert.equal(fixture.calls.filter(([name]) => name === 'lamthem_push_revoke').length, 0);
+  fixture.pilot.enabled = true;
+  await fixture.app.inspect();
+  assert.equal(fixture.app.state().status, 'on');
+  assert.equal(fixture.state.active.binding, binding);
+});
 
 test('opt-in, refusal, iOS installation and unsupported systems preserve the internal experience', async () => {
   for (const [options, expected] of [[{apple:true,installed:false},'install'],[{compatible:false},'unsupported']]) {

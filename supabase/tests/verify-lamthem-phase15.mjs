@@ -44,6 +44,9 @@ export async function verifyWebPush({db,open}) {
     await assert.rejects(()=>devices(db,null),{code:'42501'});
     await assert.rejects(()=>devices(db,{id:worker.id,session:randomUUID()}),{code:'42501'});
     await db.query('update lamthem.push_settings set enabled=true,public_key=$1',[key]);
+    assert.deepEqual(await devices(db,worker),{key:null,devices:[]});
+    await assert.rejects(()=>enroll(db,worker,first),{code:'42501'});
+    await db.query('insert into lamthem.push_pilot_accounts values($1,1),($2,2)',[worker.id,requester.id]);
     await assert.rejects(()=>enroll(db,worker,{...first,endpoint:'https://127.0.0.1/push-fixture'}),{code:'22023'});
     assert.equal(await enroll(db,worker,first),first.binding);
     assert.equal(await enroll(db,worker,first),first.binding);
@@ -52,7 +55,8 @@ export async function verifyWebPush({db,open}) {
     assert.equal((await devices(db,worker)).devices.length,2);
     assert.equal((await devices(db,other,first.binding)).devices.length,0);
     assert.equal((await devices(db,worker)).devices.length,2);
-    await assert.rejects(()=>enroll(db,other,{...makeDevice(),endpoint:first.endpoint}),{code:'23505'});
+    await assert.rejects(()=>enroll(db,other,makeDevice()),{code:'42501'});
+    await assert.rejects(()=>enroll(db,requester,{...makeDevice(),endpoint:first.endpoint}),{code:'23505'});
     await assert.rejects(()=>contact(db,worker,'select endpoint from lamthem.push_devices'),{code:'42501'});
     await assert.rejects(()=>rpc(db,worker,'lamthem_push_claim',[key,50]),{code:'42501'});
   });
@@ -151,6 +155,13 @@ export async function verifyWebPush({db,open}) {
     const fixture=await future(-20);
     await db.query('insert into lamthem.payment_recipe_jobs(job_id) values($1)',[fixture.job]);
     await event(db,worker.id,fixture.ids[0],'accepted');
+    assert.equal((await claim(db)).length,0);
+    await db.query('insert into lamthem.push_pilot_trials(job_id) values($1)',[fixture.job]);
+    await messages(db,fixture.ids[0],worker.id,1);
+    const pilotMessages=await claim(db);
+    assert.deepEqual(pilotMessages.map(row=>row.kind),['message']);
+    await finish(db,pilotMessages);
+    await publishReminders(fixture.ids[0],fixture.job);
     assert.equal((await claim(db)).length,0);
   });
   await check('410, révocation hors ligne et administration isolée',async()=>{

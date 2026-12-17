@@ -51,7 +51,7 @@ export function createPushSender({ webpush, vapidDetails, fetchImpl = fetch, clo
         body: details.body, redirect: 'error', signal: AbortSignal.timeout(5000) });
       const retryAfter = response.headers.get('Retry-After');
       await response.body?.cancel().catch(() => {});
-      if (response.ok) return result('accepted', 'accepted');
+      if (response.ok) return result('accepted', 'http_' + response.status);
       if ([404, 410].includes(response.status)) return result('invalid', 'http_' + response.status);
       if ([408, 429].includes(response.status) || response.status >= 500) {
         const delay = delayFor(item.attempt, retryAfter, clock());

@@ -117,9 +117,11 @@ export function createLamThemPush({ client, changed, env = globalThis, stateStor
         if (marker !== generation) return;
       }
       const devices = remote?.devices ?? [];
-      const currentOn = active && subscription?.endpoint === active.endpoint
-        && devices.some(d => d.binding === active.binding) && key && sameKey(subscription, key)
-        && env.Notification.permission === 'granted';
+      const bound = active && subscription?.endpoint === active.endpoint
+        && devices.some(d => d.binding === active.binding) && env.Notification.permission === 'granted';
+      // An operator pause hides the key. Keep a known subscription for resumption.
+      if (bound && !key) { set('paused', devices, active.binding); return; }
+      const currentOn = bound && key && sameKey(subscription, key);
       if (active && !currentOn) await disable(owner);
       set(!key ? 'unavailable' : env.Notification.permission === 'denied' ? 'denied'
         : currentOn ? 'on' : 'off', devices.filter(d => !active || currentOn || d.binding !== active.binding),

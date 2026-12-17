@@ -10,6 +10,36 @@ create table lamthem.push_settings (
 );
 insert into lamthem.push_settings default values;
 
+create table lamthem.push_pilot_accounts (
+  user_id uuid primary key references lamthem.profiles(user_id) on delete cascade,
+  slot smallint not null unique check (slot in (1,2))
+);
+
+-- Only explicitly registered pilot fixtures may bypass recipe suppression, and
+-- only for the invitation/chat exercises. Historic reminders still stay silent.
+create table lamthem.push_pilot_trials (
+  job_id uuid primary key references lamthem.jobs(id) on delete cascade
+);
+
+create table lamthem.push_dispatch_tickets (
+  id uuid primary key default gen_random_uuid(),
+  purpose text not null check (purpose in ('bootstrap','probe','dispatch')),
+  expires_at timestamptz not null
+);
+
+create function lamthem.push_job_allowed(p_job uuid,p_kind text,p_requester uuid,p_worker uuid)
+returns boolean language sql stable set search_path = '' as $$
+  select (
+    not exists(select from lamthem.payment_recipe_jobs where job_id=p_job)
+    and not exists(select from lamthem.review_recipe_jobs where job_id=p_job)
+  ) or (
+    p_kind in ('received','accepted','worker_accepted','filled','message')
+    and p_requester<>p_worker
+    and exists (select from lamthem.push_pilot_trials where job_id=p_job)
+    and (select count(*) from lamthem.push_pilot_accounts where user_id in (p_requester,p_worker))=2
+  );
+$$;
+
 -- Deliberately narrower than an arbitrary HTTPS URL. Keep the Edge check in sync.
 create function lamthem.push_endpoint_allowed(p_url text)
 returns boolean language sql immutable strict set search_path = '' as $$
@@ -53,6 +83,7 @@ create table lamthem.push_deliveries (
   status text not null default 'pending' check (status in ('pending','leased','accepted','failed','obsolete')),
   lease uuid,
   attempts smallint not null default 0 check (attempts between 0 and 3),
+  attempted_at timestamptz,
   finished_at timestamptz,
   result_code text check (char_length(result_code) <= 24),
   provider_ms integer check (provider_ms between 0 and 60000),
@@ -63,6 +94,15 @@ create table lamthem.push_deliveries (
 );
 create index lamthem_push_due on lamthem.push_deliveries(next_at,id) where status in ('pending','leased');
 create index lamthem_push_metrics_date on lamthem.push_deliveries(occurred_at);
+
+alter table lamthem.push_pilot_accounts enable row level security;
+alter table lamthem.push_pilot_accounts force row level security;
+alter table lamthem.push_pilot_trials enable row level security;
+alter table lamthem.push_pilot_trials force row level security;
+alter table lamthem.push_dispatch_tickets enable row level security;
+alter table lamthem.push_dispatch_tickets force row level security;
+revoke all on lamthem.push_pilot_accounts,lamthem.push_pilot_trials,lamthem.push_dispatch_tickets
+  from public,anon,authenticated,service_role;
 
 alter table lamthem.push_settings enable row level security;
 alter table lamthem.push_settings force row level security;
@@ -101,7 +141,7 @@ begin
     perform lamthem.push_disable(d.binding,'revoked') from lamthem.push_devices d
     where d.binding=p_remove and d.owner=actor and d.disabled_at is null;
   end if;
-  return (select jsonb_build_object('key',case when cfg.enabled then cfg.public_key end,
+  return (select jsonb_build_object('key',case when cfg.enabled and exists(select from lamthem.push_pilot_accounts where user_id=actor) then cfg.public_key end,
     'devices',coalesce((
       select jsonb_agg(jsonb_build_object('binding',d.binding,'label',d.label,'enrolled_at',d.enrolled_at)
         order by d.enrolled_at,d.binding) from lamthem.push_devices d join auth.sessions s on s.id=d.session_id
@@ -125,6 +165,9 @@ begin
     or (p_expires is not null and p_expires<=statement_timestamp())
     or not exists (select from lamthem.push_settings where singleton and enabled and public_key=p_public_key) then
     raise exception 'LAMTHEM_PUSH_CONFIGURATION' using errcode='22023';
+  end if;
+  if not exists(select from lamthem.push_pilot_accounts where user_id=actor) then
+    raise exception 'LAMTHEM_PUSH_PILOT_ONLY' using errcode='42501';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('lamthem-push:'||actor,0));
   if exists(select from lamthem.push_devices where binding=p_binding and owner=actor and session_id=sid
@@ -164,11 +207,12 @@ returns void language sql set search_path = '' as $$
   select d.binding,p_invitation,p_kind,p_source,p_last_message,p_at,p_until,p_not_before
   from lamthem.push_devices d join lamthem.push_settings cfg on cfg.singleton and cfg.enabled
     and d.public_key=cfg.public_key
+  join lamthem.push_pilot_accounts pilot on pilot.user_id=d.owner
   where d.owner=p_recipient and d.disabled_at is null and d.enrolled_at<=p_at
     and (d.expires_at is null or d.expires_at>p_not_before) and p_until>greatest(p_at,p_not_before)
-    and not exists (select from lamthem.invitations i
-      where i.id=p_invitation and (exists(select from lamthem.payment_recipe_jobs t where t.job_id=i.job_id)
-        or exists(select from lamthem.review_recipe_jobs t where t.job_id=i.job_id)))
+    and exists (select from lamthem.invitations i join lamthem.jobs j on j.id=i.job_id
+      where i.id=p_invitation and p_recipient in (i.worker_id,j.requester_id)
+        and lamthem.push_job_allowed(j.id,p_kind,j.requester_id,i.worker_id))
   on conflict(binding,invitation_id,kind,source_id) do update
     set next_at=least(lamthem.push_deliveries.next_at,excluded.next_at),
         valid_until=excluded.valid_until,last_message_id=greatest(lamthem.push_deliveries.last_message_id,excluded.last_message_id)
@@ -272,8 +316,8 @@ returns boolean language sql stable set search_path = '' as $$
     from lamthem.invitations i join lamthem.jobs j on j.id=i.job_id
       left join lamthem.recruitment_assignments a on a.invitation_id=i.id
     where i.id=p_delivery.invitation_id and p_device.owner in (i.worker_id,j.requester_id)
-      and not exists(select from lamthem.payment_recipe_jobs t where t.job_id=j.id)
-      and not exists(select from lamthem.review_recipe_jobs t where t.job_id=j.id)
+      and exists(select from lamthem.push_pilot_accounts where user_id=p_device.owner)
+      and lamthem.push_job_allowed(j.id,p_delivery.kind,j.requester_id,i.worker_id)
   ),false);
 $$;
 
@@ -299,6 +343,7 @@ returns jsonb language sql security definer set search_path = '' as $$
       lease=case when c.live then gen_random_uuid() end,
       next_at=statement_timestamp()+interval '90 seconds',
       attempts=y.attempts+c.live::int,
+      attempted_at=case when c.live then statement_timestamp() else y.attempted_at end,
       finished_at=case when not c.live then statement_timestamp() end,
       result_code=case when not c.live then case when y.attempts=3 then 'lease_expired' else 'stale' end end
     from checked c where y.id=c.id returning y.*
@@ -354,6 +399,7 @@ begin
   from lamthem.push_deliveries y join lamthem.push_devices d on d.binding=y.binding
   join lamthem.invitations i on i.id=y.invitation_id join lamthem.jobs j on j.id=i.job_id
   where y.id=p_ref and y.attempts>0 and d.owner=actor and actor in (i.worker_id,j.requester_id)
+    and exists(select from lamthem.push_pilot_accounts where user_id=actor)
     and y.occurred_at>statement_timestamp()-interval '7 days';
   if destination is not null then
     update lamthem.push_deliveries set opened_at=statement_timestamp() where id=p_ref and opened_at is null;
@@ -373,6 +419,7 @@ begin
     'enabled',(select enabled from lamthem.push_settings where singleton),
     'active',(select count(*) from lamthem.push_devices d join auth.sessions s on s.id=d.session_id and s.user_id=d.owner and (s.not_after is null or s.not_after>statement_timestamp())
       join lamthem.push_settings c on c.singleton and c.public_key=d.public_key
+      join lamthem.push_pilot_accounts pilot on pilot.user_id=d.owner
       where d.disabled_at is null and (d.expires_at is null or d.expires_at>statement_timestamp())),
     'attempts',coalesce(sum(attempts),0),'attempted_deliveries',count(*) filter(where attempts>0),
     'accepted',count(*) filter(where status='accepted'),'failed',count(*) filter(where status='failed'),
@@ -387,7 +434,7 @@ begin
 end;
 $$;
 
-revoke all on function lamthem.push_endpoint_allowed(text),lamthem.push_session(uuid),lamthem.push_disable(uuid,text),
+revoke all on function lamthem.push_job_allowed(uuid,text,uuid,uuid),lamthem.push_endpoint_allowed(text),lamthem.push_session(uuid),lamthem.push_disable(uuid,text),
   lamthem.push_enqueue(uuid,uuid,text,bigint,timestamptz,timestamptz,timestamptz,bigint),lamthem.push_from_event(),
   lamthem.push_relevant(lamthem.push_deliveries,lamthem.push_devices,timestamptz)
   from public,anon,authenticated,service_role;
@@ -398,5 +445,86 @@ grant execute on function public.lamthem_push_devices(uuid),public.lamthem_push_
   public.lamthem_push_open(uuid),public.lamthem_push_admin(date,date) to authenticated;
 grant execute on function public.lamthem_push_revoke(uuid,uuid) to anon,authenticated;
 grant execute on function public.lamthem_push_claim(text,integer),public.lamthem_push_finish(jsonb) to service_role;
+
+-- The network queue contains a one-use signature, never a reusable credential.
+create function public.lamthem_push_runtime(p_ticket uuid,p_signature text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  secret text;
+  mode text;
+  private_key text;
+  public_key text;
+begin
+  if p_ticket is null or p_signature is null or p_signature !~ '^[a-f0-9]{64}$' then return null; end if;
+  if not exists(select from lamthem.push_dispatch_tickets where id=p_ticket and expires_at>clock_timestamp()) then return null; end if;
+  select decrypted_secret into secret from vault.decrypted_secrets where name='lamthem_push_dispatch_key';
+  if secret is null or secret !~ '^[a-f0-9]{64}$'
+    or extensions.digest(decode(p_signature,'hex'),'sha256') <> extensions.digest(
+      extensions.hmac(convert_to('lamthem-web-push/v1/'||p_ticket::text,'UTF8'),decode(secret,'hex'),'sha256'),'sha256') then
+    return null;
+  end if;
+  delete from lamthem.push_dispatch_tickets where id=p_ticket and expires_at>clock_timestamp() returning purpose into mode;
+  if mode is null then return null; end if;
+  select s.public_key into public_key from lamthem.push_settings s where singleton;
+  select decrypted_secret into private_key from vault.decrypted_secrets where name='lamthem_push_vapid_private';
+  return jsonb_build_object('purpose',mode,'publicKey',public_key,'privateKey',private_key);
+end;
+$$;
+
+create function public.lamthem_push_store_vapid(p_public text,p_private text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if p_public is null or p_private is null or p_public !~ '^B[A-Za-z0-9_-]{86}$'
+    or p_private !~ '^[A-Za-z0-9_-]{43}$' then
+    raise exception 'LAMTHEM_PUSH_INVALID_KEYS';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('lamthem-push-vapid',0));
+  if exists(select from vault.secrets where name='lamthem_push_vapid_private')
+    or exists(select from lamthem.push_settings where singleton and public_key is not null) then
+    return false;
+  end if;
+  perform vault.create_secret(p_private,'lamthem_push_vapid_private','Lam Them phase 15, private VAPID');
+  update lamthem.push_settings set public_key=p_public where singleton;
+  return true;
+end;
+$$;
+revoke all on function public.lamthem_push_runtime(uuid,text),public.lamthem_push_store_vapid(text,text)
+  from public,anon,authenticated,service_role;
+grant execute on function public.lamthem_push_runtime(uuid,text),public.lamthem_push_store_vapid(text,text) to service_role;
+
+create or replace function lamthem.push_submit(purpose text)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare
+  dispatch_key text;
+  project_url text;
+  ticket uuid;
+  signature text;
+begin
+  if purpose is null or purpose not in ('bootstrap','probe','dispatch') then return null; end if;
+  if purpose='dispatch' and (
+    not exists (select from lamthem.push_settings where singleton and enabled)
+    or not exists (select from lamthem.push_deliveries where status in ('pending','leased') and next_at<=statement_timestamp())
+  ) then return null; end if;
+  select decrypted_secret into dispatch_key from vault.decrypted_secrets where name='lamthem_push_dispatch_key';
+  select decrypted_secret into project_url from vault.decrypted_secrets where name='lamthem_push_project_url';
+  if not coalesce(dispatch_key ~ '^[a-f0-9]{64}$',false)
+    or not coalesce(project_url ~ '^https://[a-z0-9]{20}\.supabase\.co$',false) then
+    return null;
+  end if;
+  delete from lamthem.push_dispatch_tickets where expires_at<=statement_timestamp();
+  insert into lamthem.push_dispatch_tickets(purpose,expires_at)
+  values(purpose,statement_timestamp()+interval '90 seconds') returning id into ticket;
+  signature := encode(extensions.hmac(convert_to('lamthem-web-push/v1/'||ticket::text,'UTF8'),decode(dispatch_key,'hex'),'sha256'),'hex');
+  return net.http_post(url=>project_url||'/functions/v1/lamthem-web-push',
+    headers=>jsonb_build_object('Content-Type','application/json',
+      'x-lamthem-push-ticket',ticket::text,'x-lamthem-push-signature',signature),
+    body=>'{}'::jsonb,timeout_milliseconds=>45000);
+end;
+$$;
+create or replace function lamthem.push_wake()
+returns bigint language sql security definer set search_path = '' as $$
+  select lamthem.push_submit('dispatch');
+$$;
+revoke all on function lamthem.push_submit(text),lamthem.push_wake() from public,anon,authenticated,service_role;
 
 commit;

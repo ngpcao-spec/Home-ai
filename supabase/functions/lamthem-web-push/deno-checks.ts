@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import { createECDH, randomBytes } from 'node:crypto';
 import webpush from 'npm:web-push@3.6.7';
 import { createPushSender } from './sender.js';
+import { generateVapidPair, validateVapidPair } from './vapid.js';
 
 Deno.test('Deno encrypts and signs a real Web Push request while HTTP remains isolated', async () => {
   assert.notEqual(Deno.env.get('ECE_KEYLOG'), '1');
-  const vapidDetails = { ...webpush.generateVAPIDKeys(), subject: 'mailto:push-test@example.invalid' };
+  const pair = await generateVapidPair();
+  const alternate = await generateVapidPair();
+  await validateVapidPair(pair.publicKey, pair.privateKey);
+  await assert.rejects(() => validateVapidPair(pair.publicKey, alternate.privateKey));
+  const vapidDetails = { ...pair, subject: 'https://ngpcao-spec.github.io/Home-ai/lamthem/' };
   const endpoint = 'https://web.push.apple.com/isolated-recipe';
   const browserKey = createECDH('prime256v1').generateKeys().toString('base64url');
   const auth = randomBytes(16).toString('base64url');
