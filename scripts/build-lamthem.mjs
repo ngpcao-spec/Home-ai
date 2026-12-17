@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { relative, sep } from 'node:path';
+import { relative, resolve, sep, toNamespacedPath } from 'node:path';
 
 const project = 'eaoefvnpqymngiwiwuff';
 const productionUrl = `https://${project}.supabase.co`;
@@ -51,10 +51,11 @@ export async function buildLamThem(config) {
     return;
   }
 
+  const appPath = toNamespacedPath(resolve('lamthem'));
   await cp('lamthem', root, {
     recursive: true,
     filter: source => {
-      const path = relative('lamthem', source).split(sep).join('/');
+      const path = relative(appPath, toNamespacedPath(resolve(source))).split(sep).join('/');
       return !demoOnly.has(path) && (!path.endsWith('.webp') || path.startsWith('assets/studio-jade/'));
     },
   });
