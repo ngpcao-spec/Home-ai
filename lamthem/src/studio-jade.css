@@ -235,6 +235,15 @@
 .sheet-heading h2 { overflow-wrap: anywhere; font-size: clamp(20px, 5.5vw, 24px); }
 .sheet::backdrop { background: rgb(12 32 29 / 45%); }
 .sheet[open] .sheet-panel { animation: jade-enter var(--jade-enter) var(--jade-ease) both; }
+.sheet .app-nav { display: none; }
+.jade-screen-dialog .sheet-heading {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  padding-inline: var(--jade-2);
+  text-align: center;
+}
+.jade-screen-dialog .sheet-heading h2 { grid-area: 1 / 2; }
+.jade-screen-dialog .sheet-heading button { grid-area: 1 / 1; }
 
 .jade-weekly,
 .jade-schedule-options,
@@ -303,6 +312,7 @@
   font-variant-numeric: tabular-nums;
 }
 
+.jade-custom-slots:not([open]) { padding-block: 0; }
 .jade-custom-slots > summary {
   min-block-size: var(--jade-touch);
   padding-block: 11px;
@@ -432,6 +442,25 @@
   .jade-home-actions .button { gap: var(--jade-1); padding-inline: var(--jade-2); font-size: 14px; }
   .jade-hero h1 { padding-inline-start: var(--jade-3); }
   .jade-slot-preset { line-height: 1.2; }
+}
+
+@media (max-width: 679px) {
+  .sheet.jade-screen-dialog {
+    inset: auto 0 var(--viewport-bottom);
+    max-inline-size: none;
+    block-size: var(--viewport-height);
+    background: var(--jade-mineral);
+  }
+  .jade-screen-dialog::backdrop { background: var(--jade-mineral); }
+  .jade-screen-dialog .sheet-panel {
+    block-size: calc(100% - var(--nav-height) - env(safe-area-inset-bottom, 0px));
+    padding-block-start: env(safe-area-inset-top, 0px);
+    border: 0;
+    border-radius: 0;
+    background: var(--jade-mineral);
+  }
+  .jade-screen-dialog .sheet-body { flex: 1; }
+  .jade-screen-dialog .app-nav:not([hidden]) { display: block; }
 }
 
 @media (min-width: 680px) {

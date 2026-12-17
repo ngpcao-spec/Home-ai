@@ -66,10 +66,12 @@ export async function buildLamThem(config) {
   const moduleNames = (await readdir(`${root}/src`, { recursive: true }))
     .map(name => name.split(sep).join('/')).filter(name => name.endsWith('.js')).sort();
   const modules = await Promise.all(moduleNames.map(name => readFile(`${root}/src/${name}`, 'utf8')));
-  const stylesheets = await Promise.all(['jade-tokens.css', 'styles.css', 'studio-jade.css']
+  const stylesheets = await Promise.all(['styles.css', 'jade-tokens.css', 'studio-jade.css']
     .map(name => readFile(`${root}/src/${name}`, 'utf8')));
   const cacheKey = createHash('sha256').update(JSON.stringify([moduleNames, modules, ...stylesheets])).digest('hex').slice(0, 16);
   const cacheQuery = `?v=${cacheKey}`;
+  // The first CSS rule remains the viewport rule used by the mobile keyboard handler.
+  await writeFile(`${root}/src/styles.css`, stylesheets.join('\n'));
   await Promise.all(moduleNames.map((name, index) => writeFile(`${root}/src/${name}`,
     modules[index].replace(/(\b(?:from\s+|import(?:\s+|\())['"])(\.\.?\/[^'"?\s]+\.js)(['"])/g, `$1$2${cacheQuery}$3`))));
 
@@ -81,9 +83,8 @@ export async function buildLamThem(config) {
     : "'self' blob:";
   await writeFile(index, html
     .replace("connect-src 'none'", `connect-src ${connections}; img-src ${images}`)
-    .replace('./src/jade-tokens.css', `./src/jade-tokens.css${cacheQuery}`)
+    .replace(/^[ \t]*<link rel="stylesheet" href="\.\/src\/(?:jade-tokens|studio-jade)\.css">\r?\n/gm, '')
     .replace('./src/styles.css', `./src/styles.css${cacheQuery}`)
-    .replace('./src/studio-jade.css', `./src/studio-jade.css${cacheQuery}`)
     .replace('<script type="module" src="./src/app.js"></script>',
       `<script defer src="./vendor/supabase.js"></script>\n  <script type="module" src="./src/account-app.js${cacheQuery}"></script>`));
 

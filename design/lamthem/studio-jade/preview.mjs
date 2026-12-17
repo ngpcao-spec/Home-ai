@@ -92,7 +92,9 @@ const routes = {
     remember();
     return { status: state.invited };
   },
-  lamthem_notification_center: () => ({ notifications: persona === 'worker' ? [{ id: 'fixture-1', kind: 'received', invitation_id: invitationId, created_at: today() }] : [] }),
+  lamthem_notification_center: () => ({ notifications: persona === 'worker' ? [
+    { id: 'fixture-1', kind: 'received', invitation: invitationId, activity: 'Hỗ trợ sự kiện', at: today() },
+  ] : [] }),
   lamthem_chat_unread: () => ({ threads: persona === 'requester' && state.messages.length === 3 ? [{ conversation: acceptedId, activity, at: today() }] : [] }),
   lamthem_chat_history: ({ p_after }) => ({ thread: thread(),
     messages: state.messages.filter(message => !p_after || Number(message.id) > Number(p_after)).map(view), more: false }),

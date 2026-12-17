@@ -554,6 +554,11 @@ function showSheet(title, body, surface) {
   sheet.classList.toggle('chat-sheet', surface === 'chat');
   sheetTitle.textContent = title;
   sheetBody.innerHTML = body;
+  const usesScreenNavigation = Boolean(sheetBody.firstElementChild?.matches('.jade-mission, .jade-schedule-editor'));
+  sheet.classList.toggle('jade-screen-dialog', usesScreenNavigation);
+  closeButton.innerHTML = icon(usesScreenNavigation ? 'chevronLeft' : 'close');
+  if (usesScreenNavigation && navigation.parentElement !== sheet) sheet.append(navigation);
+  if (!usesScreenNavigation && navigation.parentElement === sheet) sheet.before(navigation);
   sheetBody.scrollTop = 0;
   if (!sheet.open) sheet.showModal();
   closeButton.focus({ preventScroll: true });
@@ -1074,7 +1079,12 @@ sheet.addEventListener('click', event => {
   if (event.target === sheet) sheet.close();
 });
 sheet.addEventListener('close', () => {
-  if (!sheet.open) clearReviewRoute();
+  if (sheet.open) return;
+  clearReviewRoute();
+  if (navigation.parentElement === sheet) sheet.before(navigation);
+});
+navigation.addEventListener('click', event => {
+  if (navigation.parentElement === sheet && event.target.closest('a[data-screen]')) sheet.close();
 });
 window.addEventListener('hashchange', () => {
   pendingNotification = notificationRoute(location.hash);
