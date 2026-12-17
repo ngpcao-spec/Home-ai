@@ -5,6 +5,7 @@ import {
   AUTH_STORAGE_KEY, SANDBOX_AUTH_STORAGE_KEY, createAuthGateway, makeAuthReturnStore,
   oauthReturnUrl, openLamThemAccount, readOAuthReturn,
 } from '../lamthem/src/services/account-auth.js';
+import { openGoogleWindow, returnGoogleToOpener, takeGoogleWindowReturn } from '../lamthem/src/services/pwa-oauth.js';
 import { createProfileRepository, googleAvatar, normalizeProfileInput } from '../lamthem/src/services/profile-repository.js';
 
 const preview = 'https://preview.example.invalid/Home-ai/lamthem/';
@@ -90,6 +91,32 @@ test('les clients impliquent deux clés Auth différentes et activent la restaur
     assert.equal(config.detectSessionInUrl, false);
     assert.equal(config.autoRefreshToken && config.persistSession, true);
   }
+});
+
+test('le retour Google réutilise uniquement la fenêtre ouverte depuis la PWA Apple', async () => {
+  const popup = {};
+  const requests = [];
+  const mobile = { navigator:{ userAgent:'iPhone', standalone:true },
+    open(...args) { requests.push(args); return popup; } };
+  assert.equal(openGoogleWindow(mobile), popup);
+  assert.deepEqual(requests, [['about:blank','_blank']]);
+  assert.equal(openGoogleWindow({ ...mobile, navigator:{ ...mobile.navigator, standalone:false } }), null);
+  assert.equal(openGoogleWindow({ ...mobile, navigator:{ userAgent:'Android', standalone:true } }), null);
+  const attempted = readOAuthReturn(preview + '?code=once&sb_flow_id=flow&provider_token=omitted');
+  const opener = { location:{href:preview+'#/profile'}, postMessage(message, origin, ports) {
+    assert.equal(origin, new URL(preview).origin);
+    assert.deepEqual(Object.keys(message), ['type','code','flowId','error']);
+    const event = { data:message, source:popup, origin, ports };
+    assert.equal(takeGoogleWindowReturn({ ...event, origin:'https://elsewhere.invalid' }, popup, preview), null);
+    assert.equal(takeGoogleWindowReturn({ ...event, source:{} }, popup, preview), null);
+    assert.deepEqual(takeGoogleWindowReturn(event, popup, preview), {
+      hasReturn:true, code:'once', flowId:'flow', error:null, cleanUrl:preview,
+    });
+  } };
+  assert.equal(await returnGoogleToOpener(attempted, { opener, location:{href:preview}, MessageChannel }), true);
+  const otherApp = { ...opener, location:{href:new URL('/Home-ai/provider/', preview).href} };
+  assert.equal(await returnGoogleToOpener(attempted, { opener:otherApp, location:{href:preview}, MessageChannel }), false);
+  assert.equal(await returnGoogleToOpener(attempted, { opener:null, location:{href:preview}, MessageChannel }), false);
 });
 
 test('la mise à jour du profil valide et normalise les seuls champs autorisés', () => {

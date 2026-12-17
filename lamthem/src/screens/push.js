@@ -2,7 +2,8 @@ import { escapeHtml } from '../utils/html.js';
 
 const labels = {
   loading: 'Đang kiểm tra thông báo…',
-  install: 'Trên iPhone hoặc iPad, mở Làm Thêm bằng Safari, chọn Chia sẻ → Thêm vào MH chính. Sau đó mở ứng dụng từ biểu tượng để bật thông báo.',
+  install: 'Hãy đóng cửa sổ trình duyệt và mở lại Làm Thêm từ biểu tượng trên màn hình chính. Nếu chưa có biểu tượng, dùng Safari → Chia sẻ → Thêm vào màn hình chính và bật Mở dưới dạng ứng dụng web nếu có.',
+  starting: 'Ứng dụng đang chuẩn bị nhận thông báo. Hãy kiểm tra lại sau vài giây.',
   unsupported: 'Trình duyệt này chưa hỗ trợ thông báo. Bạn vẫn có thể xem thông báo trong Làm Thêm.',
   denied: 'Bạn đã chặn thông báo. Hãy mở cài đặt thông báo của thiết bị hoặc trình duyệt để cho phép Làm Thêm.',
   unavailable: 'Thông báo trên thiết bị chưa được mở. Bạn vẫn có thể xem thông báo trong Làm Thêm.',
@@ -15,16 +16,27 @@ const labels = {
 
 const vietnamTime = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
-export function pushSettings({ status = 'loading', devices = [], binding } = {}) {
+export function pushSettings({ status = 'loading', devices = [], binding, diagnostics } = {}) {
   let controls = '';
   if (status === 'off') controls = '<button class="button primary" type="button" data-action="push-enable">Bật thông báo</button>';
   else if (status === 'on' || status === 'paused') controls = '<button class="button outline" type="button" data-action="push-disable">Tắt thông báo trên thiết bị này</button>';
-  else if (status === 'error' || status === 'denied') controls = '<button class="button outline" type="button" data-action="push-retry">Kiểm tra lại</button>';
+  else if (['error', 'denied', 'starting', 'install'].includes(status)) controls = '<button class="button outline" type="button" data-action="push-retry">Kiểm tra lại</button>';
   const other = devices.filter(item => item.binding !== binding);
   const alternatives = other.length ? '<h3>Thiết bị khác</h3><ul class="push-devices">' + other.map(item =>
     '<li><span>' + escapeHtml(item.label) + ' · ' + vietnamTime.format(new Date(item.enrolled_at)) + '</span>' +
     '<button class="button outline" type="button" data-action="push-remove" data-value="' +
       escapeHtml(item.binding) + '">Tắt</button></li>').join('') + '</ul>' : '';
+  const flag = value => value == null ? '–' : value ? 'Có' : 'Không';
+  const check = diagnostics ? `<details class="push-diagnostics"><summary>Kiểm tra kỹ thuật</summary>
+    <ul><li>Chế độ độc lập (navigator) · ${flag(diagnostics.navigatorStandalone)}</li>
+    <li>Chế độ độc lập (display-mode) · ${flag(diagnostics.mediaStandalone)}</li>
+    <li>Kết nối an toàn · ${flag(diagnostics.secure)}</li>
+    <li>Notification · ${flag(diagnostics.notification)}</li>
+    <li>Quyền thông báo · ${escapeHtml(diagnostics.permission ?? '–')}</li>
+    <li>PushManager · ${flag(diagnostics.pushManager)}</li>
+    <li>Service Worker · ${flag(diagnostics.serviceWorker)}</li>
+    <li>Service Worker Làm Thêm đang chạy · ${flag(diagnostics.workerActive)}</li>
+    <li>Phiên bản · ${escapeHtml(diagnostics.release ?? '–')}</li></ul></details>` : '';
   return '<section class="card profile-card push-settings" aria-labelledby="push-title"><h2 id="push-title">Thông báo</h2>' +
-    '<p role="status">' + labels[status] + '</p>' + controls + alternatives + '</section>';
+    '<p role="status">' + labels[status] + '</p>' + controls + alternatives + check + '</section>';
 }

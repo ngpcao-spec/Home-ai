@@ -24,6 +24,7 @@ import { createChatRepository } from './services/chat-repository.js';
 import { createLiveAvailabilityRepository, currentPosition } from './services/live-availability.js';
 import { createMatchingRepository } from './services/matching-repository.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
+import { openGoogleWindow, returnGoogleToOpener, takeGoogleReturnWindow, takeGoogleWindowReturn } from './services/pwa-oauth.js';
 import { createRecruitmentRepository } from './services/recruitment-repository.js';
 import { createSettlementRepository } from './services/settlement-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
@@ -64,6 +65,7 @@ let request = '';
 let suspendedDraft = null;
 let toastTimer;
 let auth;
+let googleWindow = null;
 let profiles;
 let workerActivities;
 let scheduleClient;
@@ -483,6 +485,7 @@ function setRoute(next, moveFocus = false) {
   renderAccount();
   if (userId && enteringHome) void loadUpcoming();
   if (moveFocus) focusScreen(main);
+  if (userId && enteringProfile) refreshPushContext();
   if (userId && screen === 'profile' && (enteringProfile || (!profile && !profileError))) void loadProfile(enteringProfile);
   if (userId && screen === 'jobs') {
     if (jobsTab === 'posted' && !requestsList.ready) void loadRequests();
@@ -641,14 +644,26 @@ async function loadProfile(force = false) {
   return profileLoad;
 }
 
-async function restoreAccount() {
+function closeGoogleReturnWindow() {
+  loginState = 'oauth-returned';
+  renderAccount();
+  window.close();
+}
+
+async function restoreAccount({ attempted = readOAuthReturn(location.href), relayed = false, popupSession } = {}) {
   loginState = 'checking';
   loginMessage = '';
   renderAccount();
-  const attempted = readOAuthReturn(location.href);
-  const returned = attempted.hasReturn ? returnStore.take() : null;
+  const returnWindow = attempted.hasReturn && !relayed && takeGoogleReturnWindow();
   if (attempted.hasReturn) {
     history.replaceState(null, '', attempted.cleanUrl);
+    if (!relayed && await returnGoogleToOpener(attempted)) {
+      closeGoogleReturnWindow();
+      return;
+    }
+  }
+  const returned = attempted.hasReturn || popupSession ? returnStore.take() : null;
+  if (attempted.hasReturn || returned) {
     pendingNotification = notificationRoute(returned?.screen) ?? pendingNotification;
     if (pendingNotification) {
       screen = 'jobs';
@@ -657,9 +672,15 @@ async function restoreAccount() {
   }
 
   try {
-    const session = attempted.code && !attempted.error
+    const session = popupSession ?? (attempted.code && !attempted.error
       ? await auth.exchange(attempted.code, attempted.flowId)
-      : await auth.restore();
+      : await auth.restore());
+    if (returnWindow && attempted.code && !attempted.error && session?.user?.id) {
+      // If WebKit detached the opener, Supabase can still share the completed session
+      // with the installed window when both windows use its storage partition.
+      closeGoogleReturnWindow();
+      return;
+    }
     loginState = 'ready';
     if (attempted.hasReturn && (attempted.error || !attempted.code)) loginMessage = oauthMessage(attempted.error);
     if (!session && returned?.draft) suspendedDraft = returned.draft;
@@ -676,20 +697,55 @@ async function restoreAccount() {
   }
 }
 
-async function beginSignIn() {
-  if (!auth || loginState === 'connecting') return;
+async function beginSignIn(sameWindow = false) {
+  if (!auth || loginState === 'connecting' || (loginState === 'oauth-window' && !sameWindow)) return;
+  if (sameWindow) googleWindow?.close();
+  const popup = sameWindow ? null : openGoogleWindow();
+  googleWindow = popup;
   loginMessage = '';
   loginState = 'connecting';
   renderAccount();
   try {
     const authorization = await auth.beginGoogle();
     returnStore.save(pendingNotification?.hash ?? screen, suspendedDraft);
+    if (popup && !popup.closed) {
+      try {
+        popup.location.replace(authorization);
+        loginState = 'oauth-window';
+        renderAccount();
+        return;
+      } catch { popup.close(); }
+    }
+    googleWindow = null;
     location.assign(authorization);
   } catch (error) {
+    popup?.close();
+    googleWindow = null;
     loginState = 'ready';
     loginMessage = connectionMessage(error, 'Không thể mở đăng nhập Google. Vui lòng thử lại.');
     renderAccount();
   }
+}
+
+function resumeGoogleSession(session) {
+  if (!googleWindow || loginState !== 'oauth-window' || !session?.user?.id) return false;
+  googleWindow = null;
+  void restoreAccount({ popupSession: session });
+  return true;
+}
+
+async function checkGoogleWindow() {
+  const popup = googleWindow;
+  if (!popup || loginState !== 'oauth-window' || userId) return;
+  const session = await auth.restore().catch(() => null);
+  if (googleWindow !== popup || resumeGoogleSession(session) || !popup.closed) return;
+  googleWindow = null;
+  loginState = 'ready';
+  renderAccount();
+}
+
+function refreshPushContext() {
+  if (webPush && userId && screen === 'profile' && webPush.state().status !== 'working') void webPush.inspect();
 }
 
 async function signOut() {
@@ -764,6 +820,7 @@ const actions = {
   skip: () => main.focus(),
   close: () => sheet.close(),
   'sign-in': () => void beginSignIn(),
+  'sign-in-here': () => void beginSignIn(true),
   'retry-auth': () => void (auth ? restoreAccount() : startAccount()),
   'sign-out': () => void signOut(),
   'retry-profile': () => void loadProfile(true),
@@ -934,7 +991,8 @@ async function startAccount() {
         loginMessage = signingOut ? '' : 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.';
         loginState = 'ready';
         void applySession(null);
-      } else if (session?.user?.id && session.user.id !== userId) {
+      } else if (session?.user?.id && session.user.id !== userId
+        && !['checking', 'oauth-returned'].includes(loginState) && !resumeGoogleSession(session)) {
         loginState = 'ready';
         void applySession(session);
       }
@@ -992,6 +1050,13 @@ window.addEventListener('hashchange', () => {
   if (pendingNotification) jobsTab = pendingNotification.kind === 'recruitment' ? 'posted' : 'invitations';
   setRoute(pendingNotification ? 'jobs' : tabFromHash(location.hash) ?? 'home', true);
 });
+window.addEventListener('message', event => {
+  if (loginState !== 'oauth-window') return;
+  const attempted = takeGoogleWindowReturn(event, googleWindow, location.href);
+  if (!attempted) return;
+  googleWindow = null;
+  void restoreAccount({ attempted, relayed: true });
+});
 window.addEventListener('pageshow', event => {
   if (!event.persisted) return;
   if (loginState === 'connecting' && !userId) {
@@ -999,10 +1064,13 @@ window.addEventListener('pageshow', event => {
     renderAccount();
   }
   refreshVisibleAvailability();
+  refreshPushContext();
 });
 document.addEventListener('visibilitychange', () => {
   refreshVisibleAvailability();
   if (document.visibilityState !== 'visible') return;
+  void checkGoogleWindow();
+  refreshPushContext();
   invitationInbox.refreshVisibleNotifications();
   privateChat.resume();
   if (!sheet.open && screen === 'profile') void loadProfile(true);
@@ -1015,6 +1083,7 @@ window.addEventListener('online', () => {
   invitationInbox.refreshVisibleNotifications();
   void webPush?.revokeRetired().catch(() => {});
 });
+navigator.serviceWorker?.addEventListener('controllerchange', refreshPushContext);
 navigator.serviceWorker?.addEventListener('message', event => {
   if (event.source?.scriptURL !== new URL('../push-sw.js', import.meta.url).href) return;
   const route = notificationRoute(event.data?.hash);

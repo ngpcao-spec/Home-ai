@@ -13,7 +13,7 @@ const googleMark = `<svg class="icon" aria-hidden="true" focusable="false" viewB
 
 export function renderLogin({ status, message, sandbox }) {
   const loading = status === 'checking';
-  const connecting = status === 'connecting';
+  const connecting = status === 'connecting' || status === 'oauth-window';
   return `<section class="card login-card" aria-labelledby="login-title">
     <div class="login-landscape">
       <img class="city-art" src="./assets/nha-trang.svg" alt="" width="520" height="146">
@@ -24,10 +24,13 @@ export function renderLogin({ status, message, sandbox }) {
       ${sandbox ? '<p class="sandbox-note">Bản thử nghiệm · dùng tài khoản mẫu</p>' : ''}
       ${message ? `<p class="account-message" role="alert">${escapeHtml(message)}</p>` : ''}
       ${loading ? '<p class="account-message" role="status">Đang kiểm tra phiên đăng nhập…</p>'
+        : status === 'oauth-returned' ? '<p class="account-message" role="status">Hãy đóng cửa sổ này và quay lại Làm Thêm từ biểu tượng trên màn hình chính.</p>'
         : status === 'retry' ? '<button class="button primary" type="button" data-action="retry-auth">Thử lại</button>'
           : `<button class="button google-button" type="button" data-action="sign-in" ${connecting ? 'disabled aria-busy="true"' : ''}>
             ${googleMark} <span>${connecting ? 'Đang kết nối…' : 'Đăng nhập bằng Google'}</span>
           </button>`}
+      ${status === 'oauth-window' ? `<p class="account-message" role="status">Hãy hoàn tất đăng nhập trong cửa sổ Google rồi quay lại Làm Thêm.</p>
+        <button class="button outline" type="button" data-action="sign-in-here">Thử đăng nhập trong cửa sổ này</button>` : ''}
     </div>
   </section>`;
 }

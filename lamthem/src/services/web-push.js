@@ -1,12 +1,9 @@
 import { pushState, retireBindings } from '../../push-state.js';
 import { oauthReturnUrl } from './account-auth.js';
+import { appleMobileDevice, standaloneContext } from './pwa-context.js';
 
 function deviceLabel(env) {
-  const { userAgent = '', platform = '', maxTouchPoints = 0 } = env.navigator;
-  if (/iPad/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)) return 'iPad';
-  if (/iPhone|iPod/.test(userAgent)) return 'iPhone';
-  if (/Android/.test(userAgent)) return 'Android';
-  return 'Trình duyệt';
+  return appleMobileDevice(env.navigator) ?? (/Android/.test(env.navigator.userAgent ?? '') ? 'Android' : 'Trình duyệt');
 }
 
 function bytes(key) {
@@ -22,20 +19,18 @@ export function createLamThemPush({ client, changed, env = globalThis, stateStor
   const worker = env.navigator.serviceWorker;
   const label = deviceLabel(env);
   const ios = label === 'iPhone' || label === 'iPad';
-  const installed = env.matchMedia?.('(display-mode: standalone)').matches || env.navigator.standalone === true;
   const scope = new URL(oauthReturnUrl(env.location.href));
   const canRegister = !!(scope.pathname.endsWith('/lamthem/') && worker &&
     env.isSecureContext && env.indexedDB && env.crypto?.randomUUID);
-  const supported = canRegister && !!(env.PushManager && env.Notification);
-  const help = ios && !installed;
   let owner;
   let key;
   let registration;
   let subscription;
+  let diagnostics = null;
   let generation = 0;
   let current = { status: 'loading', devices: [] };
   const set = (status, devices = current.devices, binding = current.binding) => {
-    current = { status, devices, binding };
+    current = { status, devices, binding, diagnostics };
     changed(current);
   };
 
@@ -100,14 +95,29 @@ export function createLamThemPush({ client, changed, env = globalThis, stateStor
     set('loading', [], null);
     const target = await registrationPromise;
     if (marker !== generation) return;
-    if (help) { set('install'); return; }
-    if (!supported || !target?.pushManager) { set('unsupported'); return; }
-    registration = target;
+    const context = standaloneContext(env);
+    const permission = env.Notification?.permission;
+    const notification = typeof env.Notification?.requestPermission === 'function'
+      && ['default', 'denied', 'granted'].includes(permission);
+    const pushManager = typeof env.PushManager === 'function';
+    const scoped = target?.scope === scope.href;
+    const manager = scoped ? target.pushManager : null;
+    const capable = canRegister && notification && pushManager && typeof manager?.getSubscription === 'function'
+      && typeof manager?.subscribe === 'function';
+    const unavailable = !capable ? (ios && !context.standalone ? 'install' : 'unsupported')
+      : !target.active ? 'starting' : null;
     try {
       const remote = await rpc('devices', {});
-      const local = await stateStore();
       if (marker !== generation) return;
       key = remote?.key;
+      // The server discloses a pilot key only to eligible accounts.
+      diagnostics = key ? { ...context, notification, pushManager, permission: notification ? permission : null,
+        serviceWorker: Boolean(worker), workerActive: Boolean(scoped && target.active), secure: env.isSecureContext === true,
+        release: new URL(import.meta.url).searchParams.get('v') } : null;
+      if (unavailable) { registration = null; set(unavailable); return; }
+      registration = target;
+      const local = await stateStore();
+      if (marker !== generation) return;
       const active = local.active?.owner === owner ? local.active : null;
       subscription = await registration.pushManager.getSubscription();
       if (marker !== generation) return;
@@ -127,19 +137,21 @@ export function createLamThemPush({ client, changed, env = globalThis, stateStor
         : currentOn ? 'on' : 'off', devices.filter(d => !active || currentOn || d.binding !== active.binding),
         currentOn ? active.binding : null);
     } catch {
-      if (marker === generation) set('error');
+      if (marker === generation) set(unavailable ?? 'error');
     }
   }
 
   async function account(next) {
     owner = next;
     generation++;
-    if (!canRegister) { set(help ? 'install' : 'unsupported'); return; }
-    const local = await stateStore();
-    if ((local.active && local.active.owner !== next) || (local.pending && local.pending.owner !== next)) {
-      await disable(null, entry => entry.owner !== next);
+    diagnostics = null;
+    if (canRegister) {
+      const local = await stateStore();
+      if ((local.active && local.active.owner !== next) || (local.pending && local.pending.owner !== next)) {
+        await disable(null, entry => entry.owner !== next);
+      }
+      void revokeRetired().catch(() => {});
     }
-    void revokeRetired().catch(() => {});
     if (next && owner === next) void inspect();
   }
 

@@ -66,6 +66,7 @@ function frontend({ permission = 'granted', response = 'granted', apple = false,
     getSubscription:async()=>currentSubscription,
     async subscribe({applicationServerKey,userVisibleOnly}) {
       assert.equal(userVisibleOnly,true);
+      if (apple) env.Notification.permission = 'granted';
       currentSubscription = { endpoint, options:{applicationServerKey:applicationServerKey.buffer},
         toJSON:()=>({endpoint,keys:{p256dh:sampleKey,auth:sampleAuth}}),
         async unsubscribe() { currentSubscription=null; return true; } };
@@ -78,7 +79,7 @@ function frontend({ permission = 'granted', response = 'granted', apple = false,
       serviceWorker:{ register:async (src, options) => {
         assert.equal(src.pathname,'/Home-ai/lamthem/push-sw.js');
         assert.equal(options.scope,'/Home-ai/lamthem/');
-        return {pushManager:manager,getNotifications:async()=>[]};
+        return {scope:'http://localhost/Home-ai/lamthem/', active:{}, pushManager:manager, getNotifications:async()=>[]};
       }},
     },
     matchMedia:()=>({matches:installed}), isSecureContext:true, indexedDB:{}, crypto:{ randomUUID },
@@ -120,9 +121,10 @@ test('a pilot pause preserves the local subscription and resumes it with the sam
 });
 
 test('opt-in, refusal, iOS installation and unsupported systems preserve the internal experience', async () => {
-  for (const [options, expected] of [[{apple:true,installed:false},'install'],[{compatible:false},'unsupported']]) {
+  for (const [options, expected] of [[{apple:true,installed:false,compatible:false},'install'],[{compatible:false},'unsupported']]) {
     const fixture = frontend(options);
     await fixture.app.account('worker');
+    await fixture.app.inspect();
     assert.equal(fixture.app.state().status,expected);
     assert.equal(fixture.permissionCalls(),0);
   }
@@ -137,6 +139,33 @@ test('opt-in, refusal, iOS installation and unsupported systems preserve the int
   await fixture.app.account('worker');
   await fixture.app.inspect();
   assert.equal(fixture.permissionCalls(),1);
+});
+
+test('iPhone rechecks the context and requires a usable Push API before opt-in', async () => {
+  const f = frontend({ apple:true, installed:false, permission:'default' });
+  const notification = f.env.Notification;
+  f.env.Notification = undefined;
+  await f.app.account('worker');
+  await f.app.inspect();
+  assert.equal(f.app.state().status, 'install');
+  f.env.navigator.standalone = true;
+  await f.app.inspect();
+  assert.equal(f.app.state().status, 'unsupported');
+  f.env.Notification = notification;
+  await f.app.inspect();
+  assert.equal(f.app.state().status, 'off');
+  assert.equal(f.app.state().diagnostics.navigatorStandalone, true);
+  assert.equal(f.app.state().diagnostics.mediaStandalone, false);
+  assert.equal(f.app.state().diagnostics.permission, 'default');
+  assert.equal(f.permissionCalls(), 0);
+  await f.app.enable();
+  assert.equal(f.app.state().status, 'on');
+  assert.equal(f.permissionCalls(), 0);
+  await f.app.remove(f.app.state().binding);
+  assert.equal(f.app.state().status, 'off');
+  f.pilot.enabled = false;
+  await f.app.inspect();
+  assert.equal(f.app.state().diagnostics, null);
 });
 
 test('double activation, offline logout and account switching do not share a binding', async () => {
