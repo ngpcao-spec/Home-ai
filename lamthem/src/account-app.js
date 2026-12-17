@@ -14,6 +14,7 @@ import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availa
 import { createReferenceLocationEditor } from './screens/match-reference.js';
 import { createRecruitmentEditor } from './screens/recruitment-editor.js';
 import { renderRecruitmentList } from './screens/recruitment.js';
+import { createSettlement } from './screens/settlement.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
 import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
@@ -23,6 +24,7 @@ import { createLiveAvailabilityRepository, currentPosition } from './services/li
 import { createMatchingRepository } from './services/matching-repository.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
 import { createRecruitmentRepository } from './services/recruitment-repository.js';
+import { createSettlementRepository } from './services/settlement-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
 import { escapeHtml } from './utils/html.js';
 
@@ -72,6 +74,7 @@ let recruitment;
 let matching;
 let invitations;
 let chatRepository;
+let settlementRepository;
 let upcoming = {};
 const emptyBookings = () => ({ range: '', items: [], error: false, ready: false });
 let calendarBookings = emptyBookings();
@@ -352,6 +355,17 @@ function openChat(id, collective = false) {
   else void privateChat.open(id);
 }
 
+const settlement = createSettlement({
+  sheet, body: sheetBody, show: (title, content) => showSheet(title, content, 'settlement'),
+  owner: () => userId, repository: () => settlementRepository, connectionMessage,
+});
+
+function openSettlement(kind, id, back) {
+  invitationInbox.close();
+  recruitmentEditor.reset();
+  settlement.open(kind, id, back);
+}
+
 const referenceEditor = createReferenceLocationEditor({
   sheet, body: sheetBody, showSheet, repository: () => matching, owner: () => userId,
 });
@@ -463,6 +477,7 @@ function openPendingNotification() {
 
 function showSheet(title, body, surface) {
   if (surface !== 'chat') privateChat.leave();
+  if (surface !== 'settlement') settlement.leave();
   sheet.classList.toggle('chat-sheet', surface === 'chat');
   sheetTitle.textContent = title;
   sheetBody.innerHTML = body;
@@ -508,6 +523,7 @@ function applySession(session, returnedDraft = null) {
   workerEditor.reset();
   recruitmentEditor.reset();
   invitationInbox.reset();
+  settlement.leave();
   upcoming = {};
   requestsList = newRequestsList();
   if (sheet.open) sheet.close();
@@ -706,6 +722,10 @@ const actions = {
   },
   'profile-section'(button) {
     const section = button.dataset.value;
+    if (section === 'income' || section === 'bank') {
+      openSettlement(section);
+      return;
+    }
     if (section === 'rates') {
       void workerEditor.open(userId);
       return;
@@ -724,6 +744,14 @@ const actions = {
   notifications: () => void invitationInbox.showNotifications(),
   'invitation-open': button => void invitationInbox.open(button.dataset.value),
   'chat-open': button => openChat(button.dataset.value),
+  'settlement-detail': button => {
+    const invitation = button.dataset.value;
+    openSettlement('detail', invitation, () => void invitationInbox.open(invitation));
+  },
+  'settlement-team': button => {
+    const id = button.dataset.value;
+    openSettlement('team', id, () => void recruitmentEditor.open(userId, { id }));
+  },
   'chat-broadcast': button => openChat(button.dataset.value, true),
   'invitation-refresh': () => void invitationInbox.load(jobsTab),
   'invitation-more': () => void invitationInbox.load(jobsTab, true),
@@ -826,6 +854,7 @@ async function startAccount() {
     matching = createMatchingRepository(services.client);
     invitations = createInvitationRepository(services.client);
     chatRepository = createChatRepository(services.client);
+    settlementRepository = createSettlementRepository(services.client);
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {

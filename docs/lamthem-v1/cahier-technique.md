@@ -31,3 +31,8 @@ Les coordonnées reçues restent des entrées éphémères du RPC. La fiche ne t
 | Dépendances et performances | Une requête SQL de matching, zéro appel de routage et zéro appel OpenAI. Mesures locales sur 30, 100, 1 000 et 10 000 profils fictifs. |
 | Départ | Calcul interne unique, minutes et heure d’arrivée conservées, contrôle des comptes, départ possible sans GPS, arrivée manuelle. Zéro appel externe et zéro coût d’API. |
 | Publication | Migration et fonction uniquement pour Làm Thêm, artefact HOME AI inchangé vérifié par `PRESERVE_HOME_AI` et recette sur un compte autorisé. |
+
+
+## Règlement direct · lot officiel 11
+
+Une ligne par affectation référence le montant figé dans les conditions du recrutement. Les écritures sérialisées concernent la déclaration, la réception et le signalement. Les notifications privées sont enregistrées dans la transaction. Les revenus sont agrégés à la lecture à partir des seules réceptions confirmées. Le QR facultatif est servi depuis un bucket Làm Thêm privé après contrôle de consentement pour chaque consultation. [Guide de règlement](../lamthem-phase-12.md)

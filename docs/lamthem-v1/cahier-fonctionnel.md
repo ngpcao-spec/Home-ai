@@ -27,3 +27,10 @@ La fiche du demandeur affiche **Đang trên đường**, l’heure de départ, l
 Si la position du travailleur ou de la mission manque, la fiche garde l’heure de départ et indique **Chưa có thời gian đến dự kiến**. Les coordonnées de départ servent au calcul et ne sont ni conservées ni transmises au demandeur. Aucun suivi GPS, carte, relevé périodique, appel à une API externe d’itinéraire ou recalcul automatique.
 
 L’arrivée reste manuelle. Une mission sur plusieurs jours conserve un départ et une arrivée déclarés le premier jour.
+
+
+## Règlement direct · lot officiel 11
+
+Le demandeur règle directement chaque travailleur, en espèces ou par virement. Après confirmation de la réalisation, il déclare le règlement du montant individuel convenu. Le travailleur confirme la réception ou signale un problème. Les confirmations sont individuelles et le silence garde le paiement en attente. Le QR bancaire est facultatif et le travailleur en autorise le partage pour l’affectation concernée.
+
+Le revenu déclaratif est compté le jour de la confirmation de réception, au mois civil du Vietnam. Un désaccord préserve le montant convenu et l’historique. Les montants partiels et le montant dû en cas d’interruption relèvent d’une décision distincte.

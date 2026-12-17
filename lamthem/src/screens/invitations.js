@@ -103,7 +103,6 @@ function missionTimes(mission, pending = false) {
     + time('Báo hoàn thành', mission.reported_at) + time('Xác nhận hoàn thành', mission.work_confirmed_at)
     + time('Báo bất đồng', mission.work_disputed_at) + time('Hủy tham gia', mission.cancelled_at) + '</dl>'
     + (estimate || (mission.state === 'departed' && !pending ? '<p class="mission-note">Chưa có thời gian đến dự kiến</p>' : ''))
-    + (mission.settlement_status === 'pending' ? '<p class="mission-note">Chờ thanh toán</p>' : '')
     + (mission.work_dispute_reason ? '<p class="mission-note">Lý do bất đồng: ' + html(mission.work_dispute_reason) + '</p>' : '')
     + interruptionDetails(mission.interruption);
 }
@@ -140,6 +139,7 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
     + (estimating ? '<p class="mission-note" role="status">Đang ước tính thời gian đến…</p>' : '')
     + (controls ? '<div class="mission-actions">' + controls + '</div>' : '')
     + (invitation.state === 'accepted' ? button('chat-open', 'Nhắn tin', { value: invitation.id }) : '')
+    + (mission.settlement_status === 'pending' ? button('settlement-detail', 'Thanh toán', { value: invitation.id }) : '')
     + (busy || uncertain ? '' : resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
 }
 
@@ -202,7 +202,8 @@ export function invitationProgress(progress, job) {
     + (progress.mission ? '<p class="mission-note">' + html(missionLabels[progress.mission.state] ?? '') + '</p>' : '') + '</section>'
     + '<section class="card invitation-facts"><h3>Đội đã xác nhận</h3>'
     + (confirmed.length ? rows(confirmed) : '<p>Chưa có người xác nhận.</p>')
-    + (job && confirmed.length ? button('chat-broadcast', 'Gửi lời dặn chung', { value: job }) : '') + '</section>'
+    + (job && confirmed.length ? button('chat-broadcast', 'Gửi lời dặn chung', { value: job })
+      + button('settlement-team', 'Thanh toán cho đội', { value: job }) : '') + '</section>'
     + '<section class="card invitation-facts"><h3>Lời mời</h3><p>' + progress.pending + ' đang chờ · ' + progress.refused + ' đã từ chối</p>'
     + (others.length ? rows(others) : '') + '</section>'
     + '<div class="recruitment-pair"><button class="button outline" type="button" data-recruitment-action="refresh-progress">Cập nhật</button>'
@@ -265,6 +266,8 @@ const notificationLabels = {
   work_confirmed: 'Người tuyển đã xác nhận hoàn thành', work_disputed: 'Người tuyển chưa đồng ý về kết quả',
   interruption_reported: 'Có báo cáo gián đoạn', interruption_agreed: 'Hai bên đã đồng ý gián đoạn',
   interruption_disputed: 'Có bất đồng về gián đoạn',
+  payment_declared: 'Người thuê đã xác nhận thanh toán', payment_received: 'Người làm đã xác nhận nhận tiền',
+  payment_reported: 'Có vấn đề về thanh toán',
 };
 export function invitationNotifications(notifications) {
   if (!notifications.length) return '<p class="account-message">Bạn chưa có thông báo nào.</p>';
