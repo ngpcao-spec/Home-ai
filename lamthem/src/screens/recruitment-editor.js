@@ -293,7 +293,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     value.assistancePending = true;
     button.disabled = true;
     try {
-      const { suggestion } = await repository().parse(value.owner, draft.description);
+      const { suggestion } = await repository().parse(value.owner, draft.description, value.transcribed ? 'voice' : 'text');
       if (!current(value) || view('edit') !== form) return;
       const now = readForm(value);
       if (now.description !== draft.description) {
@@ -357,6 +357,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       const original = value.draft.description.trim();
       const text = [original, result.text].filter(Boolean).join('\n');
       value.draft.description = text.slice(0, 450);
+      value.transcribed = true;
       backToText(value, text.length > 450
         ? 'Văn bản vượt quá 450 ký tự. Hãy kiểm tra và rút gọn nội dung.'
         : 'Đã chép lời. Hãy kiểm tra nội dung trước khi dùng.');

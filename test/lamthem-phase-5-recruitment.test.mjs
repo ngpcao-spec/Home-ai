@@ -146,7 +146,7 @@ const edgeRequest = (body, headers = auth) => new Request('https://edge.example.
 
 const spokenExample = 'Tối nay tôi cần hai bạn phục vụ từ mười tám giờ đến hai mươi hai giờ, lương ba mươi lăm nghìn đồng một giờ.';
 
-function edge({ configured = true, quota = true, modelStatus = 200, anonymous = false, settings = {} } = {}) {
+function edge({ configured = true, quota = true, modelStatus = 200, anonymous = false, settings = {}, activityCatalogue = catalogue } = {}) {
   const calls = [];
   const logs = [];
   const env = {
@@ -159,7 +159,7 @@ function edge({ configured = true, quota = true, modelStatus = 200, anonymous = 
     fetcher: async (url, params) => {
       calls.push({ url, params });
       if (url.endsWith('/auth/v1/user')) return Response.json({ id: owner, is_anonymous: anonymous });
-      if (url.endsWith('lamthem_recruitment_catalogue')) return Response.json({ owner, catalogue, locations });
+      if (url.endsWith('lamthem_recruitment_catalogue')) return Response.json({ owner, catalogue: activityCatalogue, locations });
       if (url.endsWith('lamthem_use_request_assist')) return Response.json(quota);
       if (url.endsWith('/audio/transcriptions')) return Response.json({ text: spokenExample, languages: [{ code: 'vi' }],
         usage: { type: 'duration', seconds: 8.25 } }, { status: modelStatus });
@@ -201,6 +201,19 @@ test('Edge authenticates, verifies quota and uses the structured output contract
   assert.equal(logs[0].cached_input_tokens, 32);
   assert.equal(logs[0].reasoning_tokens, 0);
   assert.equal(logs[0].status, 200);
+});
+
+test('the current catalogue synonyms reach the existing model and the usage source stays technical', async () => {
+  const activityCatalogue = catalogue.map(activity => ({ ...activity, synonyms: ['Chạy bàn'] }));
+  const { handler, calls, logs } = edge({ activityCatalogue });
+  const response = await handler(edgeRequest({ owner, text: example, source: 'voice' }));
+  assert.equal(response.status, 200);
+  const provider = calls.find(call => call.url.endsWith('/v1/responses'));
+  const prompt = JSON.parse(JSON.parse(provider.params.body).input);
+  assert.deepEqual(prompt.catalogue[0].synonyms, ['Chạy bàn']);
+  assert.ok(!Object.hasOwn(prompt, 'source'));
+  assert.equal(logs[0].operation, 'parse_voice');
+  assert.equal(JSON.parse(provider.params.body).model, 'gpt-6-luna');
 });
 
 test('the shared server secret is available only in the authorized project and yields to the dedicated secret', async () => {

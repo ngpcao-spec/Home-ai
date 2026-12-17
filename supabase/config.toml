@@ -35,3 +35,7 @@ verify_jwt = false
 # The function verifies the worker with Supabase Auth before claiming one estimate.
 [functions.lamthem-estimate-departure]
 verify_jwt = false
+
+# The caller's token authorizes the audited, case-scoped RPC before Storage is read.
+[functions.lamthem-admin-evidence]
+verify_jwt = false

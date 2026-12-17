@@ -122,7 +122,7 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
     const replacement = editor.progress?.replacement;
     const mode = replacement?.mode ?? request.selection_mode;
     active = { editor, request, activity: editor.metadata.catalogue.find(item => item.code === request.activity_code)?.label || 'Yêu cầu tuyển người',
-      mode: Object.hasOwn(labels, mode) ? mode : 'manual', radius: replacement?.radius ?? '5000', page: 1,
+      mode: Object.hasOwn(labels, mode) ? mode : 'manual', radius: replacement?.radius ?? String(editor.metadata.default_radius_m ?? 5000), page: 1,
       expand: false, error: '', selected: new Set(), result: null, busy: false, canInvite: Boolean(invitationRepository),
       invited: new Set(editor.progress?.invitations?.map(item => item.candidate)) };
     paint();

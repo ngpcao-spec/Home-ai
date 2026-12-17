@@ -84,6 +84,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
       if (!uuid.test(user?.id) || user.is_anonymous === true || user.app_metadata?.provider === 'anonymous') return fail(401, 'AUTH_REQUIRED');
 
       let source;
+      let parseMode = 'parse';
       let audio;
       try {
         const body = await boundedBody(request, voice ? maxAudio + 16_384 : 4096);
@@ -97,6 +98,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
           const data = await body.json();
           if (data?.owner !== user.id) return fail(403, 'AUTH_REQUIRED');
           source = data?.text;
+          if (data?.source === 'voice' || data?.source === 'text') parseMode = 'parse_' + data.source;
           if (typeof source !== 'string' || !source.trim() || source.length > 450) return fail(400, 'INVALID_INPUT');
         }
       } catch {
@@ -121,7 +123,7 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
         deadline.throwIfAborted();
         const started = performance.now();
         const event = {
-          component: 'lamthem-parse-request', operation: voice ? 'transcribe' : 'parse',
+          component: 'lamthem-parse-request', operation: voice ? 'transcribe' : parseMode,
           request_id: crypto.randomUUID(), model, outcome: 'provider_error',
           ...(!voice && { reasoning_effort: effort }),
         };
@@ -177,7 +179,9 @@ export function createRequestAssistHandler({ env, fetcher = fetch, now = () => n
           model, reasoning: { effort }, store: false, instructions, max_output_tokens: 1800,
           input: JSON.stringify({
             description: safeSource, locale: 'vi-VN', local_time: local,
-            catalogue: context.catalogue.map(({ code, label, category }) => ({ code, label, category })),
+            catalogue: context.catalogue.map(({ code, label, category, synonyms }) => ({
+              code, label, category, ...(Array.isArray(synonyms) && synonyms.length > 0 && { synonyms }),
+            })),
           }),
           text: { format: { type: 'json_schema', name: 'lamthem_recruitment', strict: true, schema: requestSchema } },
         }),

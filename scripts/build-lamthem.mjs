@@ -70,7 +70,7 @@ export async function buildLamThem(config) {
   const cacheKey = createHash('sha256').update(JSON.stringify([moduleNames, modules, stylesheet])).digest('hex').slice(0, 16);
   const cacheQuery = `?v=${cacheKey}`;
   await Promise.all(moduleNames.map((name, index) => writeFile(`${root}/src/${name}`,
-    modules[index].replace(/(\b(?:from|import)\s+['"])(\.\.?\/[^'"?\s]+\.js)(['"])/g, `$1$2${cacheQuery}$3`))));
+    modules[index].replace(/(\b(?:from\s+|import(?:\s+|\())['"])(\.\.?\/[^'"?\s]+\.js)(['"])/g, `$1$2${cacheQuery}$3`))));
 
   const index = `${root}/index.html`;
   const html = await readFile(index, 'utf8');
@@ -83,4 +83,13 @@ export async function buildLamThem(config) {
     .replace('./src/styles.css', `./src/styles.css${cacheQuery}`)
     .replace('<script type="module" src="./src/app.js"></script>',
       `<script defer src="./vendor/supabase.js"></script>\n  <script type="module" src="./src/account-app.js${cacheQuery}"></script>`));
+
+  const adminIndex = `${root}/admin/index.html`;
+  const adminHtml = await readFile(adminIndex, 'utf8');
+  const adminCss = await readFile(`${root}/admin/admin.css`, 'utf8');
+  const adminCssKey = createHash('sha256').update(adminCss).digest('hex').slice(0, 16);
+  await writeFile(adminIndex, adminHtml
+    .replace("connect-src 'none'", `connect-src ${connections}; img-src 'self' blob:`)
+    .replace('./admin.css', `./admin.css?v=${adminCssKey}`)
+    .replace('../src/admin/main.js', `../src/admin/main.js${cacheQuery}`));
 }
