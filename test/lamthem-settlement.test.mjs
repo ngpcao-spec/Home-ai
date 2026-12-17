@@ -23,13 +23,28 @@ test('settlement shows a separate confirmation step for each participant', () =>
 });
 
 test('payment disagreement text is escaped and a reported amount stays distinct', () => {
-  const data = sample({ state:'issue',issue:{at:time,kind:'amount_differs',note:'<b>Kiểm tra</b>',received_vnd:'100000'} });
+  const data = sample({ state:'issue',reports:[{at:time,kind:'amount_differs',note:'<b>Kiểm tra</b>',role:'worker',received_vnd:'100000'}] });
   const markup = settlementView({kind:'detail',data});
   assert.match(markup,/&lt;b&gt;Kiểm tra&lt;\/b&gt;/);
   assert.doesNotMatch(markup,/<b>Kiểm tra/);
   assert.match(markup,/140[.\s]000/);
   assert.match(markup,/100[.\s]000/);
   assert.doesNotMatch(markup,/data-payment="confirm-receive"/);
+});
+
+test('interrupted work permits a report without displaying payment or receipt actions', () => {
+  const data = sample({ role:'requester',state:'blocked',interrupted:true,may_report:true });
+  const markup = settlementView({kind:'detail',data,method:'cash'});
+  assert.match(markup,/Báo cáo vấn đề/);
+  assert.doesNotMatch(markup,/data-payment="confirm-declare"|data-payment="confirm-receive"/);
+  assert.match(settlementView({kind:'detail',data,confirm:'issue'}),/<option value="interrupted" selected>/);
+});
+
+test('test income is displayed separately from confirmed income', () => {
+  const data = { month_vnd:'0',total_vnd:'0',recipe_vnd:'123456',awaiting_vnd:'0',unpaid_vnd:'0',issue_count:0,items:[] };
+  const markup = settlementView({kind:'income',data});
+  assert.match(markup,/Tổng thu nhập<\/dt><dd>0 ₫/);
+  assert.match(markup,/Thu nhập thử nghiệm · Tách riêng<\/dt><dd>123[.\s]456 ₫/);
 });
 
 test('repository declares only the chosen method and checks the session on return', async () => {

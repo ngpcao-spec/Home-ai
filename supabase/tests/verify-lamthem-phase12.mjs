@@ -115,7 +115,7 @@ export async function verifySettlements({ db, open }) {
   assert.equal((await read(four,d)).slots.length,3);
   assert.equal((await declare(d)).planned_vnd,'210000');
   await issue(four,d,'amount_differs',200000);
-  assert.equal((await read(four,d)).issue.received_vnd,'200000');
+  assert.equal((await read(four,d)).reports[0].received_vnd,'200000');
   assert.equal((await read(four,d)).declared_vnd,'210000');
   assert.equal((await read(four,d)).closed_at,null);
   await no(receive(four,d),'55000');
@@ -125,11 +125,28 @@ export async function verifySettlements({ db, open }) {
   const [blocked] = interrupted.ids;
   assert.equal((await read(four,blocked)).state,'blocked');
   await no(declare(blocked),'55000');
-  await no(issue(four,blocked,'other'),'55000');
+  await no(receive(four,blocked),'55000');
   const awaiting = await mission({ workers:[five],daysAgo:9,lifecycle:'reported' });
   await no(declare(awaiting.ids[0]),'55000');
+  await no(issue(five,awaiting.ids[0],'other'),'55000');
   assert.equal((await db.query('select count(*) from lamthem.payments where invitation_id=$1',[blocked])).rows[0].count,'0');
-  ok('K','Interruption et réalisation non confirmée bloquent tout règlement standard.');
+  await no(issue(outsider,blocked,'interrupted',80000));
+  await Promise.all([issue(four,blocked,'interrupted',80000,c1),issue(owner,blocked,'disagreement',70000,c2)]);
+  const interruptedReports = await read(four,blocked);
+  assert.equal(interruptedReports.state,'issue');
+  assert.equal(interruptedReports.closed_at,null);
+  assert.equal(interruptedReports.planned_vnd,'140000');
+  assert.equal(interruptedReports.declared_vnd,null);
+  assert.equal(interruptedReports.received_vnd,null);
+  assert.equal(interruptedReports.may_report,false);
+  assert.deepEqual(interruptedReports.reports.map(report=>report.role+':'+report.received_vnd).sort(),
+    ['requester:70000','worker:80000']);
+  assert.deepEqual(await issue(owner,blocked,'disagreement',70000),await read(owner,blocked));
+  await no(issue(owner,blocked,'disagreement',90000),'55000');
+  await no(declare(blocked),'55000');
+  await no(receive(four,blocked),'55000');
+  assert.ok((await income(four)).items.some(item => item.invitation===blocked && item.state==='issue'));
+  ok('K','Interruption, deux signalements distincts et montant d’origine préservé. Règlement standard refusé.');
 
   const dispute = await mission({ workers:[one,two],daysAgo:12 });
   const [e,f] = dispute.ids;
@@ -139,11 +156,13 @@ export async function verifySettlements({ db, open }) {
   await issue(two,f,'not_received');
   const mixed = await team(dispute.job);
   assert.equal(mixed.confirmed_count,1);
+  assert.equal(mixed.issue_count,1);
+  assert.equal(mixed.awaiting_count,0);
   assert.equal(mixed.declared_vnd,'280000');
   assert.equal(mixed.received_vnd,'140000');
   assert.equal(mixed.closed,false);
   assert.equal(mixed.assignments.find(item=>item.invitation===e).state,'confirmed');
-  assert.equal((await read(two,f)).issue.kind,'not_received');
+  assert.equal((await read(two,f)).reports[0].kind,'not_received');
   await no(receive(two,f),'55000');
   ok('ISW','Signalement, suivi distinct des déclarations et historique du règlement voisin préservé.');
 
@@ -167,7 +186,7 @@ export async function verifySettlements({ db, open }) {
   const authoritative = await read(five,h,await open());
   assert.ok(['confirmed','issue'].includes(authoritative.state));
   if (authoritative.state === 'confirmed') assert.equal((await receive(five,h)).received_at,authoritative.received_at);
-  else assert.equal((await issue(five,h,'not_received')).issue.at,authoritative.issue.at);
+  else assert.equal((await issue(five,h,'not_received')).reports[0].at,authoritative.reports[0].at);
   assert.deepEqual(await read(five,h,await open()),authoritative);
   ok('Q','Nouvelle connexion SQL, lecture autoritative après concurrence et répétition de la requête.');
 
@@ -180,6 +199,8 @@ export async function verifySettlements({ db, open }) {
   await no(scoped(c1,one,'select * from lamthem.payments'));
   await no(scoped(c1,one,'update lamthem.payments set amount_vnd=1'));
   await no(scoped(c1,one,'select * from lamthem.payment_qr_shares'));
+  await no(scoped(c1,one,'select * from lamthem.payment_reports'));
+  await no(scoped(c1,owner,'insert into lamthem.payment_recipe_jobs(job_id) values($1)',[hourly.job]));
   await no(scoped(c1,owner,'update lamthem.jobs set pay_vnd=1 where id=$1',[hourly.job]));
   ok('O','Identité du payeur et du travailleur vérifiée par la base, habilitations et accès directs contrôlés.');
 
@@ -198,6 +219,18 @@ export async function verifySettlements({ db, open }) {
     + " at time zone 'Asia/Ho_Chi_Minh') where invitation_id=$1",[old]);
   assert.equal((await income(one)).month_vnd,currentMonth.month_vnd);
   ok('R','Inclus exactement à minuit du 1er du mois au Vietnam, exclu une seconde avant. Cumul stable.');
+  const recipe = await mission({ workers:[one],mode:'fixed',pay:26000,daysAgo:55 });
+  const [recipeOffer] = recipe.ids;
+  await db.query('insert into lamthem.payment_recipe_jobs(job_id) values($1)',[recipe.job]);
+  assert.equal((await team(recipe.job)).recipe,true);
+  await declare(recipeOffer);
+  await receive(one,recipeOffer);
+  const isolatedRevenue = await income(one);
+  assert.equal(isolatedRevenue.month_vnd,currentMonth.month_vnd);
+  assert.equal(isolatedRevenue.total_vnd,currentMonth.total_vnd);
+  assert.equal(isolatedRevenue.recipe_vnd,'26000');
+  assert.ok(isolatedRevenue.items.some(item => item.invitation===recipeOffer && item.recipe));
+  console.log('Recette exclue des totaux métier et accessible distinctement dans l’historique.');
 
   const counts = (await db.query("select kind,count(*)::int as count from lamthem.invitation_events where invitation_id=$1 group by kind",[g])).rows;
   assert.deepEqual(Object.fromEntries(counts.map(row=>[row.kind,row.count])),{payment_declared:1,payment_received:1});
@@ -206,6 +239,10 @@ export async function verifySettlements({ db, open }) {
   assert.ok(workerFeed.notifications.some(item => item.invitation===a && item.kind==='payment_declared'));
   assert.ok(ownerFeed.notifications.some(item => item.job===hourly.job && item.kind==='payment_received'));
   assert.ok(ownerFeed.notifications.some(item => item.job===multi.job && item.kind==='payment_reported'));
+  const interruptedWorkerFeed = await rpc(c1,four,'notification_center',[]);
+  assert.equal(interruptedWorkerFeed.notifications.filter(item => item.invitation===blocked
+    && item.kind==='payment_reported_by_requester').length,1);
+  assert.equal(ownerFeed.notifications.filter(item => item.job===interrupted.job && item.kind==='payment_reported').length,1);
   assert.equal((await rpc(c1,outsider,'notification_center',[])).notifications.length,0);
   ok('T','Notifications privées à la contrepartie, dédoublonnées dans la transaction et liées à la mission.');
 

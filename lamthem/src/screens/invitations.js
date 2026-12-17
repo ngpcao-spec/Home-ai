@@ -139,7 +139,8 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
     + (estimating ? '<p class="mission-note" role="status">Đang ước tính thời gian đến…</p>' : '')
     + (controls ? '<div class="mission-actions">' + controls + '</div>' : '')
     + (invitation.state === 'accepted' ? button('chat-open', 'Nhắn tin', { value: invitation.id }) : '')
-    + (mission.settlement_status === 'pending' ? button('settlement-detail', 'Thanh toán', { value: invitation.id }) : '')
+    + (mission.settlement_status === 'pending' || mission.interruption
+      ? button('settlement-detail', 'Thanh toán', { value: invitation.id }) : '')
     + (busy || uncertain ? '' : resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
 }
 
@@ -267,7 +268,7 @@ const notificationLabels = {
   interruption_reported: 'Có báo cáo gián đoạn', interruption_agreed: 'Hai bên đã đồng ý gián đoạn',
   interruption_disputed: 'Có bất đồng về gián đoạn',
   payment_declared: 'Người thuê đã xác nhận thanh toán', payment_received: 'Người làm đã xác nhận nhận tiền',
-  payment_reported: 'Có vấn đề về thanh toán',
+  payment_reported: 'Có vấn đề về thanh toán', payment_reported_by_requester: 'Có vấn đề về thanh toán',
 };
 export function invitationNotifications(notifications) {
   if (!notifications.length) return '<p class="account-message">Bạn chưa có thông báo nào.</p>';

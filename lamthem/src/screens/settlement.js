@@ -1,5 +1,5 @@
 import { prepareBankQr } from '../services/settlement-repository.js';
-import { settlementView } from './settlement-view.js';
+import { canIncludeAmount, settlementView } from './settlement-view.js';
 
 const titles = { detail: 'Thanh toán', team: 'Thanh toán cho đội', income: 'Thu nhập', bank: 'Mã QR ngân hàng' };
 const failures = {
@@ -108,7 +108,8 @@ export function createSettlement({ sheet, body, show, owner, repository, connect
       try {
         const fresh = await repo.detail(view.owner, view.id);
         if (!current(view)) return;
-        const changed = fresh.state !== view.data.state || fresh.qr_shared !== view.data.qr_shared;
+        const changed = fresh.state !== view.data.state || fresh.qr_shared !== view.data.qr_shared
+          || fresh.may_report !== view.data.may_report;
         view.data = fresh;
         if (changed) {
           view.error = failures[error?.message] ?? '';
@@ -208,7 +209,7 @@ export function createSettlement({ sheet, body, show, owner, repository, connect
       void manageQr(view, 'preview', field.files[0]);
     } else if (field.name === 'reason' && field.closest('[data-payment-issue]')) {
       const amount = field.form.querySelector('[data-payment-amount]');
-      amount.hidden = field.value !== 'amount_differs';
+      amount.hidden = !canIncludeAmount(field.value);
       amount.querySelector('input').disabled = amount.hidden;
     }
   });
@@ -221,7 +222,7 @@ export function createSettlement({ sheet, body, show, owner, repository, connect
     const draft = { reason: data.get('reason'), note: data.get('note'), amount: data.get('amount') ?? '' };
     view.issueDraft = draft;
     void change(view, 'issue', { p_reason: draft.reason, p_note: draft.note,
-      p_amount: draft.reason === 'amount_differs' && draft.amount ? draft.amount : null });
+      p_amount: canIncludeAmount(draft.reason) && draft.amount ? draft.amount : null });
   });
   sheet.addEventListener('close', () => { if (!sheet.open) leave(); });
   return { open, leave };

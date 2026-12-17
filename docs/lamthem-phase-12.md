@@ -7,9 +7,9 @@ Le règlement correspond à la partie paiement du lot officiel **11 — Paiement
 - Dans **Công việc**, le demandeur ouvre **Thanh toán cho đội** depuis la demande. Il retrouve le budget initial, les montants déclarés et reçus, les montants encore payables sans déclaration ni désaccord et l’état de chaque travailleur.
 - Après confirmation de la réalisation, le demandeur effectue lui-même le paiement en espèces ou par virement bancaire. Il confirme sa déclaration après avoir relu le nom, la mission, le montant et le moyen de règlement.
 - Le travailleur retrouve le paiement dans **Công việc** ou via la notification interne. Il confirme explicitement la réception ou signale un problème avec un motif et une description facultative. En cas de montant différent, il peut renseigner le montant effectivement reçu.
-- Un signalement garde le règlement et son historique ouverts au traitement ultérieur. Une interruption ou un désaccord sur la réalisation ne rend pas le montant initial payable par le parcours normal. L’accord sur un autre montant, les acomptes et la résolution des désaccords restent à arbitrer.
+- Chaque participant peut signaler un problème. Une réception partielle reste un signalement et le montant convenu est préservé. Après interruption, les deux parties peuvent consigner séparément leurs déclarations, tandis que le parcours standard demeure indisponible. Les paiements fractionnés et la résolution des dossiers sont réservés à une version ultérieure.
 - La confirmation de réception clôt financièrement l’affectation à l’heure enregistrée par le serveur. Le suivi de l’équipe affiche la clôture quand toutes les affectations concernées, hormis les désistements avant mission, ont été réglées. La fermeture du chat continue de suivre le dernier créneau prévu et ses règles existantes.
-- Dans **Cá nhân → Thu nhập**, le mois civil est calculé en heure du Vietnam à partir de la date de confirmation de réception. Le cumul et l’historique sont déclaratifs. Les paiements en attente, les missions réalisées sans déclaration et les désaccords sont visibles séparément.
+- Dans **Cá nhân → Thu nhập**, le mois civil est calculé en heure du Vietnam à partir de la date de confirmation de réception. Le cumul et l’historique sont déclaratifs. Les paiements en attente, les missions réalisées sans déclaration et les désaccords sont visibles séparément. Les recettes placées dans le registre privé sont identifiables dans l’historique. Leurs montants confirmés sont présentés à part et exclus des revenus métier.
 
 ## QR bancaire
 
@@ -21,7 +21,7 @@ Le bucket `lamthem-bank-qr` est privé. Les rôles clients ne peuvent ni y accé
 
 ## Invariants et recette
 
-Les tables `lamthem.payments` et `lamthem.payment_qr_shares` utilisent la clé de l’affectation. PostgreSQL verrouille la ligne existante de l’affectation avant toute écriture de règlement. Une répétition identique renvoie le reçu existant. Une confirmation concurrente d’un signalement ne peut aboutir que si elle obtient le verrou en premier. L’événement privé éventuel est écrit dans la même transaction.
+Les tables `lamthem.payments` et `lamthem.payment_qr_shares` utilisent la clé de l’affectation. `lamthem.payment_reports` conserve une déclaration par participant avec identité et horodatage. `lamthem.payment_recipe_jobs` est un registre réservé aux opérations et inaccessible aux comptes ordinaires. PostgreSQL verrouille la ligne existante de l’affectation avant toute écriture de règlement. Une répétition identique renvoie le reçu existant. Une confirmation concurrente d’un signalement ne peut aboutir que si elle obtient le verrou en premier. L’événement privé éventuel est écrit dans la même transaction.
 
 Un appel RPC suffit pour chaque opération de règlement et chaque lecture d’historique. Le calcul du revenu agrège les confirmations persistantes au moment de la lecture. Un téléchargement de QR ajoute un contrôle SQL de consentement et une lecture Storage via la fonction Edge. Les fonctions internes sont à privilèges limités, avec `search_path` vide et autorisation explicite par rôle. [Fonctions PostgreSQL sur Supabase](https://supabase.com/docs/guides/database/functions)
 
@@ -33,7 +33,7 @@ Recette isolée dans `supabase/tests/verify-lamthem-phase12.mjs`, avec la migrat
 2. Vérifier le build avec `PRESERVE_HOME_AI`. Utiliser uniquement la migration `20261217082300_lamthem_phase_12_settlements.sql`.
 3. Déployer la fonction `lamthem-bank-qr` uniquement. Conserver la vérification d’identité intégrée à la fonction et le contrôle JWT dans la RPC. Si le vérificateur de passerelle est incompatible avec le type de JWT du projet, configurer le seul déploiement de cette fonction selon la procédure Supabase. [Authentification des fonctions Edge](https://supabase.com/docs/guides/functions/auth)
 4. Publier l’interface avec le mécanisme existant de préservation de HOME AI et vérifier le SHA effectivement servi.
-5. Valider un parcours déclaratif à deux comptes autorisés avec un QR fictif. Vérifier la confidentialité avec un compte tiers autorisé pour la recette.
+5. Avant toute déclaration simulée, inscrire dans `lamthem.payment_recipe_jobs` les identifiants exacts des missions de recette après vérification de leur libellé, de leur propriétaire et de tous les participants autorisés. Utiliser un QR fictif non payable. Vérifier la confidentialité avec un compte autorisé ou un contrôle en rôle tiers sans écriture de règlement.
 
 ## Retour arrière ciblé
 

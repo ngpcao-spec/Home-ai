@@ -13,12 +13,15 @@ const methods = { cash: 'Tiền mặt', bank_transfer: 'Chuyển khoản ngân h
 const reasons = {
   not_received: 'Chưa nhận được tiền',
   amount_differs: 'Số tiền nhận khác với tiền công',
-  disagreement: 'Bất đồng về thanh toán',
+  disagreement: 'Có tranh chấp về số tiền',
+  interrupted: 'Bất đồng thanh toán sau gián đoạn',
   other: 'Vấn đề khác',
 };
 const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: TIME_ZONE });
 const stamp = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: TIME_ZONE });
 const help = '<p class="payment-note">Hai bên thanh toán trực tiếp. Làm Thêm ghi nhận xác nhận của mỗi bên.</p>';
+const recipeNote = '<p class="payment-note">Công việc thử nghiệm · Không chuyển tiền thật</p>';
+export const canIncludeAmount = reason => ['amount_differs', 'disagreement', 'interrupted'].includes(reason);
 
 function button(action, title, { id = '', primary = false, disabled = false } = {}) {
   return '<button type="button" data-payment="' + action + '" data-id="' + html(id) + '" class="button '
@@ -47,12 +50,14 @@ function formattedSlots(slots) {
 function team(view) {
   const data = view.data;
   return '<section class="card payment-panel"><h3>' + html(data.activity) + '</h3>'
-    + totals([
+    + (data.recipe ? recipeNote : '') + totals([
       ['Tổng tiền công dự kiến', vnd(data.planned_vnd)],
       ['Đã báo thanh toán', vnd(data.declared_vnd)],
       ['Đã xác nhận nhận tiền', vnd(data.received_vnd)],
       ['Còn cần thanh toán', vnd(data.remaining_vnd)],
       ['Đã xác nhận', data.confirmed_count + '/' + data.assignment_count],
+      ['Đang chờ xác nhận', data.awaiting_count],
+      ['Có vấn đề', data.issue_count],
     ]) + (data.closed ? '<p class="payment-status" data-state="confirmed">Đã hoàn tất thanh toán cho cả đội</p>' : '')
     + '<p class="payment-note">Số tiền còn cần thanh toán chỉ gồm các khoản đủ điều kiện chưa được báo thanh toán và chưa có vấn đề.</p></section>'
     + (data.assignments.length ? '<div class="payment-list">' + data.assignments.map(payment => listRow(payment)).join('') + '</div>'
@@ -61,7 +66,8 @@ function team(view) {
 
 function listRow(payment, isIncome = false) {
   return '<div class="card payment-list-row"><div><strong>' + html(isIncome ? payment.activity : payment.counterparty || 'Người làm')
-    + '</strong>' + state(payment) + '<span>' + html(vnd(payment.planned_vnd)) + '</span></div>'
+    + '</strong>' + state(payment) + '<span>' + html(vnd(payment.planned_vnd)) + '</span>'
+    + (payment.recipe ? '<span class="payment-note">Thử nghiệm</span>' : '') + '</div>'
     + button('detail', 'Chi tiết', { id: payment.invitation }) + '</div>';
 }
 
@@ -69,6 +75,7 @@ function income(view) {
   const data = view.data;
   return '<section class="card payment-panel"><h3>Thu nhập đã xác nhận</h3>'
     + totals([['Tháng này', vnd(data.month_vnd)], ['Tổng thu nhập', vnd(data.total_vnd)]])
+    + (data.recipe_vnd && data.recipe_vnd !== '0' ? totals([['Thu nhập thử nghiệm · Tách riêng', vnd(data.recipe_vnd)]]) : '')
     + '<p class="payment-note">Thu nhập tính theo ngày xác nhận nhận tiền, giờ Việt Nam. Số tiền do hai bên xác nhận.</p></section>'
     + '<section class="card payment-panel"><h3>Đang chờ thanh toán</h3>'
     + totals([['Đã báo thanh toán, chờ xác nhận', vnd(data.awaiting_vnd)], ['Đã làm xong, chưa thanh toán', vnd(data.unpaid_vnd)],
@@ -110,10 +117,10 @@ function payerControls(view, data) {
   }
   if (data.state !== 'unpaid') return '';
   const bankHelp = view.method === 'bank_transfer'
-    ? '<p class="payment-note">Thực hiện chuyển khoản trong ứng dụng ngân hàng của bạn.</p>'
+    ? (data.recipe ? '' : '<p class="payment-note">Thực hiện chuyển khoản trong ứng dụng ngân hàng của bạn.</p>')
       + (data.qr_shared ? (qrImage(view) || button('view-qr', 'Xem mã QR ngân hàng', { disabled: view.busy }))
         : '<p class="payment-note">Người làm chưa chia sẻ mã QR. Bạn vẫn có thể thanh toán trực tiếp.</p>')
-    : '<p class="payment-note">Trao tiền trực tiếp cho người làm trước khi xác nhận.</p>';
+    : (data.recipe ? '' : '<p class="payment-note">Trao tiền trực tiếp cho người làm trước khi xác nhận.</p>');
   return methodPicker(view) + bankHelp
     + (view.confirm === 'declare' ? confirmPrompt(view, data, 'declare') : button('confirm-declare', 'Xác nhận đã thanh toán', {
       primary: true, disabled: view.busy,
@@ -130,13 +137,12 @@ function workerControls(view, data) {
     ? '<p class="payment-note">Người thuê đã xác nhận thanh toán</p>'
       + (view.confirm === 'receive' ? confirmPrompt(view, data, 'receive')
         : button('confirm-receive', 'Tôi đã nhận tiền', { primary: true, disabled: view.busy })) : '')
-    + (view.confirm === 'issue' ? issueForm(view) : button('confirm-issue', 'Báo cáo vấn đề', { disabled: view.busy }))
     + (!view.confirm ? share : '');
 }
 
 function confirmPrompt(view, data, action) {
   const declaring = action === 'declare';
-  return '<div class="payment-confirm"><strong>' + (declaring ? 'Xác nhận đã trả cho ' : 'Xác nhận đã nhận tiền từ ')
+  return '<div class="payment-confirm"><strong>' + (declaring ? 'Xác nhận đã trả cho ' : 'Xác nhận đã nhận đủ tiền từ ')
     + html(data.counterparty || 'thành viên Làm Thêm') + '</strong><p>' + html(data.activity) + ' · '
     + html(vnd(data.planned_vnd)) + ' · ' + html(methods[declaring ? view.method : data.method]) + '</p>'
     + '<div class="recruitment-pair">' + button('cancel', 'Quay lại', { disabled: view.busy })
@@ -146,12 +152,14 @@ function confirmPrompt(view, data, action) {
 
 function issueForm(view) {
   const draft = view.issueDraft ?? {};
+  const allowed = Object.entries(reasons).filter(([key]) => key !== 'interrupted' || view.data.interrupted);
+  const selected = draft.reason ?? (view.data.interrupted ? 'interrupted' : 'not_received');
   return '<form class="payment-confirm" data-payment-issue><label for="settlement-issue-reason">Vấn đề</label><select id="settlement-issue-reason" name="reason" required>'
-    + Object.entries(reasons).map(([key, label]) => '<option value="' + key + '"'
-      + (key === draft.reason ? ' selected' : '') + '>' + label + '</option>').join('')
-    + '</select><label data-payment-amount' + (draft.reason !== 'amount_differs' ? ' hidden' : '')
+    + allowed.map(([key, label]) => '<option value="' + key + '"'
+      + (key === selected ? ' selected' : '') + '>' + label + '</option>').join('')
+    + '</select><label data-payment-amount' + (canIncludeAmount(selected) ? '' : ' hidden')
     + '>Số tiền thực nhận (₫, nếu muốn cung cấp)<input name="amount" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="16"'
-    + (draft.reason !== 'amount_differs' ? ' disabled' : '') + ' value="'
+    + (canIncludeAmount(selected) ? '' : ' disabled') + ' value="'
     + html(draft.amount ?? '') + '"></label><label>Mô tả ngắn (không bắt buộc)<textarea name="note" rows="3" maxlength="500">'
     + html(draft.note ?? '') + '</textarea></label>'
     + '<div class="recruitment-pair">' + button('cancel', 'Quay lại', { disabled: view.busy })
@@ -162,17 +170,24 @@ function detail(view) {
   const data = view.data;
   return '<section class="card payment-panel payment-detail"><div><h3>' + html(data.counterparty || 'Thành viên Làm Thêm')
     + '</h3><p>' + html(data.activity) + (data.area ? ' · ' + html(data.area) : '') + '</p></div>' + formattedSlots(data.slots)
-    + state(data) + '<div class="payment-amount"><span>Tiền công đã thỏa thuận</span><strong>' + html(vnd(data.planned_vnd))
+    + state(data) + (data.recipe ? recipeNote : '') + '<div class="payment-amount"><span>Tiền công đã thỏa thuận</span><strong>' + html(vnd(data.planned_vnd))
     + '</strong></div>'
     + (data.method ? totals([
       ['Phương thức', methods[data.method]], ['Đã báo thanh toán', vnd(data.declared_vnd)],
       ['Thời điểm báo thanh toán', stamp.format(new Date(data.declared_at))],
       ...(data.received_at ? [['Đã xác nhận nhận tiền', vnd(data.received_vnd)], ['Thời điểm xác nhận', stamp.format(new Date(data.received_at))]] : []),
-    ]) : '') + (data.state === 'blocked' ? '<p>Cần xác nhận hoàn thành công việc và giải quyết mọi bất đồng trước khi thanh toán.</p>' : '')
-    + (data.issue ? '<div class="payment-confirm"><strong>' + html(reasons[data.issue.kind]) + '</strong><p>'
-      + html(data.issue.note ?? '') + '</p>' + (data.issue.received_vnd !== null ? '<p>Số tiền báo đã nhận: ' + html(vnd(data.issue.received_vnd)) + '</p>' : '')
-      + '<p class="payment-note">' + html(stamp.format(new Date(data.issue.at))) + '</p></div>' : '')
-    + '</section><section class="payment-actions">' + (data.role === 'requester' ? payerControls(view,data) : workerControls(view,data))
+    ]) : '')
+    + (data.interrupted ? '<p>Khoản tiền sau gián đoạn cần được hai bên thống nhất.</p>'
+      : (data.state === 'blocked' ? '<p>Cần xác nhận hoàn thành công việc trước khi thanh toán.</p>' : ''))
+    + (data.reports ?? []).map(report => '<div class="payment-confirm"><strong>' + html(reasons[report.kind]) + '</strong>'
+      + '<p class="payment-note">' + (report.role === 'worker' ? 'Người làm' : 'Người tuyển') + ' · '
+      + html(stamp.format(new Date(report.at))) + '</p>'
+      + (report.note ? '<p>' + html(report.note) + '</p>' : '')
+      + (report.received_vnd !== null ? '<p>Số tiền báo đã nhận: ' + html(vnd(report.received_vnd)) + '</p>' : '')
+      + '</div>').join('')
+    + '</section><section class="payment-actions">' + (view.confirm === 'issue' ? issueForm(view)
+      : (data.role === 'requester' ? payerControls(view,data) : workerControls(view,data))
+        + (data.may_report && !view.confirm ? button('confirm-issue', 'Báo cáo vấn đề', { disabled: view.busy }) : ''))
     + '</section>' + help;
 }
 
