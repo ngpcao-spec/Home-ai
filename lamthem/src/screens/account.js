@@ -41,6 +41,17 @@ function profilePicture(profile) {
   </span>`;
 }
 
+const reviewAverage = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function accountRating(label, rating) {
+  return '<div class="profile-rating"><span>' + label + '</span>'
+    + (rating?.count > 0 && Number.isFinite(rating.average)
+      ? '<strong>' + icon('star') + ' ' + escapeHtml(reviewAverage.format(rating.average)) + '</strong><span>'
+        + escapeHtml(rating.count) + ' đánh giá</span>'
+      : '<strong>Mới</strong><span>0 đánh giá</span>')
+    + '</div>';
+}
+
 export function renderAccountProfile(profile, { error, loading, sandbox, signingOut, signOutError }) {
   const heading = '<h1 class="page-title">Cá nhân</h1>';
   const signOut = `<button class="button outline account-sign-out" type="button"
@@ -74,8 +85,8 @@ export function renderAccountProfile(profile, { error, loading, sandbox, signing
           </div>
         </div>
         <div class="profile-ratings account-ratings">
-          <div class="profile-rating"><strong>Đi làm</strong><span>Chưa có đánh giá</span></div>
-          <div class="profile-rating"><strong>Thuê người</strong><span>Chưa có đánh giá</span></div>
+          ${accountRating('Đánh giá khi làm việc', profile.ratings?.worker)}
+          ${accountRating('Đánh giá khi thuê người', profile.ratings?.requester)}
         </div>
         ${sandbox ? '<p class="sandbox-note">Bản thử nghiệm · dữ liệu độc lập</p>' : ''}
       </section>

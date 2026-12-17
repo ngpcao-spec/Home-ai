@@ -188,6 +188,9 @@ function detail(view) {
     + '</section><section class="payment-actions">' + (view.confirm === 'issue' ? issueForm(view)
       : (data.role === 'requester' ? payerControls(view,data) : workerControls(view,data))
         + (data.may_report && !view.confirm ? button('confirm-issue', 'Báo cáo vấn đề', { disabled: view.busy }) : ''))
+    + (data.state === 'confirmed' && !data.recipe
+      ? button('review', data.role === 'requester' ? 'Đánh giá người làm' : 'Đánh giá người thuê',
+        { id: data.invitation, disabled: view.busy }) : '')
     + '</section>' + help;
 }
 

@@ -24,7 +24,7 @@ const success = {
   unshare_qr: 'Đã ngừng chia sẻ mã QR.',
 };
 
-export function createSettlement({ sheet, body, show, owner, repository, connectionMessage }) {
+export function createSettlement({ sheet, body, show, owner, repository, connectionMessage, openReview }) {
   let active;
   const current = view => view === active && sheet.open && view.owner === owner();
 
@@ -171,6 +171,8 @@ export function createSettlement({ sheet, body, show, owner, repository, connect
     const action = control.dataset.payment;
     if (action === 'detail' || action === 'bank') {
       open(action, control.dataset.id, () => open(view.kind, view.id, view.back));
+    } else if (action === 'review') {
+      openReview(control.dataset.id, () => open(view.kind, view.id, view.back));
     } else if (action === 'back') {
       view.back();
     } else if (action === 'reload' || action === 'more') {

@@ -3,7 +3,7 @@ import config from './auth-config.js';
 import { icon } from './components/icons.js';
 import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
 import { monthDays, shiftDays, shiftMonths, todayInVietnam, weekDays } from './domain/calendar.js';
-import { notificationRoute } from './domain/notification-links.js';
+import { notificationLink, notificationRoute } from './domain/notification-links.js';
 import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
 import { createChat } from './screens/chat.js';
@@ -15,6 +15,7 @@ import { createReferenceLocationEditor } from './screens/match-reference.js';
 import { createRecruitmentEditor } from './screens/recruitment-editor.js';
 import { renderRecruitmentList } from './screens/recruitment.js';
 import { createSettlement } from './screens/settlement.js';
+import { createReviewRepository, createReviews } from './screens/reviews.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
 import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
@@ -75,6 +76,7 @@ let matching;
 let invitations;
 let chatRepository;
 let settlementRepository;
+let reviewRepository;
 let upcoming = {};
 const emptyBookings = () => ({ range: '', items: [], error: false, ready: false });
 let calendarBookings = emptyBookings();
@@ -355,9 +357,26 @@ function openChat(id, collective = false) {
   else void privateChat.open(id);
 }
 
+const reviews = createReviews({
+  sheet, body: sheetBody, show: (title, content) => showSheet(title, content, 'reviews'),
+  setTitle: title => { sheetTitle.textContent = title; }, repository: () => reviewRepository, owner: () => userId, connectionMessage,
+});
+
+function openReviews(id, back) {
+  invitationInbox.close();
+  recruitmentEditor.reset();
+  const hash = notificationLink({ review: id });
+  if (hash) history.replaceState(null, '', hash);
+  reviews.open(id, back);
+}
+
+function clearReviewRoute() {
+  if (notificationRoute(location.hash)?.kind === 'review') history.replaceState(null, '', '#/' + screen);
+}
+
 const settlement = createSettlement({
   sheet, body: sheetBody, show: (title, content) => showSheet(title, content, 'settlement'),
-  owner: () => userId, repository: () => settlementRepository, connectionMessage,
+  owner: () => userId, repository: () => settlementRepository, connectionMessage, openReview: openReviews,
 });
 
 function openSettlement(kind, id, back) {
@@ -448,6 +467,7 @@ function renderAccount() {
 function setRoute(next, moveFocus = false) {
   const enteringCalendar = next === 'calendar' && screen !== next;
   const enteringHome = next === 'home' && screen !== next;
+  const enteringProfile = next === 'profile' && screen !== next;
   screen = next;
   if (userId && enteringCalendar) {
     void loadSchedule();
@@ -458,7 +478,7 @@ function setRoute(next, moveFocus = false) {
   renderAccount();
   if (userId && enteringHome) void loadUpcoming();
   if (moveFocus) focusScreen(main);
-  if (userId && screen === 'profile' && !profile && !profileError) void loadProfile();
+  if (userId && screen === 'profile' && (enteringProfile || (!profile && !profileError))) void loadProfile(enteringProfile);
   if (userId && screen === 'jobs') {
     if (jobsTab === 'posted' && !requestsList.ready) void loadRequests();
     else if (jobsTab !== 'posted') void invitationInbox.load(jobsTab);
@@ -471,6 +491,7 @@ function openPendingNotification() {
   const route = pendingNotification;
   pendingNotification = null;
   if (route.kind === 'chat') openChat(route.id);
+  else if (route.kind === 'review') openReviews(route.id);
   else if (route.kind === 'invitation') void invitationInbox.open(route.id);
   else void recruitmentEditor.open(userId, { id: route.id });
 }
@@ -478,6 +499,10 @@ function openPendingNotification() {
 function showSheet(title, body, surface) {
   if (surface !== 'chat') privateChat.leave();
   if (surface !== 'settlement') settlement.leave();
+  if (surface !== 'reviews') {
+    reviews.leave();
+    clearReviewRoute();
+  }
   sheet.classList.toggle('chat-sheet', surface === 'chat');
   sheetTitle.textContent = title;
   sheetBody.innerHTML = body;
@@ -524,6 +549,9 @@ function applySession(session, returnedDraft = null) {
   recruitmentEditor.reset();
   invitationInbox.reset();
   settlement.leave();
+  reviews.leave();
+  clearReviewRoute();
+  if (sheetBody.querySelector('[data-review-view]')) sheetBody.replaceChildren();
   upcoming = {};
   requestsList = newRequestsList();
   if (sheet.open) sheet.close();
@@ -855,6 +883,7 @@ async function startAccount() {
     invitations = createInvitationRepository(services.client);
     chatRepository = createChatRepository(services.client);
     settlementRepository = createSettlementRepository(services.client);
+    reviewRepository = createReviewRepository(services.client);
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {
@@ -911,6 +940,9 @@ main.addEventListener('keydown', event => {
 sheet.addEventListener('click', event => {
   if (event.target === sheet) sheet.close();
 });
+sheet.addEventListener('close', () => {
+  if (!sheet.open) clearReviewRoute();
+});
 window.addEventListener('hashchange', () => {
   pendingNotification = notificationRoute(location.hash);
   if (pendingNotification) jobsTab = pendingNotification.kind === 'recruitment' ? 'posted' : 'invitations';
@@ -929,6 +961,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   invitationInbox.refreshVisibleNotifications();
   privateChat.resume();
+  if (!sheet.open && screen === 'profile') void loadProfile(true);
   if (!sheet.open && screen === 'home') void loadUpcoming();
   if (!sheet.open && screen === 'jobs' && jobsTab !== 'posted') {
     void invitationInbox.load(jobsTab);

@@ -269,6 +269,7 @@ const notificationLabels = {
   interruption_disputed: 'Có bất đồng về gián đoạn',
   payment_declared: 'Người thuê đã xác nhận thanh toán', payment_received: 'Người làm đã xác nhận nhận tiền',
   payment_reported: 'Có vấn đề về thanh toán', payment_reported_by_requester: 'Có vấn đề về thanh toán',
+  review_open: 'Bạn có thể gửi đánh giá', review_published: 'Đánh giá đã công bố',
 };
 export function invitationNotifications(notifications) {
   if (!notifications.length) return '<p class="account-message">Bạn chưa có thông báo nào.</p>';

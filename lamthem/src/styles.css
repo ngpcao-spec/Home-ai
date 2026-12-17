@@ -1442,3 +1442,24 @@ button.chat-photo { inline-size: min(180px, 50vw); min-block-size: 62px; color: 
 .payment-qr.enlarged img { width: min(100%, 380px, 53dvh); }
 
 .payment-confirm [hidden] { display: none; }
+
+
+/* Mutual reviews */
+.account-ratings .profile-rating { min-width: 0; padding-inline: 8px; }
+.account-ratings .profile-rating > strong { gap: 4px; }
+.account-ratings .profile-rating > strong .icon { color: #966300; inline-size: 17px; block-size: 17px; }
+
+.review-person, .review-panel { display: grid; gap: 12px; padding: 14px; }
+.review-person { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.review-person .profile-picture { inline-size: 54px; block-size: 54px; }
+.review-person h3, .review-panel h3, .review-person p, .review-panel p { margin: 0; overflow-wrap: anywhere; }
+.review-deadline { color: var(--muted); font-size: .88rem; }
+.review-stars { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.review-stars legend { padding: 0 0 8px; font-weight: 650; }
+.review-stars > div { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); }
+.review-star { position: relative; display: grid; min-block-size: 48px; place-items: center; cursor: pointer; }
+.review-star .icon { inline-size: 30px; block-size: 30px; }
+.review-star .star-shape { fill: none; stroke: #646c67; stroke-width: 1.5; }
+.review-star.is-filled .star-shape { fill: #ffbd24; stroke: #a56700; }
+[data-review-view] .button.primary:disabled { background: #e3efeb; color: #506963; border-color: transparent; }
+.review-star:focus-within { outline: 2px solid var(--accent, #087b61); outline-offset: -4px; border-radius: 8px; }
