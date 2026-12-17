@@ -74,10 +74,10 @@ export async function buildLamThem(config) {
 
   const index = `${root}/index.html`;
   const html = await readFile(index, 'utf8');
-  const connections = config.mode === 'auth' ? config.url : "'self'";
+  const connections = config.mode === 'auth' ? config.url + ' ' + config.url.replace(/^https:/, 'wss:') : "'self' ws://127.0.0.1:*";
   const images = config.mode === 'auth'
-    ? "'self' https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com"
-    : "'self'";
+    ? "'self' blob: https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com"
+    : "'self' blob:";
   await writeFile(index, html
     .replace("connect-src 'none'", `connect-src ${connections}; img-src ${images}`)
     .replace('./src/styles.css', `./src/styles.css${cacheQuery}`)

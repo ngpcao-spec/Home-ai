@@ -125,7 +125,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const panel = form?.querySelector('[data-recruitment-progress]');
     const matchingButton = form?.querySelector('[data-recruitment-action="matching"]');
     if (!panel || !matchingButton) return;
-    panel.innerHTML = invitationProgress(value.progress);
+    panel.innerHTML = invitationProgress(value.progress, job);
     if (value.resolutionNotice) {
       const notice = document.createElement('p');
       notice.className = 'form-error';

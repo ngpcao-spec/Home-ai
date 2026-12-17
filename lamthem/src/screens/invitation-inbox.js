@@ -11,7 +11,7 @@ const missionMessages = {
   report: 'Đã báo hoàn thành công việc.', cancel: 'Đã báo không thể tham gia.',
 };
 
-export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted, reconfirmed, missionChanged }) {
+export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted, reconfirmed, missionChanged, unreadChats }) {
   let lists;
   let pending;
   let detail;
@@ -148,9 +148,13 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     const current = () => notifications === token && owner() === token.owner && sheet.open
       && body.querySelector('[data-invitation-notifications]');
     try {
-      const result = await repository().notifications(token.owner);
+      const [result, chats] = await Promise.all([
+        repository().notifications(token.owner), unreadChats ? unreadChats(token.owner).catch(() => []) : [],
+      ]);
+      const notifications = [...chats, ...result.notifications]
+        .sort((left, right) => Date.parse(right.at) - Date.parse(left.at)).slice(0, 50);
       if (current()) showSheet('Thông báo', '<div data-notification-center>'
-        + invitationNotifications(result.notifications) + '</div>');
+        + invitationNotifications(notifications) + '</div>');
     } catch {
       if (current()) showSheet('Thông báo', '<p role="alert">Chưa tải được thông báo.</p>'
         + '<button type="button" class="button outline" data-action="notifications">Thử lại</button>');

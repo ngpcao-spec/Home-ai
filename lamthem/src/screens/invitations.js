@@ -139,6 +139,7 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
       + button('mission-skip-position', 'Bỏ qua', { value: invitation.id }) + '</div></div>' : '')
     + (estimating ? '<p class="mission-note" role="status">Đang ước tính thời gian đến…</p>' : '')
     + (controls ? '<div class="mission-actions">' + controls + '</div>' : '')
+    + (invitation.state === 'accepted' ? button('chat-open', 'Nhắn tin', { value: invitation.id }) : '')
     + (busy || uncertain ? '' : resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
 }
 
@@ -172,7 +173,7 @@ export function invitationConfirmation(state) {
     + '</div></section>';
 }
 
-export function invitationProgress(progress) {
+export function invitationProgress(progress, job) {
   if (!progress) return '<p class="recruitment-note" role="status">Đang tải tiến độ tuyển người…</p>';
   if (progress.error) return '<p class="form-error" role="alert">Chưa tải được tiến độ tuyển người.</p>'
     + '<button class="button outline" type="button" data-recruitment-action="refresh-progress">Thử lại</button>';
@@ -189,7 +190,8 @@ export function invitationProgress(progress) {
       + html(presenceLabel(item.presence)) + '</span>' : '')
     + (item.mission ? '<div class="mission-person">' + (item.mission.state !== 'reconfirmed'
       ? '<strong>' + html(missionLabels[item.mission.state] ?? '') + '</strong>' : '')
-      + missionTimes(item.mission) + resolutionButtons(item.mission, item.id, 'requester') + '</div>' : '') + '</li>').join('') + '</ul>';
+      + missionTimes(item.mission) + button('chat-open', 'Nhắn tin', { value: item.id })
+      + resolutionButtons(item.mission, item.id, 'requester') + '</div>' : '') + '</li>').join('') + '</ul>';
   return '<div class="invitation-progress">'
     + '<section class="invitation-progress-card"><h2>' + title + '</h2>'
     + '<div class="invitation-meter"><svg viewBox="0 0 124 124" aria-hidden="true">'
@@ -199,7 +201,8 @@ export function invitationProgress(progress) {
     + '<p>Còn ' + progress.remaining + ' chỗ</p>'
     + (progress.mission ? '<p class="mission-note">' + html(missionLabels[progress.mission.state] ?? '') + '</p>' : '') + '</section>'
     + '<section class="card invitation-facts"><h3>Đội đã xác nhận</h3>'
-    + (confirmed.length ? rows(confirmed) : '<p>Chưa có người xác nhận.</p>') + '</section>'
+    + (confirmed.length ? rows(confirmed) : '<p>Chưa có người xác nhận.</p>')
+    + (job && confirmed.length ? button('chat-broadcast', 'Gửi lời dặn chung', { value: job }) : '') + '</section>'
     + '<section class="card invitation-facts"><h3>Lời mời</h3><p>' + progress.pending + ' đang chờ · ' + progress.refused + ' đã từ chối</p>'
     + (others.length ? rows(others) : '') + '</section>'
     + '<div class="recruitment-pair"><button class="button outline" type="button" data-recruitment-action="refresh-progress">Cập nhật</button>'
@@ -251,6 +254,7 @@ export function invitationDetail(invitation, options = {}) {
 }
 
 const notificationLabels = {
+  chat_received: 'Bạn có tin nhắn mới',
   received: 'Có lời mời mới', accepted: 'Đã xác nhận công việc', worker_accepted: 'Có người nhận công việc',
   worker_refused: 'Có người từ chối', unavailable: 'Lời mời không còn hiệu lực', filled: 'Đã tuyển đủ người', expired: 'Lời mời đã hết hạn',
   mission_24h: 'Nhắc lịch làm việc', presence_2h: 'Hãy xác nhận có mặt', presence_1h: 'Nhắc lại xác nhận có mặt',

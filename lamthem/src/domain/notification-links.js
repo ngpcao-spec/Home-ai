@@ -1,5 +1,5 @@
 const identifier = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const routePattern = new RegExp('^#/jobs/(invitation|recruitment)/(' + identifier + ')$', 'i');
+const routePattern = new RegExp('^#/jobs/(invitation|recruitment|chat)/(' + identifier + ')$', 'i');
 const idPattern = new RegExp('^' + identifier + '$', 'i');
 
 export function notificationRoute(hash) {
@@ -7,7 +7,8 @@ export function notificationRoute(hash) {
   return match ? { kind: match[1].toLowerCase(), id: match[2].toLowerCase(), hash } : null;
 }
 
-export function notificationLink({ invitation, job }) {
+export function notificationLink({ invitation, job, conversation }) {
+  if (conversation && idPattern.test(conversation)) return '#/jobs/chat/' + conversation;
   if (invitation && idPattern.test(invitation)) return '#/jobs/invitation/' + invitation;
   if (job && idPattern.test(job)) return '#/jobs/recruitment/' + job;
   return null;

@@ -140,7 +140,7 @@ export function recruitmentReview(request, catalogue, progress) {
   const pay = amount ? `${recruitmentVnd(amount)}${request.pay_type === 'hourly' ? '/giờ' : '/người'}` : empty;
   const slotList = request.slots.map(({ day, start, end }) => `<li>${html(localDayLabel(day))} · ${html(start)} – ${html(end)}</li>`).join('');
   return `<form class="sheet-form recruitment-review" data-recruitment-view="review">
-    ${editable ? '' : `<section data-recruitment-progress>${invitationProgress(progress)}</section>`}
+    ${editable ? '' : `<section data-recruitment-progress>${invitationProgress(progress, request.id)}</section>`}
     <div class="sheet-callout recruitment-description">
       <strong>Mô tả của bạn</strong><p>${value(request.description)}</p>
       ${editable ? '<button class="button recruitment-edit-link" type="button" data-recruitment-action="edit" data-field="description" aria-label="Sửa mô tả">Sửa</button>' : ''}
