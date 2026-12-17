@@ -62,10 +62,12 @@ language sql stable set search_path = '' as $$
   where r.subject_id=any(p_subjects) and (p_role is null or r.subject_role=p_role)
     and not r.is_recipe and r.publish_at<=p_now and not exists(
       select from lamthem.invitations i
-      where i.id=r.invitation_id and (
-        exists(select from lamthem.payment_recipe_jobs t where t.job_id=i.job_id)
-        or exists(select from lamthem.review_recipe_jobs t where t.job_id=i.job_id)
-      )
+      join (
+        select t.job_id from lamthem.payment_recipe_jobs t
+        union all
+        select t.job_id from lamthem.review_recipe_jobs t
+      ) recipe on recipe.job_id=i.job_id
+      where i.id=r.invitation_id
     )
   group by r.subject_id,r.subject_role;
 $$;

@@ -29,10 +29,10 @@ Les avis d’une recette restent bloqués, sauf pour l’invitation privée expl
 
 ## Publication et retour arrière
 
-1. Vérifier le SHA publié et le registre Supabase. Appliquer uniquement la migration `20261217103332_lamthem_phase_13_review_recipes.sql` si elle est absente.
+1. Vérifier le SHA publié et le registre Supabase. Appliquer uniquement la migration `20261217104507_lamthem_phase_13_review_recipes.sql` si elle est absente.
 2. Contrôler les références et exécuter `supabase/operations/register_lamthem_phase_13_review_recipes.sql` sur le projet de production avant d’installer les RPC. Cette opération écrit uniquement le registre des avis.
-3. Vérifier que toutes les recettes établies sont couvertes. Appliquer uniquement `20261217103345_lamthem_phase_13_reviews.sql`. Elle valide les points d’intégration des missions et du matching et annule sa transaction si la définition attendue a changé.
+3. Vérifier que toutes les recettes établies sont couvertes. Appliquer uniquement `20261217104526_lamthem_phase_13_reviews.sql`. Elle valide les points d’intégration des missions et du matching et annule sa transaction si la définition attendue a changé.
 4. Vérifier le backend puis publier l’interface sous `PRESERVE_HOME_AI`. Pour la recette hébergée, utiliser uniquement l’invitation autorisée et les deux participants validés. Contrôler les deux projections de réputation avant et après.
-5. En cas de retour arrière, exécuter `supabase/rollbacks/20261217103345_lamthem_phase_13_reviews.down.sql` pour suspendre les écritures, puis republier le build antérieur de Làm Thêm si nécessaire. Les notes, leurs états et les données de mission et de règlement restent conservés. Une correction peut rétablir les deux permissions `EXECUTE` de la migration.
+5. En cas de retour arrière, exécuter `supabase/rollbacks/20261217104526_lamthem_phase_13_reviews.down.sql` pour suspendre les écritures, puis republier le build antérieur de Làm Thêm si nécessaire. Les notes, leurs états et les données de mission et de règlement restent conservés. Une correction peut rétablir les deux permissions `EXECUTE` de la migration.
 
 Le changement est couvert dans `supabase/tests/verify-lamthem-phase13.mjs` par A à X et les 13 contrôles complémentaires. Les tests incluent une échéance contrôlée, de vraies connexions concurrentes dans une base isolée, des accès SQL directs et l’exclusion d’une recette après publication privée. L’interface est couverte par `test/lamthem-reviews.test.mjs`. [Fonctions Supabase](https://supabase.com/docs/guides/database/functions)
