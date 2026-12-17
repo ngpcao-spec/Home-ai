@@ -1,6 +1,13 @@
-import { createDepartureHandler } from './handler.js';
+Deno.serve(request => {
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  if (request.headers.get('Origin') === 'https://ngpcao-spec.github.io') {
+    headers.set('Access-Control-Allow-Origin', 'https://ngpcao-spec.github.io');
+    headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info');
+    headers.set('Vary', 'Origin');
+  }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
 
-Deno.serve(createDepartureHandler({
-  env: (name: string) => Deno.env.get(name),
-  log: (metrics: object) => console.info(JSON.stringify(metrics)),
-}));
+  // Cached clients can still record departures. This retired endpoint has no side effects.
+  return Response.json({ error: 'LAMTHEM_DEPARTURE_ROUTE_RETIRED' }, { status: 410, headers });
+});

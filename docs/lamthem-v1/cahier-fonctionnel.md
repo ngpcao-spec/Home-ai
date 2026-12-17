@@ -20,8 +20,10 @@ Les règles d’itinéraire, de temps de trajet, de marge ou de fenêtre de dép
 
 ## Départ d’une mission acceptée · phase de gestion des missions
 
-Après acceptation, **Tôi bắt đầu đi** enregistre le départ. Lorsque le fournisseur est disponible, le travailleur peut ensuite accepter de partager une position GPS ponctuelle avec Google Maps pour calculer un trajet en deux-roues motorisé (`TWO_WHEELER`). Le partage reste facultatif à chaque départ.
+Après acceptation, **Tôi bắt đầu đi** enregistre l’heure de départ sur le serveur et crée une notification privée. Le travailleur peut ensuite autoriser une lecture GPS ponctuelle. Le serveur utilise ce point et les coordonnées enregistrées du lieu de mission. Il applique Haversine avec un rayon terrestre de 6 371 km, un coefficient initial de 1,3 et une vitesse moyenne initiale de 25 km/h. L’heure d’arrivée estimée se calcule à partir de l’heure de départ.
 
-Le demandeur voit **Đang trên đường**, l’heure du départ et, dans la fiche ouverte au moment du calcul, la distance routière, la durée et l’heure d’arrivée estimées, avec l’attribution Google Maps et l’avertissement deux-roues. Les résultats disparaissent en quittant la fiche ou en actualisant la page. Les coordonnées du travailleur restent privées et servent uniquement au calcul ponctuel. Aucun suivi sur carte, relevé en arrière-plan ni recalcul n’est effectué.
+La fiche du demandeur affiche **Đang trên đường**, l’heure de départ, la durée indicative et l’heure d’arrivée estimée en heure du Vietnam. Les résultats restent lisibles après actualisation ou reconnexion. La mention **Thời gian chỉ mang tính tham khảo.** accompagne le résultat. Les hypothèses peuvent être ajustées côté serveur. Chaque estimation reste attachée aux paramètres utilisés lors de son calcul.
 
-Sans GPS ni service autorisé, ou après épuisement du plafond mensuel Làm Thêm, le départ reste possible et l’estimation est indiquée comme indisponible. La mise en service de Google Maps attend un accès contractuellement autorisé pour Nha Trang. L’arrivée reste manuelle et n’est déclarée qu’une fois le premier jour d’une mission sur plusieurs jours.
+Si la position du travailleur ou de la mission manque, la fiche garde l’heure de départ et indique **Chưa có thời gian đến dự kiến**. Les coordonnées de départ servent au calcul et ne sont ni conservées ni transmises au demandeur. Aucun suivi GPS, carte, relevé périodique, appel à une API externe d’itinéraire ou recalcul automatique.
+
+L’arrivée reste manuelle. Une mission sur plusieurs jours conserve un départ et une arrivée déclarés le premier jour.

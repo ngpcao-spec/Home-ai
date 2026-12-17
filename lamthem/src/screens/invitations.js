@@ -85,27 +85,24 @@ function presenceCard(invitation, busy, uncertain) {
         { value: invitation.id, style: 'primary', disabled: busy }) : '') + '</section>';
 }
 
-function displayedEstimate(mission, estimate) {
-  if (mission.state !== 'departed' || !estimate
-    || Date.parse(mission.departed_at) !== Date.parse(estimate.departed_at)) return '';
-  const arrival = new Date(Date.parse(mission.departed_at) + estimate.duration_seconds * 1000).toISOString();
-  return '<div class="mission-route-estimate"><dl class="mission-times">'
-    + '<div><dt>Quãng đường</dt><dd>' + html(distance.format(estimate.distance_meters / 1000)) + ' km</dd></div>'
-    + '<div><dt>Thời gian di chuyển dự kiến</dt><dd>' + html(Math.ceil(estimate.duration_seconds / 60)) + ' phút</dd></div>'
-    + '<div><dt>Dự kiến đến lúc</dt><dd>' + html(stamp(arrival)) + '</dd></div></dl>'
-    + '<img class="mission-route-attribution" src="./icons/google-maps-attribution.png" alt="Google Maps">'
-    + '<p class="mission-note">Ước tính lúc khởi hành. Tuyến xe hai bánh đang thử nghiệm và có thể thiếu vỉa hè, lối đi bộ hoặc đường dành cho xe đạp.</p></div>';
+function displayedEstimate(estimate) {
+  if (estimate?.state !== 'estimated' || !Number.isInteger(estimate.minutes)
+    || estimate.minutes < 0 || !Number.isFinite(Date.parse(estimate.arrives_at))) return '';
+  return '<div class="mission-eta"><dl class="mission-times">'
+    + '<div><dt>Thời gian di chuyển ước tính</dt><dd>' + html(estimate.minutes) + ' phút</dd></div>'
+    + '<div><dt>Dự kiến đến lúc</dt><dd>' + html(stamp(estimate.arrives_at)) + '</dd></div></dl>'
+    + '<p class="mission-note">Thời gian chỉ mang tính tham khảo.</p></div>';
 }
 
-function missionTimes(mission, estimate) {
+function missionTimes(mission, pending = false) {
   if (!mission) return '';
   const time = (label, date) => date ? '<div><dt>' + label + '</dt><dd>' + html(stamp(date)) + '</dd></div>' : '';
-  const route = displayedEstimate(mission, estimate);
+  const estimate = displayedEstimate(mission.departure_eta);
   return '<dl class="mission-times">' + time('Giờ xuất phát', mission.departed_at)
     + time('Đến nơi', mission.arrived_at) + time('Bắt đầu làm', mission.started_at)
     + time('Báo hoàn thành', mission.reported_at) + time('Xác nhận hoàn thành', mission.work_confirmed_at)
     + time('Báo bất đồng', mission.work_disputed_at) + time('Hủy tham gia', mission.cancelled_at) + '</dl>'
-    + (route || (mission.state === 'departed' ? '<p class="mission-note">Chưa có thời gian đến dự kiến</p>' : ''))
+    + (estimate || (mission.state === 'departed' && !pending ? '<p class="mission-note">Chưa có thời gian đến dự kiến</p>' : ''))
     + (mission.settlement_status === 'pending' ? '<p class="mission-note">Chờ thanh toán</p>' : '')
     + (mission.work_dispute_reason ? '<p class="mission-note">Lý do bất đồng: ' + html(mission.work_dispute_reason) + '</p>' : '')
     + interruptionDetails(mission.interruption);
@@ -128,7 +125,7 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
   if (!mission) return '';
   const actions = uncertain ? [] : (mission.actions ?? []).filter(action => Object.hasOwn(missionActions, action));
   const state = '<section class="card invitation-facts mission-card"><h3>Tiến độ công việc</h3><strong>'
-    + html(missionLabels[mission.state] ?? '') + '</strong>' + missionTimes(mission);
+    + html(missionLabels[mission.state] ?? '') + '</strong>' + missionTimes(mission, estimating || estimateConsent);
   if (confirmCancel) return state + '<p role="alert">Bạn có chắc không thể tham gia? Chỗ của bạn sẽ được mở lại.</p>'
     + '<div class="recruitment-pair">' + button('mission-cancel-back','Quay lại',{value:invitation.id,disabled:busy})
     + button('mission-cancel-confirm','Xác nhận không thể đến',{value:invitation.id,style:'primary',disabled:busy}) + '</div></section>';
@@ -136,11 +133,11 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
     value: invitation.id, style: index === 0 && action !== 'cancel' ? 'primary' : 'outline', disabled: busy,
   })).join('');
   return state + (estimateConsent && !busy && !uncertain && mission.state === 'departed'
-    ? '<div class="mission-route-estimate"><p>Chia sẻ vị trí hiện tại và tọa độ nơi làm việc với Google Maps một lần để ước tính thời gian đến. Bạn có thể bỏ qua hoặc tắt quyền vị trí trong trình duyệt.</p>'
-      + '<a href="./estimation-trajet.html" target="_blank" rel="noopener">Điều khoản và quyền riêng tư</a><div class="mission-actions">'
-      + button('mission-share-position', 'Chia sẻ vị trí một lần', { value: invitation.id, style: 'primary' })
+    ? '<div class="mission-eta"><p>Cho phép Làm Thêm dùng vị trí hiện tại một lần để ước tính thời gian đến. Bạn có thể bỏ qua và vẫn tiếp tục công việc.</p>'
+      + '<a href="./estimation-trajet.html" target="_blank" rel="noopener">Quyền riêng tư vị trí</a><div class="mission-actions">'
+      + button('mission-share-position', 'Cho phép dùng vị trí một lần', { value: invitation.id, style: 'primary' })
       + button('mission-skip-position', 'Bỏ qua', { value: invitation.id }) + '</div></div>' : '')
-    + (estimating ? '<p class="mission-note" role="status">Đang kiểm tra thời gian đến dự kiến…</p>' : '')
+    + (estimating ? '<p class="mission-note" role="status">Đang ước tính thời gian đến…</p>' : '')
     + (controls ? '<div class="mission-actions">' + controls + '</div>' : '')
     + (busy || uncertain ? '' : resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
 }
@@ -175,7 +172,7 @@ export function invitationConfirmation(state) {
     + '</div></section>';
 }
 
-export function invitationProgress(progress, estimates) {
+export function invitationProgress(progress) {
   if (!progress) return '<p class="recruitment-note" role="status">Đang tải tiến độ tuyển người…</p>';
   if (progress.error) return '<p class="form-error" role="alert">Chưa tải được tiến độ tuyển người.</p>'
     + '<button class="button outline" type="button" data-recruitment-action="refresh-progress">Thử lại</button>';
@@ -192,7 +189,7 @@ export function invitationProgress(progress, estimates) {
       + html(presenceLabel(item.presence)) + '</span>' : '')
     + (item.mission ? '<div class="mission-person">' + (item.mission.state !== 'reconfirmed'
       ? '<strong>' + html(missionLabels[item.mission.state] ?? '') + '</strong>' : '')
-      + missionTimes(item.mission, estimates?.get(item.id)) + resolutionButtons(item.mission, item.id, 'requester') + '</div>' : '') + '</li>').join('') + '</ul>';
+      + missionTimes(item.mission) + resolutionButtons(item.mission, item.id, 'requester') + '</div>' : '') + '</li>').join('') + '</ul>';
   return '<div class="invitation-progress">'
     + '<section class="invitation-progress-card"><h2>' + title + '</h2>'
     + '<div class="invitation-meter"><svg viewBox="0 0 124 124" aria-hidden="true">'

@@ -1,169 +1,80 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDepartureHandler } from '../supabase/functions/lamthem-estimate-departure/handler.js';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import { invitationDetail, invitationProgress } from '../lamthem/src/screens/invitations.js';
+import { createInvitationRepository } from '../lamthem/src/services/invitation-repository.js';
 
 const worker = '00000000-0000-4000-8000-000000000001';
-const other = '00000000-0000-4000-8000-000000000002';
 const invitation = '00000000-0000-4000-8000-000000000011';
-const job = '00000000-0000-4000-8000-000000000021';
-const departedAt = '2026-12-17T10:40:00Z';
-const origin = { latitude: 12.244, longitude: 109.193 };
-const destination = { latitude: 12.248, longitude: 109.197 };
-const request = { owner: worker, invitation, action: 'estimate', position: origin, consent: true };
-const goodRoute = { routes: [{ duration: '719.5s', distanceMeters: 3800 }] };
-const googlePath = '/directions/v2:computeRoutes';
-const rpcNames = {
-  available: 'lamthem_google_departure_available',
-  claim: 'lamthem_claim_google_departure_estimate',
-  finish: 'lamthem_finish_google_departure_estimate',
+const departed = '2026-12-31T16:58:00Z';
+const mission = {
+  state: 'departed', departed_at: departed, actions: ['arrive'],
+  departure_eta: { state: 'estimated', minutes: 6, arrives_at: '2026-12-31T17:04:00Z' },
 };
+const offer = { id: invitation, name: 'Thành viên thử nghiệm', state: 'accepted', mission };
+const progress = { state: 'filled', confirmed: 1, headcount: 1, remaining: 0, pending: 0, refused: 0, invitations: [offer] };
 
-function sandbox({ key = 'test-google-key', enabled = 'true', cap, exhausted = false, missing = false,
-  routeStatus = 200, routeResponse = goodRoute, routeError = false, lateArrival = false, broadcastStatus = 202 } = {}) {
-  const metrics = [];
-  const writes = [];
-  const broadcasts = [];
-  let claimed = false;
-  let googleCalls = 0;
-  let authCalls = 0;
-  const env = {
-    SUPABASE_URL: 'https://project.example.invalid', SUPABASE_ANON_KEY: 'local-anon', SUPABASE_SERVICE_ROLE_KEY: 'local-service',
-    LAMTHEM_GOOGLE_MAPS_API_KEY: key, LAMTHEM_GOOGLE_MAPS_ENABLED: enabled, LAMTHEM_GOOGLE_MAPS_MONTHLY_CAP: cap,
-  };
-  const handler = createDepartureHandler({ env: name => env[name], log: event => metrics.push(event),
-    async fetcher(url, options) {
-      const endpoint = new URL(url);
-      const body = options.body ? JSON.parse(options.body) : null;
-      if (endpoint.pathname === '/auth/v1/user') {
-        authCalls++;
-        assert.equal(options.headers.apikey, 'local-anon');
-        return options.headers.Authorization === 'Bearer rejected'
-          ? Response.json(null, { status: 401 }) : Response.json({ id: worker });
-      }
-      if (endpoint.pathname.startsWith('/rest/v1/rpc/')) {
-        assert.equal(options.headers.Authorization, 'Bearer local-service');
-        const name = endpoint.pathname.split('/').at(-1);
-        writes.push({ name, body });
-        if (name === rpcNames.available) return Response.json(!exhausted);
-        if (name === rpcNames.claim) {
-          if (claimed || missing || exhausted) return Response.json(null);
-          claimed = true;
-          return Response.json(destination);
-        }
-        assert.equal(name, rpcNames.finish);
-        return Response.json(body.p_computed && !lateArrival ? { job, departed_at: departedAt } : null);
-      }
-      if (endpoint.pathname === '/realtime/v1/api/broadcast') {
-        assert.equal(options.headers.Authorization, 'Bearer local-service');
-        assert.equal(endpoint.search, '');
-        broadcasts.push(body);
-        return new Response(null, { status: broadcastStatus });
-      }
-      googleCalls++;
-      assert.equal(endpoint.origin, 'https://routes.googleapis.com');
-      assert.equal(endpoint.pathname, googlePath);
-      assert.equal(endpoint.search, '');
-      assert.equal(options.headers['X-Goog-Api-Key'], 'test-google-key');
-      assert.equal(options.headers['X-Goog-FieldMask'], 'routes.duration,routes.distanceMeters');
-      assert.equal(options.redirect, 'error');
-      assert.deepEqual(body, {
-        origin: { location: { latLng: origin } },
-        destination: { location: { latLng: destination } },
-        travelMode: 'TWO_WHEELER',
-        computeAlternativeRoutes: false,
-      });
-      if (routeError) throw new TypeError('simulated network failure');
-      return Response.json(routeResponse, { status: routeStatus });
-    },
+test('le départ transmet les coordonnées ponctuelles uniquement au RPC Supabase authentifié', async t => {
+  const rpc = t.mock.fn(async () => ({ data: { owner: worker, status: 'estimated' } }));
+  const repository = createInvitationRepository({ rpc });
+  const fixture = { latitude: 12.242, longitude: 109.191, locatedAt: 'discarded' };
+  assert.equal((await repository.estimateDeparture(worker, invitation, fixture)).status, 'estimated');
+  assert.deepEqual(rpc.mock.calls[0].arguments, ['lamthem_estimate_departure_eta', {
+    p_owner: worker, p_invitation: invitation, p_latitude: 12.242, p_longitude: 109.191,
+  }]);
+  await repository.estimateDeparture(worker, invitation, null);
+  assert.deepEqual(rpc.mock.calls[1].arguments[1], {
+    p_owner: worker, p_invitation: invitation, p_latitude: null, p_longitude: null,
   });
-  const send = async (body, authorization = 'Bearer a.b.c') => {
-    const response = await handler(new Request('https://edge.example.invalid', {
-      method: 'POST',
-      headers: { Origin: 'https://ngpcao-spec.github.io', Authorization: authorization, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }));
-    assert.equal(response.headers.get('cache-control'), 'no-store');
-    return { code: response.status, data: await response.json() };
-  };
-  return { send, writes, broadcasts, metrics, googleCalls: () => googleCalls, authCalls: () => authCalls };
-}
-
-test('un départ concurrent ne produit qu’un appel Google et un seul envoi privé éphémère', async () => {
-  const rig = sandbox();
-  const results = await Promise.all([rig.send(request), rig.send(request)]);
-  assert.deepEqual(results.map(x => x.data.status).sort(), ['estimated', 'unavailable']);
-  assert.equal(rig.googleCalls(), 1);
-  assert.deepEqual(rig.writes[0], { name: rpcNames.claim, body: {
-    p_worker: worker, p_invitation: invitation, p_monthly_cap: 1000,
-  } });
-  assert.deepEqual(rig.writes.at(-1), { name: rpcNames.finish, body: {
-    p_worker: worker, p_invitation: invitation, p_computed: true,
-  } });
-  assert.deepEqual(rig.broadcasts, [{ messages: [{
-    topic: 'lamthem-departure:' + job, event: 'estimate', private: true,
-    payload: { invitation, departed_at: departedAt, duration_seconds: 720, distance_meters: 3800 },
-  }] }]);
-  assert.doesNotMatch(JSON.stringify({ results, writes: rig.writes, metrics: rig.metrics }),
-    /12\.24|109\.19|test-google-key|local-service|3800|duration_seconds/);
 });
 
-test('une erreur réseau, un quota Google ou une API inactive ne relancent jamais un départ', async () => {
-  for (const config of [{ routeError: true }, { routeStatus: 403 }, { routeStatus: 429 }, { routeStatus: 503 }]) {
-    const rig = sandbox(config);
-    for (let tries = 0; tries < 2; tries++) assert.equal((await rig.send(request)).data.status, 'unavailable');
-    assert.equal(rig.googleCalls(), 1);
-    assert.deepEqual(rig.writes.filter(x => x.name === rpcNames.finish).map(x => x.body.p_computed), [false]);
-    assert.equal(rig.broadcasts.length, 0);
-  }
+test('le client rejette une réponse d’estimation appartenant à un autre compte', async () => {
+  const gateway = createInvitationRepository({ async rpc() { return { data: { owner: 'other' } }; } });
+  await assert.rejects(gateway.estimateDeparture(worker, invitation, null), /INVALID_INVITATION_OWNER/);
 });
 
-test('un itinéraire introuvable ou incohérent ne donne aucune estimation', async () => {
-  for (const routeResponse of [{ routes: [] }, { routes: [{ duration: '-1s', distanceMeters: 100 }] },
-    { routes: [{ duration: '720s', distanceMeters: -1 }] }, { routes: [{ duration: '720' }] }]) {
-    const rig = sandbox({ routeResponse });
-    assert.equal((await rig.send(request)).data.status, 'unavailable');
-    assert.equal(rig.broadcasts.length, 0);
-  }
+test('le demandeur relit l’estimation enregistrée et voit la date vietnamienne après minuit', () => {
+  const saved = invitationProgress(progress);
+  assert.match(saved, /Đang trên đường/);
+  assert.match(saved, /Giờ xuất phát[^]*23:58/);
+  assert.match(saved, /Thời gian di chuyển ước tính[^]*6 phút/);
+  assert.match(saved, /Dự kiến đến lúc[^]*1\/1\/27 · 00:04/);
+  assert.match(saved, /Thời gian chỉ mang tính tham khảo\./);
+  assert.doesNotMatch(saved, /km|Google Maps|AWS|longitude|latitude/);
+  assert.equal(invitationProgress(JSON.parse(JSON.stringify(progress))), saved);
 });
 
-test('la clé, l’activation et un plafond strictement positif sont nécessaires', async () => {
-  for (const config of [{ key: '' }, { enabled: 'false' }, { cap: '0' }, { cap: '1e3' }]) {
-    const rig = sandbox(config);
-    assert.deepEqual((await rig.send({ owner: worker, action: 'availability' })).data, { owner: worker, available: false });
-    assert.equal((await rig.send(request)).data.status, 'unavailable');
-    assert.equal(rig.writes.length, 0);
-    assert.equal(rig.googleCalls(), 0);
-  }
+test('zéro minute est une estimation valide, et un historique de route reste indisponible pour le calcul interne', () => {
+  const zero = { ...mission, departure_eta: { state: 'estimated', minutes: 0, arrives_at: departed } };
+  const legacy = { ...mission, departure_eta: undefined, estimate_seconds: 60, estimated_arrival_at: departed };
+  const draw = value => invitationProgress({ ...progress, invitations: [{ ...offer, mission: value }] });
+  assert.match(draw(zero), /0 phút/);
+  assert.match(draw(legacy), /Chưa có thời gian đến dự kiến/);
+  assert.doesNotMatch(draw(legacy), /Dự kiến đến lúc/);
 });
 
-test('le plafond épuisé et une destination absente empêchent l’appel Google', async () => {
-  const exhausted = sandbox({ cap: '25', exhausted: true });
-  assert.equal((await exhausted.send({ owner: worker, action: 'availability' })).data.available, false);
-  assert.equal((await exhausted.send(request)).data.status, 'unavailable');
-  assert.ok(exhausted.writes.every(x => x.body.p_monthly_cap === 25));
-  const missing = sandbox({ missing: true });
-  assert.equal((await missing.send(request)).data.status, 'unavailable');
-  assert.equal(exhausted.googleCalls() + missing.googleCalls(), 0);
+test('un départ sans position conserve l’état en route et les consignes expliquent le consentement ponctuel', () => {
+  const input = { ...offer, mission: { ...mission, departure_eta: { state: 'unavailable' } }, slots: [] };
+  const content = invitationDetail(input, { estimateConsent: true });
+  assert.match(content, /Cho phép dùng vị trí một lần/);
+  assert.match(content, /Bỏ qua/);
+  assert.match(content, /Quyền riêng tư vị trí/);
+  assert.doesNotMatch(content, /Google Maps|Chưa có thời gian đến dự kiến/);
+  assert.match(invitationDetail(input), /Chưa có thời gian đến dự kiến/);
+  assert.match(invitationDetail(input), /Tôi đã đến nơi/);
 });
 
-test('une arrivée antérieure à la fin du calcul ou un échec du canal bloque l’affichage', async () => {
-  for (const config of [{ lateArrival: true }, { broadcastStatus: 503 }]) {
-    const rig = sandbox(config);
-    assert.equal((await rig.send(request)).data.status, 'unavailable');
-    assert.equal((await rig.send(request)).data.status, 'unavailable');
-    assert.equal(rig.googleCalls(), 1);
-    assert.equal(rig.broadcasts.length, config.lateArrival ? 0 : 1);
-  }
-});
-
-test('sans consentement, GPS valide ou identité autorisée, aucune estimation n’est consommée', async () => {
-  const rig = sandbox();
-  assert.equal((await rig.send({ ...request, position: null })).code, 400);
-  assert.equal((await rig.send({ ...request, position: { latitude: 120, longitude: 5 } })).code, 400);
-  assert.equal((await rig.send({ ...request, consent: false })).code, 400);
-  assert.equal((await rig.send({ ...request, owner: other })).code, 403);
-  assert.equal((await rig.send(request, 'Bearer rejected')).code, 401);
-  assert.equal((await rig.send(request, '')).code, 401);
-  assert.equal(rig.authCalls(), 2);
-  assert.equal(rig.writes.length + rig.googleCalls(), 0);
+test('l’ancienne URL de calcul retourne une réponse fixe même avec des données invalides', async () => {
+  let legacy;
+  const source = await readFile(new URL('../supabase/functions/lamthem-estimate-departure/index.ts', import.meta.url), 'utf8');
+  runInNewContext(source, { Deno: { serve(callback) { legacy = callback; } }, Headers, Response });
+  const origin = 'https://ngpcao-spec.github.io';
+  const check = method => legacy(new Request('https://sandbox.invalid', { method, headers: { Origin: origin } }));
+  assert.equal(check('OPTIONS').status, 204);
+  const response = check('POST');
+  assert.equal(response.status, 410);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+  assert.deepEqual(await response.json(), { error: 'LAMTHEM_DEPARTURE_ROUTE_RETIRED' });
 });

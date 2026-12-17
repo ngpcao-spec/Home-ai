@@ -82,7 +82,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const previous = editor;
     editor = null;
     matching.reset();
-    stopDepartures(previous);
     previous?.recording?.cancel();
     if (previous && body.querySelector('[data-recruitment-view]')) body.replaceChildren();
   }
@@ -95,7 +94,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   }
 
   function renderForm(value, { focus, feedback = '', scroll = 0 } = {}) {
-    stopDepartures(value);
     showSheet(editorTitle, recruitmentForm(value.draft, value.metadata, { feedback }));
     body.scrollTop = scroll;
     if (focus) {
@@ -106,46 +104,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
 
   function renderReview(value) {
     const title = value.draft.state === 'confirmed' ? 'Chi tiết yêu cầu' : reviewTitle;
-    showSheet(title, recruitmentReview(value.draft, value.metadata.catalogue, value.progress, value.departures?.estimates));
+    showSheet(title, recruitmentReview(value.draft, value.metadata.catalogue, value.progress));
     if (value.draft.state === 'confirmed') void refreshProgress(value);
-  }
-
-  function stopDepartures(value) {
-    const departures = value?.departures;
-    if (!departures) return;
-    value.departures = null;
-    departures.estimates.clear();
-    departures.unsubscribe();
-  }
-
-  function watchDepartures(value, job) {
-    const upcoming = value.progress.invitations?.some(item => item.state === 'accepted'
-      && ['confirmed', 'reconfirmed', 'departed'].includes(item.mission?.state));
-    if (!upcoming || document.hidden) {
-      stopDepartures(value);
-      return;
-    }
-    if (value.departures) return;
-
-    const departures = { estimates: new Map() };
-    value.departures = departures;
-    departures.unsubscribe = invitationRepository().subscribeDeparture(job, payload => {
-      if (!current(value) || value.departures !== departures || document.hidden || !view('review')) return;
-      const { invitation, departed_at, duration_seconds, distance_meters } = payload ?? {};
-      if (!value.progress?.invitations?.some(item => item.id === invitation && item.state === 'accepted')
-        || typeof departed_at !== 'string' || !Number.isFinite(Date.parse(departed_at))
-        || !Number.isSafeInteger(duration_seconds) || duration_seconds < 0 || duration_seconds > 86400
-        || !Number.isSafeInteger(distance_meters) || distance_meters < 0) return;
-      departures.estimates.set(invitation, { departed_at, duration_seconds, distance_meters });
-      void refreshProgress(value);
-    });
-  }
-
-  function clearDepartureView() {
-    if (!editor?.departures) return;
-    stopDepartures(editor);
-    const panel = view('review')?.querySelector('[data-recruitment-progress]');
-    if (panel) panel.innerHTML = invitationProgress(editor.progress);
   }
 
   async function refreshProgress(value) {
@@ -165,8 +125,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const panel = form?.querySelector('[data-recruitment-progress]');
     const matchingButton = form?.querySelector('[data-recruitment-action="matching"]');
     if (!panel || !matchingButton) return;
-    watchDepartures(value, job);
-    panel.innerHTML = invitationProgress(value.progress, value.departures?.estimates);
+    panel.innerHTML = invitationProgress(value.progress);
     if (value.resolutionNotice) {
       const notice = document.createElement('p');
       notice.className = 'form-error';
@@ -185,7 +144,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const { value: invitation, operation } = button.dataset;
     const card = value.progress?.invitations?.find(item => item.id === invitation);
     if (!card?.mission?.resolution_actions?.includes(operation)) return;
-    stopDepartures(value);
     value.resolution = { invitation, operation };
     const form = resolutionForm(operation, 'requester');
     showSheet(form.title, form.body);
@@ -214,7 +172,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   }
 
   function renderStop(value) {
-    stopDepartures(value);
     showSheet('Dừng tuyển người', '<section class="sheet-form" data-recruitment-view="stop">'
       + '<p>Các lời mời còn mở sẽ đóng. Người đã nhận giữ nguyên công việc và các khung giờ.</p>'
       + '<p class="form-error" data-recruitment-message role="alert"></p><div class="recruitment-pair">'
@@ -444,7 +401,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     'voice-recorded': value => void sendVoice(value),
     done: () => sheet.close(),
     matching: value => {
-      stopDepartures(value);
       matching.open(value);
     },
     'refresh-progress': value => void refreshProgress(value),
@@ -509,13 +465,11 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   });
   sheet.addEventListener('close', () => { if (!sheet.open) reset(); });
   window.addEventListener('pagehide', () => {
-    clearDepartureView();
     editor?.recording?.cancel();
     if (editor?.voiceState && sheet.open) backToText(editor);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) clearDepartureView();
-    else if (editor && current(editor) && view('review') && editor.draft.state === 'confirmed') void refreshProgress(editor);
+    if (!document.hidden && editor && current(editor) && view('review') && editor.draft.state === 'confirmed') void refreshProgress(editor);
   });
   return { open, reset };
 }

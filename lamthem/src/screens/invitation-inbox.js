@@ -197,33 +197,25 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
   const canOfferEstimate = state => isCurrent(state) && !state.busy && !state.uncertain
     && !state.resolution && !state.confirmCancel && state.value?.mission?.state === 'departed';
 
-  async function offerDepartureEstimate(state, gateway) {
-    if (!isCurrent(state)) return;
-    state.estimating = true;
-    paint(state, { invitation: state.value });
-    try {
-      if (await gateway.departureAvailable(state.owner) && canOfferEstimate(state)) state.estimateConsent = true;
-    } catch {
-      // The saved departure remains usable when the service is unavailable.
-    } finally {
-      state.estimating = false;
-      if (canOfferEstimate(state)) paint(state, { invitation: state.value });
-    }
-  }
-
   async function shareDeparturePosition(id, share) {
     const state = detail;
     if (!state || state.id !== id || !state.estimateConsent || !canOfferEstimate(state)) return;
     state.estimateConsent = false;
-    state.estimating = share;
+    state.estimating = true;
     paint(state, { invitation: state.value });
-    if (!share) return;
 
+    let position = null;
     try {
-      const position = await currentPosition(navigator.geolocation);
-      if (canOfferEstimate(state)) await repository().estimateDeparture(state.owner, state.id, position);
+      if (share) position = await currentPosition(navigator.geolocation).catch(() => null);
+      if (!canOfferEstimate(state)) return;
+      const gateway = repository();
+      // A lost response can follow a committed write. Recover by reading the saved estimate.
+      await gateway.estimateDeparture(state.owner, id, position).catch(() => {});
+      if (!canOfferEstimate(state)) return;
+      const result = await gateway.detail(state.owner, id);
+      if (canOfferEstimate(state)) state.value = result.invitation;
     } catch {
-      // The departure is already saved. GPS and traffic estimation are optional.
+      // The trip is underway even when position or an updated estimate is unavailable.
     } finally {
       state.estimating = false;
       if (canOfferEstimate(state)) paint(state, { invitation: state.value });
@@ -251,12 +243,12 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
       if (owner() !== state.owner) return;
       const saved = Boolean(result.invitation.mission?.[missionFields[action]]);
       state.busy = false;
+      state.estimateConsent = saved && action === 'depart' && receipt?.status === 'recorded' && receipt.estimate;
       paint(state, result, { message: saved ? '' : 'Chưa lưu được thay đổi. Hãy kiểm tra thời gian và thử lại.' });
       if (saved) {
         missionChanged();
         if (action === 'cancel' && lists.accepted.ready) void load('accepted');
         if (isCurrent(state)) announce(missionMessages[action]);
-        if (action === 'depart' && receipt?.status === 'recorded' && receipt.estimate) void offerDepartureEstimate(state, gateway);
       }
     } catch {
       state.busy = false;

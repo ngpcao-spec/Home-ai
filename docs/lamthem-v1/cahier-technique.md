@@ -13,9 +13,11 @@ Révision du 17 décembre 2026 des sections de matching et de cycle de mission d
 
 ## Gestion des missions · départ
 
-Après une acceptation vérifiée, **Tôi bắt đầu đi** enregistre l’événement métier. Si le travailleur consent au GPS et qu’une tentative est disponible, le serveur utilise Google Maps Routes API `Compute Routes` en mode `TWO_WHEELER`. L’affectation et le compteur des tentatives du mois au Vietnam sont mis à jour dans une même transaction courte. Le plafond est configurable côté serveur, à 1 000 par défaut. Le matching, le classement, les invitations et les acceptations restent indépendants des itinéraires.
+**Tôi bắt đầu đi** enregistre le temps serveur et l’événement privé en premier. Avec une position autorisée, `lamthem_estimate_departure_eta` vérifie l’affectation et la version confirmée du lieu de mission. Le verrou de l’affectation garantit une seule estimation définitive par départ. Un départ enregistré reste valide si le GPS est refusé, indisponible ou sans destination exploitable.
 
-Le serveur envoie uniquement le point courant et la destination de l’affectation confirmée. La fiche ouverte du demandeur reçoit une diffusion privée, sans conservation ni rejeu. Les coordonnées, la distance, la durée et l’heure estimée ne vont ni en base ni dans les journaux ni dans le stockage du navigateur. Les événements de départ et d’arrivée, l’état du calcul et le compteur restent disponibles. Le mode sans estimation conserve le départ en cas de GPS refusé, de quota atteint ou de service indisponible. L’application ne fait aucun suivi, recalcul ou affichage sur carte. [Configuration et conditions de la phase 9](../lamthem-phase-9.md#estimation-du-trajet).
+Haversine utilise le rayon de **6 371 km**. La durée est `arrondi(distance_à_vol_d_oiseau × coefficient / vitesse_km_h × 60)`. La durée vaut zéro pour deux points identiques et au minimum une minute pour une distance positive. Les valeurs initiales sont **1,3** et **25 km/h**. La base conserve l’état, la durée, l’heure estimée d’arrivée et les paramètres appliqués. Les paramètres côté serveur s’appliquent uniquement aux prochains calculs. Les vues privées de la mission exposent aux participants l’heure de départ, la durée et l’ETA en heure du Vietnam.
+
+Les coordonnées reçues restent des entrées éphémères du RPC. La fiche ne transmet pas ces points au demandeur. Le calcul n’appelle aucun fournisseur externe et ne dépend d’aucun quota. Il ne s’exécute ni pendant le matching, ni après un rechargement, ni pendant l’acceptation ou l’arrivée manuelle. [Réglages et retour arrière](../lamthem-phase-9.md#estimation-du-trajet).
 
 ## Critères de validation
 
@@ -27,5 +29,5 @@ Le serveur envoie uniquement le point courant et la destination de l’affectati
 | Données et modes | Tarif horaire et forfait exacts. Tri par étoiles et départage technique stable. **Mới**, sélection automatique ou manuelle et favoris privés. |
 | Données absentes et confidentialité | Position manquante et résultat vide visibles. Seules les données d’affichage et la distance approximative sortent du serveur. Un compte tiers est refusé. |
 | Dépendances et performances | Une requête SQL de matching, zéro appel de routage et zéro appel OpenAI. Mesures locales sur 30, 100, 1 000 et 10 000 profils fictifs. |
-| Départ | Une tentative au plus par départ, plafond atomique, affichage privé immédiat et aucune estimation conservée. Départ utilisable sans GPS ni fournisseur et arrivée manuelle. |
+| Départ | Calcul interne unique, minutes et heure d’arrivée conservées, contrôle des comptes, départ possible sans GPS, arrivée manuelle. Zéro appel externe et zéro coût d’API. |
 | Publication | Migration et fonction uniquement pour Làm Thêm, artefact HOME AI inchangé vérifié par `PRESERVE_HOME_AI` et recette sur un compte autorisé. |

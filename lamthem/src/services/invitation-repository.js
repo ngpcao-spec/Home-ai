@@ -6,15 +6,6 @@ export function createInvitationRepository(client) {
     return data;
   }
 
-  async function departure(owner, action, invitation, position) {
-    const { data, error } = await client.functions.invoke('lamthem-estimate-departure', {
-      body: { owner, action, invitation, position, consent: action === 'estimate' ? true : undefined }, timeout: 14000,
-    });
-    if (error) throw error;
-    if (data?.owner !== owner) throw new Error('INVALID_DEPARTURE_OWNER');
-    return data;
-  }
-
   return {
     wave: (owner, job, criteria, confirmation) => call('lamthem_invitation_wave', owner, {
       p_job_id: job, p_mode: criteria.mode, p_radius: criteria.radius, p_expand: criteria.expand,
@@ -35,14 +26,8 @@ export function createInvitationRepository(client) {
     missionResolution: (owner, id, action, reason) => call('lamthem_mission_resolution', owner, {
       p_invitation: id, p_action: action, p_reason: reason,
     }),
-    departureAvailable: async owner => (await departure(owner, 'availability')).available === true,
-    estimateDeparture: (owner, id, { latitude, longitude }) => departure(owner, 'estimate', id, { latitude, longitude }),
-    subscribeDeparture(job, receive) {
-      const channel = client.channel('lamthem-departure:' + job, { config: { private: true } })
-        .on('broadcast', { event: 'estimate' }, ({ payload, meta }) => {
-          if (!meta?.replayed) receive(payload);
-        }).subscribe();
-      return () => { void client.removeChannel(channel); };
-    },
+    estimateDeparture: (owner, id, position) => call('lamthem_estimate_departure_eta', owner, {
+      p_invitation: id, p_latitude: position?.latitude ?? null, p_longitude: position?.longitude ?? null,
+    }),
   };
 }
