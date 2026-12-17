@@ -18,6 +18,28 @@ async function senderFor(publicKey: string, privateKey: string) {
   return sender;
 }
 
+async function probeTransport(vapidDetails: Vapid) {
+  const browser = await generateVapidPair();
+  const endpoint = 'https://web.push.apple.com/lamthem-isolated-probe';
+  const probe = createPushSender({ webpush, vapidDetails,
+    // This probe checks the deployed runtime's crypto without contacting a push service.
+    fetchImpl: async (target, options) => {
+      const headers = new Headers(options?.headers);
+      if (target !== endpoint || headers.get('content-encoding') !== 'aes128gcm'
+        || !headers.get('authorization')?.startsWith('vapid t=') || !options?.body) {
+        throw new Error('PUSH_PROBE_REQUEST');
+      }
+      return new Response(null, { status: 204 });
+    },
+  });
+  const [result] = await probe.run([{
+    id: crypto.randomUUID(), lease: crypto.randomUUID(), binding: crypto.randomUUID(), kind: 'message', attempt: 1,
+    endpoint, p256dh: browser.publicKey, auth: 'AQIDBAUGBwgJCgsMDQ4PEA',
+    valid_until: new Date(Date.now() + 60_000).toISOString(),
+  }]);
+  if (result?.code !== 'http_204') throw new Error('PUSH_PROBE_CRYPTO');
+}
+
 async function rpc(name: string, body: unknown) {
   const response = await fetch(url + '/rest/v1/rpc/' + name, {
     method: 'POST', headers: { apikey: role!, Authorization: 'Bearer ' + role, 'Content-Type': 'application/json' },
@@ -61,7 +83,11 @@ Deno.serve(async request => {
     if (!runtime.publicKey || !runtime.privateKey) return respond(503, { error: 'PUSH_CONFIGURATION' });
     stage = 'verify';
     const sender = await senderFor(runtime.publicKey, runtime.privateKey);
-    if (runtime.purpose === 'probe') return respond(200, { configured: true, processed: 0 });
+    if (runtime.purpose === 'probe') {
+      stage = 'transport_probe';
+      await probeTransport({ subject, publicKey: runtime.publicKey, privateKey: runtime.privateKey });
+      return respond(200, { configured: true, transportVerified: true, processed: 0 });
+    }
     if (runtime.purpose !== 'dispatch') return respond(401, { error: 'UNAUTHORIZED' });
     stage = 'claim';
     const batch = await rpc('lamthem_push_claim', { p_public_key: runtime.publicKey, p_limit: 50 });
