@@ -42,7 +42,7 @@ L’activation propre à Làm Thêm demandera un échange de jetons et un enregi
 
 ## Migration et retour arrière
 
-La [migration dédiée](../supabase/migrations/20261217024310_lamthem_phase_10_private_chat.sql) prépare les tables, index, déclencheurs et RPC Làm Thêm, un bucket privé et des politiques limitées au nouveau bucket et au préfixe de canal Làm Thêm. Les verrous DDL utilisent `NOWAIT` en fin de transaction. Un conflit de verrou annule la migration. Les tâches Cron existantes et les politiques HOME AI sont indépendantes.
+La [migration dédiée](../supabase/migrations/20261217033825_lamthem_phase_10_private_chat.sql) prépare les tables, index, déclencheurs et RPC Làm Thêm, un bucket privé et des politiques limitées au nouveau bucket et au préfixe de canal Làm Thêm. Les verrous DDL utilisent `NOWAIT` en fin de transaction. Un conflit de verrou annule la migration. Les tâches Cron existantes et les politiques HOME AI sont indépendantes.
 
 Vérifier l’état des migrations et la compatibilité des services Storage et Realtime. Appliquer seulement la migration de ce lot et déployer l’Edge dédiée. Contrôler le bucket, les restrictions et l’authentification avant le changement de frontend. Le push fast-forward doit partir de la référence distante contrôlée et borner le diff aux seuls fichiers de Làm Thêm. Le workflow Pages applique `PRESERVE_HOME_AI=true` et compare les octets publics avant le déploiement. Vérifier ensuite l’artefact réellement servi et le parcours avec les deux comptes de recette autorisés.
 
