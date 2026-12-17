@@ -36,3 +36,11 @@ Les coordonnées reçues restent des entrées éphémères du RPC. La fiche ne t
 ## Règlement direct · lot officiel 11
 
 Une ligne par affectation référence le montant figé dans les conditions du recrutement. Les écritures sérialisées concernent la déclaration, la réception et le signalement. Les notifications privées sont enregistrées dans la transaction. Les revenus sont agrégés à la lecture à partir des seules réceptions confirmées. Le QR facultatif est servi depuis un bucket Làm Thêm privé après contrôle de consentement pour chaque consultation. [Guide de règlement](../lamthem-phase-12.md)
+
+## Évaluations mutuelles · lot officiel 11
+
+L’ouverture dérive de la réalisation confirmée après le dernier créneau ou de l’interruption entérinée. Une contestation de la réalisation sans résolution garde l’état en attente. Les états de paiement ne participent pas au calcul de l’échéance. Une future décision administrative devra fournir un événement de résolution fiable et horodaté.
+
+La table privée `lamthem.reviews` utilise une contrainte d’unicité par affectation et auteur ainsi que par affectation et rôle. `lamthem.submit_review` vérifie le participant, verrouille l’affectation et valide l’échéance avant insertion. Une note seule porte une date de publication à 48 heures. Le second envoi ramène les deux dates au même horodatage de transaction. Les RPC de lecture, le centre de notifications et la source des moyennes appliquent le seuil serveur. Aucun envoi automatique n’est déclenché par cette échéance.
+
+Le matching lit les moyennes publiées en tant que travailleur et préserve le départage neutre. Le profil sépare les deux rôles et leurs compteurs. `lamthem.review_recipe_jobs` et le registre hérité mettent à part les missions certifiées. Une invitation de recette autorisée marque durablement ses notes lors de leur insertion, ce qui les exclut aussi du classement. [Migrations et retour arrière](../lamthem-phase-13.md)

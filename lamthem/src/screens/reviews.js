@@ -5,9 +5,10 @@ import { escapeHtml as html } from '../utils/html.js';
 const stars = [1, 2, 3, 4, 5];
 const formatter = new Intl.DateTimeFormat('vi-VN', { timeZone: TIME_ZONE, dateStyle: 'short', timeStyle: 'short' });
 const titles = { worker: 'Đánh giá người làm', requester: 'Đánh giá người thuê' };
-const rules = 'Đánh giá hiển thị khi cả hai đã gửi hoặc sau 48 giờ kể từ lúc hoàn tất công việc và thanh toán.';
+const rules = 'Đánh giá hiển thị khi cả hai đã gửi hoặc sau 48 giờ kể từ lúc xác nhận hoàn thành hoặc đồng ý dừng công việc.';
 const errors = {
   LAMTHEM_REVIEW_UNAVAILABLE: 'Bạn chưa thể đánh giá công việc này.',
+  LAMTHEM_REVIEW_PENDING: 'Đánh giá đang chờ giải quyết.',
   LAMTHEM_REVIEW_EXPIRED: 'Đã hết thời hạn đánh giá.',
   LAMTHEM_REVIEW_IMMUTABLE: 'Đánh giá đã gửi được giữ nguyên.',
   LAMTHEM_REVIEW_STARS_INVALID: 'Hãy chọn từ 1 đến 5 sao.',
@@ -63,7 +64,14 @@ function details(view, now) {
   const data = view.data;
   const identity = '<section class="card review-person"><span class="profile-picture" aria-hidden="true">'
     + icon('person')
-    + '</span><div><h3>' + html(data.counterparty || 'Thành viên Làm Thêm') + '</h3><p>' + html(data.activity) + '</p></div></section>';
+    + '</span><div><h3>' + html(data.counterparty || 'Thành viên Làm Thêm') + '</h3><p>' + html(data.activity) + '</p>'
+    + (data.is_recipe ? '<p class="review-deadline">Đánh giá thử nghiệm · chỉ hai người tham gia xem được.</p>' : '')
+    + '</div></section>';
+  if (data.state === 'pending_resolution') {
+    return identity + '<section class="card review-panel"><h3>Đánh giá đang chờ giải quyết</h3>'
+      + '<p>Bạn có thể đánh giá khi kết quả công việc hoặc việc gián đoạn được xác nhận.</p>'
+      + button('refresh', 'Cập nhật trạng thái', { disabled: view.busy }) + '</section>';
+  }
   if (data.state === 'published') {
     return identity + '<section class="card review-panel"><h3>Đánh giá đã công bố</h3>'
       + ratingSummary(data) + '<p class="review-deadline">' + html(formatter.format(new Date(data.published_at))) + '</p></section>';
@@ -90,7 +98,7 @@ function details(view, now) {
 export function renderReview(view) {
   const now = Date.parse(view.data?.server_now) + Math.max(0, Date.now() - (view.loadedAt ?? Date.now()));
   return '<div class="sheet-form" data-review-view>'
-    + (view.back ? button('back', 'Về thanh toán', { disabled: view.busy }) : '')
+    + (view.back ? button('back', 'Về công việc', { disabled: view.busy }) : '')
     + (view.error ? '<p role="alert" class="form-error" tabindex="-1">' + html(view.error) + '</p>' : '')
     + (view.busy ? '<p class="review-deadline" role="status">Đang xử lý…</p>' : '')
     + (view.data ? details(view, now) : (!view.busy ? button('refresh', 'Tải lại') : '')) + '</div>';

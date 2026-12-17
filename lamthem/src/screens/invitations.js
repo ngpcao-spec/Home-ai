@@ -57,9 +57,10 @@ function info(glyph, title, content) {
   return '<div class="invitation-info">' + icon(glyph) + '<div><span>' + title + '</span><div>' + content + '</div></div></div>';
 }
 
-function button(action, text, { value = '', style = 'outline', disabled = false, matching = false } = {}) {
+function button(action, text, { value = '', style = 'outline', disabled = false, matching = false, operation } = {}) {
   return '<button type="button" class="button ' + style + '" data-' + (matching ? 'match-' : '') + 'action="' + action
-    + '" data-value="' + html(value) + '"' + (disabled ? ' disabled' : '') + '>' + text + '</button>';
+    + '" data-value="' + html(value) + '"' + (operation ? ' data-operation="' + html(operation) + '"' : '')
+    + (disabled ? ' disabled' : '') + '>' + text + '</button>';
 }
 
 function badge(state) {
@@ -119,6 +120,12 @@ function interruptionDetails(interruption) {
     + '</div>';
 }
 
+function reviewAction(mission, invitation, job) {
+  const label = mission.review_state === 'pending_resolution' ? 'Xem trạng thái đánh giá'
+    : mission.review_state === 'available' ? (job ? 'Đánh giá người làm' : 'Đánh giá người thuê') : null;
+  return label ? button('review-open', label, { value: invitation, operation: job }) : '';
+}
+
 function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, estimateConsent }) {
   const mission = invitation.mission;
   if (!mission) return '';
@@ -141,7 +148,7 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
     + (invitation.state === 'accepted' ? button('chat-open', 'Nhắn tin', { value: invitation.id }) : '')
     + (mission.settlement_status === 'pending' || mission.interruption
       ? button('settlement-detail', 'Thanh toán', { value: invitation.id }) : '')
-    + (busy || uncertain ? '' : resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
+    + (busy || uncertain ? '' : reviewAction(mission, invitation.id) + resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
 }
 
 export function upcomingMission(upcoming) {
@@ -192,7 +199,7 @@ export function invitationProgress(progress, job) {
     + (item.mission ? '<div class="mission-person">' + (item.mission.state !== 'reconfirmed'
       ? '<strong>' + html(missionLabels[item.mission.state] ?? '') + '</strong>' : '')
       + missionTimes(item.mission) + button('chat-open', 'Nhắn tin', { value: item.id })
-      + resolutionButtons(item.mission, item.id, 'requester') + '</div>' : '') + '</li>').join('') + '</ul>';
+      + reviewAction(item.mission, item.id, job) + resolutionButtons(item.mission, item.id, 'requester') + '</div>' : '') + '</li>').join('') + '</ul>';
   return '<div class="invitation-progress">'
     + '<section class="invitation-progress-card"><h2>' + title + '</h2>'
     + '<div class="invitation-meter"><svg viewBox="0 0 124 124" aria-hidden="true">'

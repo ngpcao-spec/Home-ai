@@ -376,7 +376,7 @@ function clearReviewRoute() {
 
 const settlement = createSettlement({
   sheet, body: sheetBody, show: (title, content) => showSheet(title, content, 'settlement'),
-  owner: () => userId, repository: () => settlementRepository, connectionMessage, openReview: openReviews,
+  owner: () => userId, repository: () => settlementRepository, connectionMessage,
 });
 
 function openSettlement(kind, id, back) {
@@ -772,6 +772,12 @@ const actions = {
   notifications: () => void invitationInbox.showNotifications(),
   'invitation-open': button => void invitationInbox.open(button.dataset.value),
   'chat-open': button => openChat(button.dataset.value),
+  'review-open': button => {
+    const { value: invitation, operation: job } = button.dataset;
+    openReviews(invitation, job
+      ? () => void recruitmentEditor.open(userId, { id: job })
+      : () => void invitationInbox.open(invitation));
+  },
   'settlement-detail': button => {
     const invitation = button.dataset.value;
     openSettlement('detail', invitation, () => void invitationInbox.open(invitation));

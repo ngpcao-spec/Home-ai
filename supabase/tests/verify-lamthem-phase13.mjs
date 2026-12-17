@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { paymentMission } from './fixtures/lamthem-payment-mission.mjs';
 
 const person = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -33,6 +33,11 @@ export async function verifyReviews({ db, open }) {
   const c3 = await open();
   const metrics = { first:[], second:[], details:[], profile:[], aggregate:[], match:[] };
   const passed = [];
+  const supplemental = [];
+  function extra(numbers, message) {
+    supplemental.push(...numbers);
+    console.log(numbers.join(', ') + ' · ' + message);
+  }
   function ok(letters, message) {
     for (const letter of letters) passed.push(letter);
     console.log(letters + ' · ' + message);
@@ -52,15 +57,11 @@ export async function verifyReviews({ db, open }) {
   let daysAgo = 12;
   const mission = options => paymentMission(db,{ requester:employer,daysAgo:daysAgo+=4,...options });
 
-  async function setClosure(offer, owner, provider, age = '1 hour') {
-    const result = await db.query(
-      'insert into lamthem.payments(invitation_id,amount_vnd,method,declared_by,declared_at,received_by,received_at) '
-      + "select $1,planned_vnd,'cash',$2,clock_timestamp()-$4::interval-interval '10 minutes',$3,clock_timestamp()-$4::interval "
-      + 'from lamthem.payment_assignments where invitation_id=$1 returning received_at',
-      [offer,owner,provider,age],
-    );
-    return result.rows[0].received_at;
+  async function setCompletion(offer, age = '1 hour') {
+    await db.query('update lamthem.recruitment_assignments set work_confirmed_at=clock_timestamp()-$2::interval where invitation_id=$1',
+      [offer,age]);
   }
+  const resolveMission = (actor, offer, action, reason = null) => rpc(actor,'mission_resolution',[offer,action,reason]);
   function snapshot() {
     return authQuery(c3,null,'select public.lamthem_match_snapshot($1,$2,$3,$4,$5) as value',
       [employer,matchJob,'5000','auto',false],metrics.match,'service_role').then(rows=>rows[0].value);
@@ -72,17 +73,28 @@ export async function verifyReviews({ db, open }) {
   assert.ok(initialMatch.candidates.some(x=>x.id===key && x.rating===null && x.review_count===0));
   ok('GS','Absence de note artificielle dans le profil et le matching, même avec les anciens champs de projection remplis.');
 
-  const team = await mission({ workers:[worker,other,third],days:3 });
+  const unfinished = await mission({ workers:[third],days:3,daysAgo:-1,lifecycle:'active' });
+  const unfinishedId = unfinished.ids[0];
+  assert.equal((await rpc(third,'mission_action',[unfinishedId,'report'])).status,'not_available');
+  await db.query('update lamthem.recruitment_assignments set work_reported_at=clock_timestamp(),work_confirmed_at=clock_timestamp() '
+    + 'where invitation_id=$1',[unfinishedId]);
+  await check(review(third,unfinishedId));
+
+  const team = await mission({ workers:[worker,other,third],days:3,lifecycle:'reported' });
   const [a,b,c] = team.ids;
   await check(review(worker,a));
-  await close(employer,a,'declare','cash');
-  await check(review(employer,a));
-  await close(worker,a,'receive');
+  const confirmation = await resolveMission(employer,a,'confirm_work');
   const reviewWindow = await review(employer,a);
   assert.equal(reviewWindow.state,'open');
   assert.equal(reviewWindow.target_role,'worker');
-  assert.equal(Date.parse(reviewWindow.deadline)-new Date((await db.query(
-    'select received_at from lamthem.payments where invitation_id=$1',[a])).rows[0].received_at).getTime(),48*60*60*1000);
+  assert.equal(Date.parse(reviewWindow.deadline)-Date.parse(confirmation.at),48*60*60*1000);
+  assert.equal((await db.query('select count(*)::int as n from lamthem.payments where invitation_id=$1',[a])).rows[0].n,0);
+  const progress = await rpc(employer,'mission_recruitment_progress',[team.job]);
+  assert.equal(progress.invitations.find(i=>i.id===a).mission.review_state,'available');
+  assert.equal(progress.invitations.find(i=>i.id===b).mission.review_state,null);
+  const detail = await rpc(worker,'mission_invitation_detail',[a]);
+  assert.equal(detail.invitation.mission.review_state,'available');
+  extra([1,10,11],'Affectation réalisée et non réglée, accès des deux côtés, délais individuels et mission de trois jours.');
   const openWorker = await review(worker,a);
   assert.equal(openWorker.target_role,'requester');
   assert.ok((await feed(worker)).notifications.some(x=>x.kind==='review_open'&&x.review===a));
@@ -103,6 +115,12 @@ export async function verifyReviews({ db, open }) {
   await check(authQuery(c1,worker,'select stars from lamthem.reviews where invitation_id=$1',[a]));
   await check(rpc(outsider,'review',[a]));
   ok('AEP','Première note confidentielle, valeur, compteur, moyenne et classement tous masqués à la contrepartie.');
+  extra([13],'Lecture SQL brute, usurpation et fuite indirecte par profil, notification ou matching refusées.');
+  await close(employer,a,'declare','cash');
+  assert.equal((await review(worker,a)).deadline,reviewWindow.deadline);
+  await close(worker,a,'receive');
+  assert.equal((await review(employer,a)).deadline,reviewWindow.deadline);
+  extra([3],'Déclaration puis réception confirmée, date limite intacte à chaque état de règlement.');
 
   const second = await submit(worker,a,4,c1,'second');
   assert.equal(second.state,'published');
@@ -127,7 +145,7 @@ export async function verifyReviews({ db, open }) {
   }
   ok('U','Ouverture et publication sur le centre interne, un avis de publication par participant et sans valeur divulguée.');
 
-  await setClosure(b,employer,other);
+  await setCompletion(b);
   await submit(employer,b,3,c1,'first');
   const boundary = (await db.query('select deadline from lamthem.review_assignments where invitation_id=$1',[b])).rows[0].deadline;
   const around = (await db.query("select lamthem.review_detail(a,$2,a.deadline-interval '1 microsecond') as before, "
@@ -136,20 +154,25 @@ export async function verifyReviews({ db, open }) {
   assert.equal(around.at.received_stars,3);
   assert.equal(Date.parse(around.at.published_at),boundary.getTime());
   // Shift the fixture timeline without exposing a client-side clock or waiting 48 hours.
-  await db.query("update lamthem.payments set declared_at=declared_at-interval '48 hours',received_at=received_at-interval '48 hours' where invitation_id=$1",[b]);
+  await db.query("update lamthem.recruitment_assignments set work_confirmed_at=work_confirmed_at-interval '48 hours' where invitation_id=$1",[b]);
   await db.query("update lamthem.reviews set submitted_at=submitted_at-interval '48 hours',publish_at=publish_at-interval '48 hours' where invitation_id=$1",[b]);
+  const otherKey = await candidateKey(other);
+  assert.equal((await snapshot()).candidates.find(item=>item.id===otherKey).rating,3);
   assert.equal((await review(other,b)).received_stars,3);
   assert.equal((await ratings(other)).worker.average,3);
   await check(submit(other,b,5),'55000');
   assert.equal((await submit(employer,b,3)).state,'published');
-  await setClosure(c,employer,third,'49 hours');
+  await setCompletion(c,'49 hours');
+  await close(employer,c,'declare','cash');
+  await close(third,c,'receive');
   assert.equal((await review(third,c)).state,'closed');
   assert.equal((await ratings(third)).worker.count,0);
   await check(submit(third,c,4),'55000');
-  ok('DF','Publication unique à l’échéance au microseconde près, refus d’une note tardive, fermeture vide sans moyenne.');
+  ok('DF','Publication unique à l’échéance à la microseconde près, refus d’une note tardive, fermeture vide sans moyenne.');
+  extra([7,12],'Note seule publiée à la borne. Un paiement ultérieur ne rouvre pas un délai expiré.');
 
   const race = await mission({ workers:[fourth] });
-  await setClosure(race.ids[0],employer,fourth);
+  await setCompletion(race.ids[0]);
   const calls = await Promise.all([
     submit(employer,race.ids[0],5,c1,'first'),
     submit(fourth,race.ids[0],2,c2,'second'),
@@ -164,9 +187,10 @@ export async function verifyReviews({ db, open }) {
   assert.equal((await submit(fourth,race.ids[0],2,reconnect)).state,'published');
   await check(submit(fourth,race.ids[0],3,reconnect),'55000');
   ok('LMT','Trois connexions simultanées, deux écritures uniques, état conservé après nouvelle connexion.');
+  extra([8],'Deux envois simultanés et une relance, deux lignes et un seul horodatage de publication.');
 
   const crossing = await mission({ workers:[fourth] });
-  await setClosure(crossing.ids[0],employer,fourth,'47 hours 59 minutes 58 seconds');
+  await setCompletion(crossing.ids[0],'47 hours 59 minutes 58 seconds');
   await c1.query('begin');
   await c1.query('select 1 from lamthem.recruitment_assignments where invitation_id=$1 for no key update',[crossing.ids[0]]);
   const beforeLockRelease = submit(employer,crossing.ids[0],4,c2).then(result=>({result}),error=>({error}));
@@ -193,23 +217,83 @@ export async function verifyReviews({ db, open }) {
   ok('NOQ','Auto-évaluation, tiers, faux déclarant, lecture anonyme, notes invalides et écritures directes refusés.');
 
   const refused = await mission({ workers:[other] });
-  await setClosure(refused.ids[0],employer,other);
+  await setCompletion(refused.ids[0]);
   await db.query("update lamthem.invitations set state='refused' where id=$1",[refused.ids[0]]);
   await check(submit(employer,refused.ids[0],5));
-  const interrupted = await mission({ workers:[fourth],lifecycle:'interrupted' });
-  await check(submit(fourth,interrupted.ids[0],5));
+  const cancelled = await mission({ workers:[fourth],daysAgo:-5,lifecycle:'active' });
+  await db.query('update lamthem.recruitment_assignments set confirmed_at=clock_timestamp(),arrived_at=null,work_started_at=null '
+    + 'where invitation_id=$1',[cancelled.ids[0]]);
+  assert.equal((await rpc(fourth,'mission_action',[cancelled.ids[0],'cancel'])).status,'recorded');
+  await check(review(fourth,cancelled.ids[0]));
+  await check(submit(fourth,cancelled.ids[0],5));
+  extra([4],'Annulation avant commencement par la RPC de mission, aucun avis accessible.');
+
+  const interrupted = await mission({ workers:[fourth],lifecycle:'active' });
+  const interruptId = interrupted.ids[0];
+  await resolveMission(fourth,interruptId,'interrupt','Gián đoạn thử nghiệm');
+  assert.equal((await review(employer,interruptId)).state,'pending_resolution');
+  await check(submit(fourth,interruptId,5),'55000');
+  await check(resolveMission(fourth,interruptId,'agree_interruption'));
+  const agreement = await resolveMission(employer,interruptId,'agree_interruption');
+  assert.equal((await review(fourth,interruptId)).state,'open');
+  assert.equal(Date.parse((await review(fourth,interruptId)).deadline)-Date.parse(agreement.at),48*60*60*1000);
+  assert.equal((await submit(fourth,interruptId,5)).state,'submitted');
+  extra([5],'Interruption confirmée par la contrepartie, délai ouvert à la réponse enregistrée.');
+  const disputedInterruption = await mission({ workers:[fourth],lifecycle:'active' });
+  await resolveMission(fourth,disputedInterruption.ids[0],'interrupt','Gián đoạn thử nghiệm');
+  await resolveMission(employer,disputedInterruption.ids[0],'dispute_interruption','Thông tin cần kiểm tra');
+  assert.equal((await review(fourth,disputedInterruption.ids[0])).state,'pending_resolution');
+  await check(submit(fourth,disputedInterruption.ids[0],5),'55000');
+
+  const contested = await mission({ workers:[fourth],lifecycle:'reported' });
+  const contestedId = contested.ids[0];
+  await resolveMission(employer,contestedId,'dispute_work','Chưa xác nhận kết quả');
+  const pending = await review(fourth,contestedId);
+  assert.equal(pending.state,'pending_resolution');
+  assert.equal(pending.deadline,null);
+  await check(submit(fourth,contestedId,5),'55000');
+  await check(review(outsider,contestedId));
+  extra([6],'Réalisation contestée et interruption non résolue en attente. Accès à l’attente réservé aux parties.');
+
   const disputed = await mission({ workers:[fourth] });
-  await close(employer,disputed.ids[0],'declare','cash');
-  await rpc(fourth,'payment_write',[disputed.ids[0],'issue',null,'not_received','Recette',null]);
-  await check(submit(fourth,disputed.ids[0],5));
-  const recipe = await mission({ workers:[worker] });
-  await setClosure(recipe.ids[0],employer,worker);
+  const disputedId = disputed.ids[0];
+  await setCompletion(disputedId);
+  const previousDeadline = (await review(fourth,disputedId)).deadline;
+  await close(employer,disputedId,'declare','cash');
+  await rpc(fourth,'payment_write',[disputedId,'issue',null,'not_received','Recette',null]);
+  assert.equal((await review(fourth,disputedId)).deadline,previousDeadline);
+  assert.equal((await submit(fourth,disputedId,5)).state,'submitted');
+  ok('VW','Invitation refusée, annulation et litige sur la réalisation bloquent. Le litige financier laisse l’avis ouvert.');
+  extra([2],'Paiement contesté, note possible et échéance intacte.');
+
+  const newcomer = person(15);
+  const recipe = await mission({ workers:[newcomer,other] });
+  const [privateOffer,excludedOffer] = recipe.ids;
+  await setCompletion(privateOffer);
+  await setCompletion(excludedOffer);
   await db.query('insert into lamthem.payment_recipe_jobs(job_id) values($1)',[recipe.job]);
-  await check(submit(worker,recipe.ids[0],1));
-  ok('VW','Invitation refusée, interruption, paiement contesté et recette identifiée exclus.');
+  await check(submit(newcomer,privateOffer,1));
+  await db.query('insert into lamthem.review_recipe_jobs(job_id,private_invitation_id) values($1,$2)',[recipe.job,privateOffer]);
+  const workerRatings = await ratings(newcomer);
+  assert.deepEqual(workerRatings.worker,{average:null,count:0});
+  const employerRatings = await ratings(employer);
+  const beforeRecipe = (await snapshot()).candidates;
+  assert.equal((await submit(newcomer,privateOffer,1)).is_recipe,true);
+  assert.equal((await review(employer,privateOffer)).received_stars,null);
+  assert.equal((await submit(employer,privateOffer,1)).state,'published');
+  assert.equal((await review(newcomer,privateOffer)).received_stars,1);
+  await check(review(outsider,privateOffer));
+  await check(submit(other,excludedOffer,1));
+  await check(authQuery(c1,newcomer,'delete from lamthem.review_recipe_jobs where job_id=$1',[recipe.job]));
+  assert.ok(!(await feed(newcomer)).notifications.some(item=>item.review===privateOffer));
+  assert.deepEqual(await ratings(newcomer),workerRatings);
+  assert.deepEqual(await ratings(employer),employerRatings);
+  assert.deepEqual((await snapshot()).candidates,beforeRecipe);
+  assert.equal((await db.query('select count(*)::int as n from lamthem.reviews where invitation_id=$1 and is_recipe',[privateOffer])).rows[0].n,2);
+  extra([9],'Deux avis privés de recette restent exclus des moyennes, compteurs, Mới, notifications et matching.');
 
   async function pair(owner, offer, target, toWorker, toRequester) {
-    await setClosure(offer,owner,target);
+    await setCompletion(offer);
     await submit(owner,offer,toWorker,c1,'first');
     await submit(target,offer,toRequester,c1,'second');
   }
@@ -275,7 +359,9 @@ export async function verifyReviews({ db, open }) {
     metrics.aggregate.push(performance.now()-start);
   }
 
-  await db.query(await readFile(new URL('../rollbacks/20261217095110_lamthem_phase_13_reviews.down.sql',import.meta.url),'utf8'));
+  const rollbacks = new URL('../rollbacks/',import.meta.url);
+  const rollback = (await readdir(rollbacks)).find(name=>name.endsWith('_lamthem_phase_13_reviews.down.sql'));
+  await db.query(await readFile(new URL(rollback,rollbacks),'utf8'));
   await check(submit(worker,a,4));
   assert.equal((await ratings(worker)).worker.count,6);
   assert.equal((await review(worker,a)).received_stars,5);
@@ -284,6 +370,7 @@ export async function verifyReviews({ db, open }) {
     return {n,medianMs:Number(((sorted[(n-1)>>1]+sorted[n>>1])/2).toFixed(2))};
   };
   assert.deepEqual([...new Set(passed)].sort(),'ABCDEFGHIJKLMNOPQRSTUVWX'.split(''));
-  return { passed:[...new Set(passed)].sort(),timings:Object.fromEntries(Object.entries(metrics).map(([k,v])=>[k,stats(v)])),
+  assert.deepEqual([...new Set(supplemental)].sort((a,b)=>a-b),Array.from({length:13},(_,i)=>i+1));
+  return { passed:[...new Set(passed)].sort(),supplemental:supplemental.sort((a,b)=>a-b),timings:Object.fromEntries(Object.entries(metrics).map(([k,v])=>[k,stats(v)])),
     simultaneousConnections:3,rollbackPreserved:true };
 }

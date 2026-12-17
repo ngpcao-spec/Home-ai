@@ -34,3 +34,11 @@ L’arrivée reste manuelle. Une mission sur plusieurs jours conserve un départ
 Le demandeur règle directement chaque travailleur, en espèces ou par virement. Après confirmation de la réalisation, il déclare le règlement du montant individuel convenu. Le travailleur confirme la réception ou signale un problème. Les confirmations sont individuelles et le silence garde le paiement en attente. Le QR bancaire est facultatif et le travailleur en autorise le partage pour l’affectation concernée.
 
 Le revenu déclaratif est compté le jour de la confirmation de réception, au mois civil du Vietnam. Un désaccord préserve le montant convenu et l’historique. Les montants partiels et le montant dû en cas d’interruption relèvent d’une décision distincte.
+
+## Évaluations mutuelles · lot officiel 11
+
+Une affectation ouvre une note entière de 1 à 5 étoiles par sens lorsque sa réalisation est confirmée. Le paiement en attente, contesté ou reçu suit son propre parcours. Une mission sur plusieurs jours doit avoir accompli tous ses créneaux. Une interruption confirmée par les deux parties ouvre la note à l’heure de l’accord. Une annulation avant commencement et une invitation non acceptée ne donnent pas accès à l’avis. Les conflits portant sur la réalisation ou sur une interruption non résolue laissent l’avis en attente. Le futur traitement administratif devra horodater la décision qui établit la réalisation ou entérine l’interruption.
+
+Chaque affectation conserve ses propres 48 heures, à partir de l’événement ci-dessus. Les anciennes missions gardent leur échéance historique. Les participants voient les deux notes au second envoi ou l’unique note une fois le délai expiré. Une note publiée contribue uniquement à la moyenne du rôle évalué. **Mới** signifie que le rôle n’a encore aucun avis publié. Le matching utilise seulement la moyenne travailleur et conserve une place pour un nouveau travailleur lorsque la vague automatique le permet.
+
+Les recettes sont identifiées individuellement par référence. Les notes d’une recette autorisée sont visibles uniquement dans son espace privé et restent exclues des indicateurs réels. [Guide des évaluations](../lamthem-phase-13.md)

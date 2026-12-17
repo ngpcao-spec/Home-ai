@@ -1,39 +1,38 @@
 # Làm Thêm · Évaluations mutuelles
 
-La phase 13 couvre les avis du lot officiel **11 — Paiements et avis**. Les cahiers envisageaient des appréciations et un commentaire facultatif. La décision V1 retient une note entière de 1 à 5 étoiles. Les cahiers laissaient ouvert le point de départ des 48 heures. Le délai démarre à la clôture financière normale de chaque affectation.
+La phase 13 couvre les avis du lot officiel **11 — Paiements et avis**. Chaque partie peut laisser une note entière de 1 à 5 étoiles par affectation. Une confirmation explicite rend la note immuable.
 
-## Parcours des participants
+## Ouverture et délai
 
-- Après la déclaration de réalisation, sa confirmation, la déclaration de paiement et la confirmation de réception, chaque participant peut évaluer l’autre dans **Công việc**. L’ouverture suit la clôture de l’affectation, indépendamment de l’état des autres membres de l’équipe.
-- Une seule note par sens couvre tous les créneaux de l’affectation. L’écran propose cinq étoiles sans choix préalable et une confirmation explicite. Une note envoyée reste en lecture seule.
-- Deux notes sont publiées ensemble dès le second envoi. Une note seule devient visible à la date limite. Une affectation sans note à l’échéance reste sans avis. Une nouvelle note est refusée à partir de l’instant limite, même si une requête reçue avant l’échéance a dû attendre le verrou PostgreSQL.
-- Les heures visibles utilisent **Asia/Ho_Chi_Minh**. Le centre de notifications propose le lien vers l’avis à l’ouverture, puis lors de la publication. Les notifications d’évaluation sont affichées dans l’application et dédupliquées par affectation et type d’événement.
-- Les affectations annulées, interrompues ou contestées restent hors du parcours normal. Un désaccord de règlement bloque donc actuellement l’accès à l’avis. La future règle administrative déterminera le traitement de ces situations.
+| État de l’affectation | Accès à l’évaluation et point de départ |
+| --- | --- |
+| Réalisation confirmée, paiement reçu, en attente ou contesté | Ouverture à l’heure serveur de la confirmation de réalisation. Pour plusieurs jours, le dernier créneau doit être terminé. |
+| Invitation non acceptée ou refusée, annulation avant commencement | Aucun accès à l’évaluation. |
+| Interruption après commencement confirmée par les deux parties | Ouverture à l’heure de la réponse par laquelle la seconde partie entérine l’interruption. |
+| Réalisation contestée ou interruption non résolue | Évaluation en attente. La future administration devra enregistrer le moment où sa décision établit la réalisation ou entérine l’interruption. |
 
-## Calcul, profil et matching
+Le délai de 48 h est individuel et indépendant du règlement. Déclaration, contestation et réception du paiement laissent l’échéance identique. Les missions existantes conservent leurs horodatages historiques. Une fenêtre échue reste fermée. Une fenêtre encore ouverte conserve uniquement son temps restant. Les dates sont affichées en heure du Vietnam.
 
-Chaque moyenne est la somme des notes publiées du rôle divisée par leur nombre. **Cá nhân** affiche séparément la note reçue comme travailleur et comme demandeur, avec le nombre de notes et **Mới** quand ce rôle est encore sans évaluation. L’écran arrondit la moyenne à une décimale. Le matching utilise la moyenne PostgreSQL du rôle travailleur avant arrondi. À moyenne égale, l’ordre stable suit l’UUID technique du travailleur. Une vague automatique continue de réserver une invitation à un nouveau travailleur éligible quand il y en a un.
+Les participants accèdent à l’avis depuis la mission dans **Công việc**. Deux notes deviennent visibles simultanément au second envoi. Une note seule devient visible à l’échéance. Le centre de notifications l’affiche à sa prochaine consultation. L’échéance passe sans envoi automatique.
 
-Le profil et le matching lisent la même source. La sélection regroupe les notes des candidats déjà éligibles en une opération SQL. Une note publiée par échéance entre dans le matching dès la prochaine recherche, même si personne n’ouvre le profil. La fermeture du chat suit sa propre échéance.
+## Profil, matching et confidentialité
 
-## Cloisonnement et publication
+Chaque moyenne se calcule à partir des notes publiées pour son seul rôle. **Cá nhân** affiche la note comme travailleur, la note comme demandeur, leurs compteurs et **Mới** pour le rôle sans avis. Le matching utilise la moyenne travailleur avant arrondi, puis l’UUID technique en cas d’égalité. Une vague automatique réserve toujours une invitation à un nouveau travailleur éligible quand il y en a un.
 
-`lamthem.reviews` est privée et applique RLS. Les rôles clients ne peuvent lire ou écrire ces lignes directement. Les RPC authentifiées déduisent les participants et le rôle évalué à partir de l’affectation autorisée. Elles renvoient la note de son auteur. La contrepartie reçoit cette note à partir de sa date de publication. Le profil, les compteurs, le matching et le centre de notifications appliquent le même seuil serveur. [RLS Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security)
+La table des avis et le registre de recette sont privés et protégés par RLS. Les RPC vérifient la session, l’affectation, les participants, l’état de réalisation et l’heure serveur. Le verrou sur l’affectation sérialise les dépôts et les transitions de la mission. La base garantit l’unicité par auteur et par rôle. Une répétition à l’identique retourne la note existante. Le profil, les compteurs, le matching et les notifications ne voient la note reçue qu’après publication. [RLS Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
-PostgreSQL verrouille la ligne de l’affectation avant de vérifier l’échéance et d’inscrire l’avis. Le second envoi inscrit la même heure de publication pour les deux avis dans une transaction. La contrainte d’unicité couvre l’affectation et l’auteur ainsi que l’affectation et le rôle évalué. Une nouvelle tentative de la même note renvoie le résultat existant. Une autre valeur est refusée. [Verrous PostgreSQL 17](https://www.postgresql.org/docs/17/explicit-locking.html)
+## Missions de recette
 
-Quand il n’y a qu’une note, la date limite est inscrite dès l’envoi. Aucune tâche planifiée ne modifie l’avis. La mise en visibilité est déterminée à chaque lecture selon l’heure serveur. Le lot n’introduit aucun appel hors de Supabase.
+Le registre propre aux évaluations complète les exclusions déjà enregistrées par la phase 12 et conserve les données financières. La procédure d’inscription vérifie les références exactes, le propriétaire et la liste d’invitations. L’identification ne repose ni sur le libellé ni sur une règle générale liée au compte.
 
-## Recettes et mise en service ultérieure
+Les avis d’une recette restent bloqués, sauf pour l’invitation privée explicitement autorisée dans le registre. Cette exception permet une recette avec les deux participants Google autorisés. Le serveur inscrit un marqueur de recette sur chaque note créée dans ce parcours. Ce marqueur et les registres sont consultés pour exclure les avis fictifs des moyennes, du compteur, de **Mới**, du matching et des notifications générales. L’écran privé porte le libellé **Đánh giá thử nghiệm**. Les lectures par un tiers restent interdites.
 
-Le registre privé `lamthem.payment_recipe_jobs` exclut les missions certifiées de l’ouverture des avis et du calcul des moyennes. Les deux anciens paiements fictifs confirmés se trouvent déjà dans ce registre. Parmi les autres demandes repérées, cinq missions des comptes autorisés sont à inscrire après revalidation et accord avant un éventuel déploiement. Deux libellés de phase 9 restent à confirmer. La note de recette donne les références exactes. Les futurs essais d’évaluation utilisent des profils fictifs en environnement isolé.
+## Publication et retour arrière
 
-La migration à préparer est `20261217095110_lamthem_phase_13_reviews.sql`. Au moment d’une éventuelle publication, vérifier le registre Supabase et la version de `lamthem.match_snapshot`. La migration contrôle les fragments qu’elle remplace et s’interrompt si la définition attendue a changé. Vérifier les RPC du profil, du matching et des notifications, puis publier l’interface selon `PRESERVE_HOME_AI`. [Fonctions Supabase](https://supabase.com/docs/guides/database/functions)
+1. Vérifier le SHA publié et le registre Supabase. Appliquer uniquement la migration `20261217103332_lamthem_phase_13_review_recipes.sql` si elle est absente.
+2. Contrôler les références et exécuter `supabase/operations/register_lamthem_phase_13_review_recipes.sql` sur le projet de production avant d’installer les RPC. Cette opération écrit uniquement le registre des avis.
+3. Vérifier que toutes les recettes établies sont couvertes. Appliquer uniquement `20261217103345_lamthem_phase_13_reviews.sql`. Elle valide les points d’intégration des missions et du matching et annule sa transaction si la définition attendue a changé.
+4. Vérifier le backend puis publier l’interface sous `PRESERVE_HOME_AI`. Pour la recette hébergée, utiliser uniquement l’invitation autorisée et les deux participants validés. Contrôler les deux projections de réputation avant et après.
+5. En cas de retour arrière, exécuter `supabase/rollbacks/20261217103345_lamthem_phase_13_reviews.down.sql` pour suspendre les écritures, puis republier le build antérieur de Làm Thêm si nécessaire. Les notes, leurs états et les données de mission et de règlement restent conservés. Une correction peut rétablir les deux permissions `EXECUTE` de la migration.
 
-## Retour arrière ciblé
-
-Le script `supabase/rollbacks/20261217095110_lamthem_phase_13_reviews.down.sql` suspend les deux points d’entrée d’écriture du rôle authentifié. Les avis stockés, leurs dates de publication, les lectures et les moyennes restent disponibles. Revenir au build Làm Thêm précédent selon `PRESERVE_HOME_AI` si le problème touche l’interface. Pour reprendre les écritures après correction, rétablir les deux permissions `EXECUTE` de la migration.
-
-## Recette reproductible
-
-La suite `supabase/tests/verify-lamthem-phase13.mjs` utilise les migrations et les jeux fictifs du projet dans un PostgreSQL isolé. Elle contrôle les 24 scénarios A à X, la limite à la microseconde, les appels concurrents sur trois connexions actives, les accès directs et la préservation des avis lors de la suspension des envois. `test/lamthem-reviews.test.mjs` vérifie l’écran, les liens privés et la récupération après perte de la réponse serveur.
+Le changement est couvert dans `supabase/tests/verify-lamthem-phase13.mjs` par A à X et les 13 contrôles complémentaires. Les tests incluent une échéance contrôlée, de vraies connexions concurrentes dans une base isolée, des accès SQL directs et l’exclusion d’une recette après publication privée. L’interface est couverte par `test/lamthem-reviews.test.mjs`. [Fonctions Supabase](https://supabase.com/docs/guides/database/functions)

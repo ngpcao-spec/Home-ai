@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { notificationLink, notificationRoute } from '../lamthem/src/domain/notification-links.js';
 import { renderAccountProfile } from '../lamthem/src/screens/account.js';
 import { createReviewRepository, createReviews, renderReview } from '../lamthem/src/screens/reviews.js';
-import { settlementView } from '../lamthem/src/screens/settlement-view.js';
+import { invitationDetail, invitationProgress } from '../lamthem/src/screens/invitations.js';
 
 const owner = '17dc3881-12f7-4a2f-8f70-dadd6e540001';
 const invitation = '17dc3881-12f7-4a2f-8f70-dadd6e540004';
@@ -49,16 +49,24 @@ test('profile keeps the newcomer state and counts independent in each role', () 
   assert.doesNotMatch(markup,/Đánh giá chung/);
 });
 
-test('only a normal completed settlement exposes review and notices deep-link to it', () => {
-  const payment = {invitation,role:'requester',state:'confirmed',activity:'Phục vụ',planned_vnd:140000,slots:[]};
-  assert.match(settlementView({kind:'detail',data:payment}),/Đánh giá người làm/);
-  assert.match(settlementView({kind:'detail',data:{...payment,role:'worker'}}),/Đánh giá người thuê/);
-  for (const patch of [{recipe:true},{state:'declared'},{state:'issue'},{state:'blocked'}]) {
-    assert.doesNotMatch(settlementView({kind:'detail',data:{...payment,...patch}}),/data-payment="review"/);
-  }
+test('mission screens show server review eligibility without checking payment', () => {
+  const accepted = {id:invitation,state:'accepted',activity:'Phục vụ',slots:[],mission:{state:'work_confirmed',review_state:'available'}};
+  assert.match(invitationDetail(accepted),/Đánh giá người thuê/);
+  const progress = {state:'filled',confirmed:1,remaining:0,headcount:1,invitations:[accepted]};
+  assert.match(invitationProgress(progress,owner),new RegExp('data-operation="' + owner + '">Đánh giá người làm'));
+  const underReview = { ...accepted, mission:{state:'work_disputed',review_state:'pending_resolution'} };
+  assert.match(invitationDetail(underReview),/Xem trạng thái đánh giá/);
+  assert.doesNotMatch(invitationDetail({...accepted,mission:{state:'work_confirmed'}}),/data-action="review-open"/);
   const hash = notificationLink({review:invitation});
   assert.deepEqual(notificationRoute(hash),{kind:'review',id:invitation,hash});
   assert.equal(notificationLink({review:'javascript:invalid'}),null);
+});
+
+test('a work dispute shows a waiting state and a private fixture is labeled', () => {
+  const waiting = renderReview({data:evaluation({state:'pending_resolution',deadline:null})});
+  assert.match(waiting,/Đánh giá đang chờ giải quyết/);
+  assert.doesNotMatch(waiting,/data-review="prepare"|type="radio"/);
+  assert.match(renderReview({data:evaluation({is_recipe:true})}),/Đánh giá thử nghiệm/);
 });
 
 test('repository checks owner and assignment after a response', async () => {
