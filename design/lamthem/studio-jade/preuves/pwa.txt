@@ -1,0 +1,6 @@
+OK WebKit iPhone émulé, manifeste et lancement autonome simulé
+OK OAuth simulé dans un autre contexte, retour et session dans la page autonome originale
+OK Activation sur geste, fermeture/réouverture avec session et abonnement conservés, désactivation
+OK Fenêtre OAuth fermée et connexion de secours dans la même fenêtre
+OK OAuth sans opener, session Supabase retrouvée dans le stockage partagé
+OK Connexion et retour OAuth standard dans Chromium

@@ -1,0 +1,16 @@
+{
+  "testedAt": "2026-12-17T17:06:46.011Z",
+  "revision": "819a3df3ccfb509bd76f776e0535672484003197",
+  "productionBuild": "17c8b0363f7312d8e4a82e4ffcccc9dfa2bcc0d5",
+  "homeAiPaths": 120,
+  "identicalToLive": 120,
+  "differences": [],
+  "changesIfRevisionIsUsedForHomeAiVersion": [
+    "admin/index.html",
+    "index.html",
+    "provider/index.html",
+    "provider/provider-sw.js",
+    "src/runtime-config.js"
+  ],
+  "lamthemAuthBuild": true
+}
