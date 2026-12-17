@@ -177,6 +177,7 @@
 
 :is(.jade-schedule-link, .jade-conversation) > .icon { inline-size: 19px; block-size: 19px; color: var(--jade-dark); }
 :is(.jade-schedule-link, .jade-conversation) small { color: var(--muted); font-size: 12px; }
+.jade-schedule-link small { color: var(--jade-dark); }
 
 .upcoming h2 { margin: var(--jade-2) 0 var(--jade-3); font-size: clamp(21px, 5.6vw, 26px); }
 .jade-home .ready-card { min-block-size: 70px; }
@@ -376,6 +377,8 @@
   overflow-wrap: anywhere;
 }
 .jade-mission-heading p { color: var(--muted); font-size: 13px; }
+.jade-mission .invitation-status[data-state="accepted"] { color: var(--jade-success); }
+.jade-mission .invitation-status[data-state="open"] { color: var(--jade-warning); }
 .jade-mission-meta {
   display: flex;
   flex-wrap: wrap;
@@ -412,6 +415,7 @@
 .chat-thread { gap: var(--jade-3); }
 .chat-avatar { inline-size: 42px; block-size: 42px; flex-basis: 42px; }
 .chat-mission { padding: var(--jade-3); border-radius: var(--jade-radius-small); }
+.chat-mission p { color: var(--jade-dark); }
 .chat-scroll { padding: var(--jade-2); border-radius: var(--radius); background: var(--jade-mineral); }
 .chat-scroll ol { gap: var(--jade-3); }
 .chat-bubble { padding: var(--jade-2) var(--jade-3); border-end-start-radius: var(--jade-1); background: var(--jade-white); }
@@ -434,6 +438,7 @@
 @media (hover: hover) {
   .jade-action-secondary:hover, .jade-schedule-link:hover { background: #CDE6DF; }
   .jade-conversation:hover, .jade-header-location:hover { background: var(--jade-pale); }
+  .jade-conversation:hover small { color: var(--jade-dark); }
   .jade-slot-preset[aria-pressed="false"]:hover { border-color: var(--jade-outline); }
 }
 
