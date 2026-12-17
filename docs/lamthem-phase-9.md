@@ -52,7 +52,7 @@ Un changement affecte les prochains calculs. Les résultats et paramètres déj�
 
 ## Migration, compatibilité et retour arrière
 
-La [migration initiale](../supabase/migrations/20261216142857_lamthem_phase_9_mission_lifecycle.sql) conserve les transitions, réservations et notifications métier. La [migration d’estimation interne](../supabase/migrations/20261217013705_lamthem_phase_9_internal_departure_eta.sql) ajoute des champs facultatifs aux affectations. Elle demande le verrou ciblé en fin de transaction avec `NOWAIT`. La contrainte s’applique aux écritures sans scanner l’historique sous ce verrou. Les profils, disponibilités, réservations et tâches planifiées restent indépendants.
+La [migration initiale](../supabase/migrations/20261216142857_lamthem_phase_9_mission_lifecycle.sql) conserve les transitions, réservations et notifications métier. La [migration d’estimation interne](../supabase/migrations/20261217015217_lamthem_phase_9_internal_departure_eta.sql) ajoute des champs facultatifs aux affectations. Elle demande le verrou ciblé en fin de transaction avec `NOWAIT`. La contrainte s’applique aux écritures sans scanner l’historique sous ce verrou. Les profils, disponibilités, réservations et tâches planifiées restent indépendants.
 
 Appliquer d’abord la migration dédiée et vérifier les droits. Déployer ensuite l’Edge historique `lamthem-estimate-departure` avec sa réponse fixe HTTP 410 pour les anciens clients, puis publier la version web avec `PRESERVE_HOME_AI`. Les propriétaires de l’affectation passent par les RPC de lecture existants. Les fonctions historiques de consommation et d’écriture des fournisseurs perdent leur accès applicatif. Les données historiques et les secrets restent en place.
 
