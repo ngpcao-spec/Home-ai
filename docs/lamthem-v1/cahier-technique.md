@@ -1,6 +1,6 @@
 # Làm Thêm · Cahier technique V1
 
-Révision du 16 décembre 2026 des sections de matching et de cycle de mission de `Lam-Them-Technique.pdf` et `TECHNIQUE.md`. Appliquer cette révision avec le [cahier fonctionnel](cahier-fonctionnel.md).
+Révision du 17 décembre 2026 des sections de matching et de cycle de mission de `Lam-Them-Technique.pdf` et `TECHNIQUE.md`. Appliquer cette révision avec le [cahier fonctionnel](cahier-fonctionnel.md).
 
 ## Matching phase 6
 
@@ -11,9 +11,11 @@ Révision du 16 décembre 2026 des sections de matching et de cycle de mission d
 - Le matching ne charge aucun client de routage et n’exige aucun secret AWS. Les anciens calculs de marge, de départ, de temps de trajet et de matrice sont abandonnés pour la phase 6. Le composant Amazon Location antérieur reste hors du graphe d’importation de l’Edge.
 - Le nettoyage GPS existant continue toutes les cinq minutes, avec un maximum de 500 positions expirées par passage. La disponibilité immédiate propre au travailleur ne demande aucun suivi récurrent.
 
-## Gestion des missions · future action de départ
+## Gestion des missions · départ
 
-Après une acceptation vérifiée, **Tôi bắt đầu đi** pourra recevoir une seule mesure GPS consentie et effectuer une seule estimation d’itinéraire côté serveur. Le résultat stocké et partagé avec le demandeur porte **Đang trên đường**, l’heure de départ et, lorsqu’elles existent, la durée et l’heure d’arrivée estimées. Le point brut n’entre pas dans le résultat public et sa conservation est limitée au calcul. Si la mesure ou le fournisseur échoue, enregistrer le départ avec les champs d’estimation absents. Aucune carte de suivi, tâche périodique ou mise à jour automatique de position et d’estimations. L’arrivée est confirmée manuellement une seule fois, le premier jour d’une mission sur plusieurs jours.
+Après une acceptation vérifiée, **Tôi bắt đầu đi** enregistre l’événement métier. Si le travailleur consent au GPS et qu’une tentative est disponible, le serveur utilise Google Maps Routes API `Compute Routes` en mode `TWO_WHEELER`. L’affectation et le compteur des tentatives du mois au Vietnam sont mis à jour dans une même transaction courte. Le plafond est configurable côté serveur, à 1 000 par défaut. Le matching, le classement, les invitations et les acceptations restent indépendants des itinéraires.
+
+Le serveur envoie uniquement le point courant et la destination de l’affectation confirmée. La fiche ouverte du demandeur reçoit une diffusion privée, sans conservation ni rejeu. Les coordonnées, la distance, la durée et l’heure estimée ne vont ni en base ni dans les journaux ni dans le stockage du navigateur. Les événements de départ et d’arrivée, l’état du calcul et le compteur restent disponibles. Le mode sans estimation conserve le départ en cas de GPS refusé, de quota atteint ou de service indisponible. L’application ne fait aucun suivi, recalcul ou affichage sur carte. [Configuration et conditions de la phase 9](../lamthem-phase-9.md#estimation-du-trajet).
 
 ## Critères de validation
 
@@ -25,5 +27,5 @@ Après une acceptation vérifiée, **Tôi bắt đầu đi** pourra recevoir une
 | Données et modes | Tarif horaire et forfait exacts. Tri par étoiles et départage technique stable. **Mới**, sélection automatique ou manuelle et favoris privés. |
 | Données absentes et confidentialité | Position manquante et résultat vide visibles. Seules les données d’affichage et la distance approximative sortent du serveur. Un compte tiers est refusé. |
 | Dépendances et performances | Une requête SQL de matching, zéro appel de routage et zéro appel OpenAI. Mesures locales sur 30, 100, 1 000 et 10 000 profils fictifs. |
-| Départ futur | Départ utilisable sans GPS ou fournisseur, champs d’estimation vides en cas d’échec, arrivée confirmée manuellement une fois. À recetter en phase de gestion des missions. |
+| Départ | Une tentative au plus par départ, plafond atomique, affichage privé immédiat et aucune estimation conservée. Départ utilisable sans GPS ni fournisseur et arrivée manuelle. |
 | Publication | Migration et fonction uniquement pour Làm Thêm, artefact HOME AI inchangé vérifié par `PRESERVE_HOME_AI` et recette sur un compte autorisé. |

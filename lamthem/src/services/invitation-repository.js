@@ -8,7 +8,7 @@ export function createInvitationRepository(client) {
 
   async function departure(owner, action, invitation, position) {
     const { data, error } = await client.functions.invoke('lamthem-estimate-departure', {
-      body: { owner, action, invitation, position }, timeout: 14000,
+      body: { owner, action, invitation, position, consent: action === 'estimate' ? true : undefined }, timeout: 14000,
     });
     if (error) throw error;
     if (data?.owner !== owner) throw new Error('INVALID_DEPARTURE_OWNER');
@@ -37,5 +37,12 @@ export function createInvitationRepository(client) {
     }),
     departureAvailable: async owner => (await departure(owner, 'availability')).available === true,
     estimateDeparture: (owner, id, { latitude, longitude }) => departure(owner, 'estimate', id, { latitude, longitude }),
+    subscribeDeparture(job, receive) {
+      const channel = client.channel('lamthem-departure:' + job, { config: { private: true } })
+        .on('broadcast', { event: 'estimate' }, ({ payload, meta }) => {
+          if (!meta?.replayed) receive(payload);
+        }).subscribe();
+      return () => { void client.removeChannel(channel); };
+    },
   };
 }

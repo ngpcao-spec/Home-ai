@@ -63,7 +63,7 @@ export async function buildLamThem(config) {
 
   const index = `${root}/index.html`;
   const html = await readFile(index, 'utf8');
-  const connections = config.mode === 'auth' ? config.url : "'self'";
+  const connections = config.mode === 'auth' ? config.url + ' ' + config.url.replace(/^https:/, 'wss:') : "'self'";
   const images = config.mode === 'auth'
     ? "'self' https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com"
     : "'self'";

@@ -1,6 +1,6 @@
 # Làm Thêm · Cahier fonctionnel V1
 
-Révision du 16 décembre 2026 des règles de localisation, de matching et de départ de `Lam-Them-V1.pdf`. Cette révision remplace les passages correspondants du cahier d’origine.
+Révision du 17 décembre 2026 des règles de localisation, de matching et de départ de `Lam-Them-V1.pdf`. Cette révision remplace les passages correspondants du cahier d’origine.
 
 ## Disponibilité et matching
 
@@ -20,8 +20,8 @@ Les règles d’itinéraire, de temps de trajet, de marge ou de fenêtre de dép
 
 ## Départ d’une mission acceptée · phase de gestion des missions
 
-Après acceptation, le travailleur pourra appuyer sur **Tôi bắt đầu đi** (« Je prends la route »). Cette action, et elle seule, pourra demander une position GPS ponctuelle avec son autorisation, calculer un itinéraire vers la mission et transmettre une durée de trajet et une heure d’arrivée estimées au demandeur.
+Après acceptation, **Tôi bắt đầu đi** enregistre le départ. Lorsque le fournisseur est disponible, le travailleur peut ensuite accepter de partager une position GPS ponctuelle avec Google Maps pour calculer un trajet en deux-roues motorisé (`TWO_WHEELER`). Le partage reste facultatif à chaque départ.
 
-Le demandeur verra **Đang trên đường**, l’heure de départ et les estimations disponibles. Les coordonnées du travailleur restent privées. L’application n’affiche aucun suivi sur une carte, ne recalcule pas l’itinéraire et n’effectue pas de surveillance GPS en arrière-plan. Les coordonnées de départ ne sont gardées que le temps nécessaire au calcul.
+Le demandeur voit **Đang trên đường**, l’heure du départ et, dans la fiche ouverte au moment du calcul, la distance routière, la durée et l’heure d’arrivée estimées, avec l’attribution Google Maps et l’avertissement deux-roues. Les résultats disparaissent en quittant la fiche ou en actualisant la page. Les coordonnées du travailleur restent privées et servent uniquement au calcul ponctuel. Aucun suivi sur carte, relevé en arrière-plan ni recalcul n’est effectué.
 
-En cas de refus du GPS ou d’indisponibilité du service, le travailleur pourra signaler son départ avec son heure et sans estimation de trajet. L’arrivée reste confirmée manuellement. Une mission sur plusieurs jours utilise une seule confirmation d’arrivée, le premier jour.
+Sans GPS ni service autorisé, ou après épuisement du plafond mensuel Làm Thêm, le départ reste possible et l’estimation est indiquée comme indisponible. La mise en service de Google Maps attend un accès contractuellement autorisé pour Nha Trang. L’arrivée reste manuelle et n’est déclarée qu’une fois le premier jour d’une mission sur plusieurs jours.

@@ -63,7 +63,8 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     state.value = result.invitation;
     state.uncertain = Boolean(options.uncertain);
     showSheet(state.value.state === 'accepted' || state.value.mission ? 'Công việc đã nhận' : detailTitle,
-      invitationDetail(state.value, { confirmCancel: state.confirmCancel, ...options, estimating: state.estimating }));
+      invitationDetail(state.value, { confirmCancel: state.confirmCancel, ...options,
+        estimating: state.estimating, estimateConsent: state.estimateConsent }));
     if (state.value.state === 'open' && !state.uncertain && !state.busy) {
       const delay = Date.parse(state.value.expires_at) - Date.parse(result.server_now);
       const deadline = performance.now() + delay;
@@ -193,31 +194,39 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     paint(state, { invitation: state.value }, { confirmCancel });
   }
 
-  async function estimateDeparture(state, gateway) {
+  const canOfferEstimate = state => isCurrent(state) && !state.busy && !state.uncertain
+    && !state.resolution && !state.confirmCancel && state.value?.mission?.state === 'departed';
+
+  async function offerDepartureEstimate(state, gateway) {
     if (!isCurrent(state)) return;
-    const departure = state.value;
     state.estimating = true;
     paint(state, { invitation: state.value });
-    let attempted = false;
     try {
-      if (!await gateway.departureAvailable(state.owner) || !isCurrent(state) || state.busy) return;
+      if (await gateway.departureAvailable(state.owner) && canOfferEstimate(state)) state.estimateConsent = true;
+    } catch {
+      // The saved departure remains usable when the service is unavailable.
+    } finally {
+      state.estimating = false;
+      if (canOfferEstimate(state)) paint(state, { invitation: state.value });
+    }
+  }
+
+  async function shareDeparturePosition(id, share) {
+    const state = detail;
+    if (!state || state.id !== id || !state.estimateConsent || !canOfferEstimate(state)) return;
+    state.estimateConsent = false;
+    state.estimating = share;
+    paint(state, { invitation: state.value });
+    if (!share) return;
+
+    try {
       const position = await currentPosition(navigator.geolocation);
-      if (!isCurrent(state) || state.busy || state.value.mission?.state !== 'departed') return;
-      attempted = true;
-      await gateway.estimateDeparture(state.owner, state.id, position);
+      if (canOfferEstimate(state)) await repository().estimateDeparture(state.owner, state.id, position);
     } catch {
       // The departure is already saved. GPS and traffic estimation are optional.
     } finally {
       state.estimating = false;
-      if (isCurrent(state) && !state.busy && !state.uncertain) {
-        let result = { invitation: state.value };
-        try {
-          if (attempted) result = await gateway.detail(state.owner, state.id);
-        } catch {
-          // Keep the saved departure visible when the estimate cannot be reloaded.
-        }
-        if (!state.busy && !state.uncertain && state.value === departure) paint(state, result);
-      }
+      if (canOfferEstimate(state)) paint(state, { invitation: state.value });
     }
   }
 
@@ -227,6 +236,7 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
       || !state.value?.mission?.actions?.includes(action) || (action === 'cancel' && !state.confirmCancel)) return;
     state.busy = true;
     state.confirmCancel = false;
+    state.estimateConsent = false;
     paint(state, { invitation: state.value }, { busy: true });
     const gateway = repository();
     let receipt;
@@ -246,7 +256,7 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
         missionChanged();
         if (action === 'cancel' && lists.accepted.ready) void load('accepted');
         if (isCurrent(state)) announce(missionMessages[action]);
-        if (action === 'depart' && receipt?.status === 'recorded' && receipt.estimate) void estimateDeparture(state, gateway);
+        if (action === 'depart' && receipt?.status === 'recorded' && receipt.estimate) void offerDepartureEstimate(state, gateway);
       }
     } catch {
       state.busy = false;
@@ -309,7 +319,7 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     }
   }
 
-  return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, openResolution, backFromResolution,
+  return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, shareDeparturePosition, openResolution, backFromResolution,
     showNotifications, refreshVisibleNotifications, pending: () => pending,
     render: tab => invitationList(lists[tab], tab === 'accepted') };
 }
