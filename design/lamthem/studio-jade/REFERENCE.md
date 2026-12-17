@@ -1,6 +1,6 @@
 # Làm Thêm — Studio Jade
 **Référence graphique validée le 17 décembre 2026.**
-Refonte UI uniquement. Le PNG original `jade_studio_three_screen_app_mockup.png` est fourni dans la conversation ChatGPT ; il n'a pas encore été transféré dans GitHub. Ajouter le PNG original à côté de ce fichier avant de commencer l'implémentation. Ne pas confondre ce document avec la maquette originale.
+Refonte UI uniquement. Le propriétaire a fourni la maquette sous forme de JPG. [Source reçue](studio-jade-original.jpg) · [Copie au format PNG](jade_studio_three_screen_app_mockup.png). La conversion conserve le cadrage de 1 280 × 853 pixels.
 
 ## Identité approuvée
 - Jade principal #087F6C ; fond minéral #EFF5F2 ; texte graphite #101820.
