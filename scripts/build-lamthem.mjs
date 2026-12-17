@@ -1,4 +1,5 @@
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 
 const project = 'eaoefvnpqymngiwiwuff';
@@ -61,6 +62,16 @@ export async function buildLamThem(config) {
   await cp('node_modules/@supabase/supabase-js/dist/umd/supabase.js', `${root}/vendor/supabase.js`);
   await writeFile(`${root}/src/auth-config.js`, `export default Object.freeze(${JSON.stringify(config)});\n`);
 
+  // Keep the entry point and all relative module imports on the same release in browser caches.
+  const moduleNames = (await readdir(`${root}/src`, { recursive: true }))
+    .map(name => name.split(sep).join('/')).filter(name => name.endsWith('.js')).sort();
+  const modules = await Promise.all(moduleNames.map(name => readFile(`${root}/src/${name}`, 'utf8')));
+  const stylesheet = await readFile(`${root}/src/styles.css`, 'utf8');
+  const cacheKey = createHash('sha256').update(JSON.stringify([moduleNames, modules, stylesheet])).digest('hex').slice(0, 16);
+  const cacheQuery = `?v=${cacheKey}`;
+  await Promise.all(moduleNames.map((name, index) => writeFile(`${root}/src/${name}`,
+    modules[index].replace(/(\b(?:from|import)\s+['"])(\.\.?\/[^'"?\s]+\.js)(['"])/g, `$1$2${cacheQuery}$3`))));
+
   const index = `${root}/index.html`;
   const html = await readFile(index, 'utf8');
   const connections = config.mode === 'auth' ? config.url : "'self'";
@@ -69,6 +80,7 @@ export async function buildLamThem(config) {
     : "'self'";
   await writeFile(index, html
     .replace("connect-src 'none'", `connect-src ${connections}; img-src ${images}`)
+    .replace('./src/styles.css', `./src/styles.css${cacheQuery}`)
     .replace('<script type="module" src="./src/app.js"></script>',
-      '<script defer src="./vendor/supabase.js"></script>\n  <script type="module" src="./src/account-app.js"></script>'));
+      `<script defer src="./vendor/supabase.js"></script>\n  <script type="module" src="./src/account-app.js${cacheQuery}"></script>`));
 }
