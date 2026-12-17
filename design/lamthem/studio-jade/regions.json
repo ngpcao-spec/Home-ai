@@ -1,0 +1,232 @@
+{
+  "regions": [
+    {
+      "id": "home-screen",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 22,
+        "y": 41,
+        "w": 403,
+        "h": 795
+      },
+      "note": "Contour et composition accueil",
+      "container": true
+    },
+    {
+      "id": "schedule-screen",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 441,
+        "y": 41,
+        "w": 401,
+        "h": 795
+      },
+      "note": "Contour et composition des disponibilités",
+      "container": true
+    },
+    {
+      "id": "mission-screen",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 856,
+        "y": 41,
+        "w": 405,
+        "h": 795
+      },
+      "note": "Contour et composition du détail de mission",
+      "container": true
+    },
+    {
+      "id": "reference-labels",
+      "kind": "text",
+      "pixelBox": {
+        "x": 177,
+        "y": 5,
+        "w": 932,
+        "h": 31
+      },
+      "note": "Titres français de la maquette en dehors des écrans"
+    },
+    {
+      "id": "home-header",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 36,
+        "y": 50,
+        "w": 376,
+        "h": 55
+      },
+      "note": "Logo, ville et accès aux notifications",
+      "parentId": "home-screen"
+    },
+    {
+      "id": "home-hero",
+      "kind": "plate",
+      "pixelBox": {
+        "x": 26,
+        "y": 108,
+        "w": 396,
+        "h": 204
+      },
+      "note": "Illustration calendrier jade et plateau argenté",
+      "parentId": "home-screen"
+    },
+    {
+      "id": "home-title",
+      "kind": "text",
+      "parentId": "home-screen",
+      "pixelBox": {
+        "x": 40,
+        "y": 190,
+        "w": 168,
+        "h": 56
+      },
+      "note": "Titre vietnamien sur deux lignes"
+    },
+    {
+      "id": "home-actions",
+      "kind": "control",
+      "pixelBox": {
+        "x": 38,
+        "y": 323,
+        "w": 374,
+        "h": 50
+      },
+      "note": "Actions de recherche côte à côte",
+      "parentId": "home-screen"
+    },
+    {
+      "id": "home-schedule",
+      "kind": "control",
+      "pixelBox": {
+        "x": 38,
+        "y": 388,
+        "w": 374,
+        "h": 65
+      },
+      "note": "Accès au planning et rappel horaire",
+      "parentId": "home-screen"
+    },
+    {
+      "id": "home-jobs",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 39,
+        "y": 470,
+        "w": 373,
+        "h": 252
+      },
+      "note": "Exemples de missions avec miniatures",
+      "parentId": "home-screen"
+    },
+    {
+      "id": "home-tabs",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 28,
+        "y": 753,
+        "w": 393,
+        "h": 74
+      },
+      "note": "Barre de navigation à quatre destinations",
+      "parentId": "home-screen"
+    },
+    {
+      "id": "schedule-days",
+      "kind": "control",
+      "pixelBox": {
+        "x": 452,
+        "y": 125,
+        "w": 377,
+        "h": 107
+      },
+      "note": "Sélecteurs des jours de la semaine",
+      "parentId": "schedule-screen"
+    },
+    {
+      "id": "schedule-periods",
+      "kind": "control",
+      "pixelBox": {
+        "x": 452,
+        "y": 242,
+        "w": 377,
+        "h": 354
+      },
+      "note": "Trois groupes de créneaux configurables",
+      "parentId": "schedule-screen"
+    },
+    {
+      "id": "schedule-selected",
+      "kind": "text",
+      "pixelBox": {
+        "x": 460,
+        "y": 608,
+        "w": 362,
+        "h": 56
+      },
+      "note": "Récapitulatif du créneau sélectionné",
+      "parentId": "schedule-screen"
+    },
+    {
+      "id": "schedule-save",
+      "kind": "control",
+      "pixelBox": {
+        "x": 456,
+        "y": 678,
+        "w": 369,
+        "h": 45
+      },
+      "note": "Action de sauvegarde du planning",
+      "parentId": "schedule-screen"
+    },
+    {
+      "id": "mission-photo",
+      "kind": "image",
+      "pixelBox": {
+        "x": 860,
+        "y": 123,
+        "w": 396,
+        "h": 236
+      },
+      "note": "Photo illustrative en largeur",
+      "parentId": "mission-screen"
+    },
+    {
+      "id": "mission-summary",
+      "kind": "text",
+      "pixelBox": {
+        "x": 877,
+        "y": 375,
+        "w": 365,
+        "h": 84
+      },
+      "note": "Titre, statut, lieu, prix et horaire",
+      "parentId": "mission-screen"
+    },
+    {
+      "id": "mission-details",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 870,
+        "y": 475,
+        "w": 377,
+        "h": 163
+      },
+      "note": "Détails métier de la mission",
+      "parentId": "mission-screen"
+    },
+    {
+      "id": "mission-message",
+      "kind": "control",
+      "pixelBox": {
+        "x": 873,
+        "y": 674,
+        "w": 375,
+        "h": 47
+      },
+      "note": "Action de messagerie conditionnelle",
+      "parentId": "mission-screen"
+    }
+  ],
+  "allowUncovered": true
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
+import { renderHeaderLocation } from '../lamthem/src/components/shell.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from '../lamthem/src/screens/live-availability.js';
 import { renderHome } from '../lamthem/src/screens/home.js';
 import { createLiveAvailabilityRepository, currentPosition } from '../lamthem/src/services/live-availability.js';
@@ -28,8 +29,9 @@ test('L’accueil indique l’état confirmé, le chargement, l’expiration et 
 
 test('L’accueil affiche la ville du profil comme texte', () => {
   const city = 'Nha Trang <Vĩnh Hải> & Vĩnh Phước';
-  const document = new JSDOM(renderHome({ accepted: [], profile: { city } }, {}, '')).window.document;
-  assert.equal(document.querySelector('.location-button span').textContent, city);
+  const document = new JSDOM(renderHeaderLocation(city)).window.document;
+  assert.equal(document.querySelector('[data-action=location] span').textContent, city);
+  assert.equal(document.querySelector('vĩnh'), null);
 });
 
 test('La position est demandée une fois et un refus est transmis sans valeur de secours', async () => {

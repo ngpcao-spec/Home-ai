@@ -66,7 +66,7 @@ async function display(payload) {
   });
   if (!permitted) return;
   await self.registration.showNotification('Làm Thêm', {
-    body: bodies.get(payload.kind), icon: new URL('icons/app-192.png', scope).href,
+    body: bodies.get(payload.kind), icon: new URL('icons/jade-192.png', scope).href,
     tag: prefix + payload.ref, data: { ref: payload.ref, binding: payload.binding },
   });
   if ((await pushState()).active?.binding !== payload.binding) await closeNotifications(payload.binding);

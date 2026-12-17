@@ -1,27 +1,38 @@
 import { icon } from './icons.js';
+import { escapeHtml } from '../utils/html.js';
+
+export function renderHeaderLocation(city) {
+  return '<button class="jade-header-location" type="button" data-action="location">'
+    + icon('pin') + '<span>' + escapeHtml(city || 'Vị trí') + '</span>' + icon('chevronDown') + '</button>';
+}
 
 export const NAV_TABS = [
   { id: 'home', label: 'Trang chủ', glyph: 'home' },
   { id: 'jobs', label: 'Công việc', glyph: 'briefcase' },
-  { id: 'calendar', label: 'Lịch làm việc', glyph: 'calendar' },
+  { id: 'messages', label: 'Tin nhắn', glyph: 'chat' },
   { id: 'profile', label: 'Cá nhân', glyph: 'person' },
 ];
+const routes = [...NAV_TABS, { id: 'calendar', label: 'Lịch làm việc' }];
+
+export function screenLabel(id) {
+  return routes.find(route => route.id === id)?.label ?? NAV_TABS[0].label;
+}
 
 export function tabFromHash(hash) {
-  return NAV_TABS.find(tab => hash === `#/${tab.id}`)?.id ?? null;
+  return routes.find(tab => hash === `#/${tab.id}`)?.id ?? null;
 }
 
 export function renderNavigation(element) {
   element.innerHTML = `<div class="nav-inner">
     ${NAV_TABS.map(({ id, label, glyph }) => `<a href="#/${id}" data-screen="${id}">
-      <span class="nav-icon">${icon(glyph)}</span><span>${label}</span>
+      <span class="nav-icon">${icon(glyph)}${id === 'messages' ? '<small class="jade-nav-unread" hidden aria-hidden="true"></small>' : ''}</span><span>${label}</span>
     </a>`).join('')}
   </div>`;
 }
 
 export function highlightNavigation(element, screen) {
   for (const link of element.querySelectorAll('[data-screen]')) {
-    if (link.dataset.screen === screen) link.setAttribute('aria-current', 'page');
+    if (link.dataset.screen === (screen === 'calendar' ? 'profile' : screen)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
 }

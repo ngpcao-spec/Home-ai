@@ -316,6 +316,6 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
   }
 
   return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, shareDeparturePosition, openResolution, backFromResolution,
-    showNotifications, refreshVisibleNotifications, pending: () => pending,
+    showNotifications, refreshVisibleNotifications, pending: () => pending, chatState: () => lists.accepted,
     render: tab => invitationList(lists[tab], tab === 'accepted') };
 }

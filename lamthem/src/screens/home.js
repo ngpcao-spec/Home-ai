@@ -1,4 +1,4 @@
-import { timeInVietnam, todayInVietnam } from '../domain/calendar.js';
+import { timeInVietnam, timeRange, todayInVietnam, weekdayIndex } from '../domain/calendar.js';
 import { compactJob } from '../components/cards.js';
 import { icon } from '../components/icons.js';
 import { escapeHtml } from '../utils/html.js';
@@ -32,14 +32,23 @@ export function renderReadyCard(state) {
 }
 
 export function renderHome(data, state, request) {
-  return `<h1 class="sr-only">Trang chủ</h1>
-    <div class="home-layout">
-      <button class="location-button" type="button" data-action="location">
-        ${icon('pin')} <span>${escapeHtml(data.profile.city)}</span> ${icon('chevronRight')}
-      </button>
+  return `<div class="jade-home">
+    <div class="jade-home-primary">
+      <section class="jade-hero">
+        <picture><source media="(min-width: 700px)" srcset="./assets/studio-jade/calendar-wide.webp">
+        <img src="./assets/studio-jade/calendar.webp" alt="" width="820" height="430" fetchpriority="high"></picture>
+        <h1>Việc làm theo<br>lịch của bạn</h1>
+      </section>
+      <div class="jade-home-actions">
+        <a class="button primary" href="#/jobs">${icon('search')} Tìm việc</a>
+        <button class="button jade-action-secondary" type="button" data-action="focus-recruitment">${icon('people')} Tìm người</button>
+      </div>
+      ${renderScheduleShortcut(data)}
+      <section class="upcoming" aria-labelledby="upcoming-title">${renderUpcoming(data)}</section>
+    </div>
+    <div class="jade-home-tools">
       ${renderReadyCard(state)}
-      <section class="search-card" aria-labelledby="search-title">
-        <img class="city-art" src="./assets/nha-trang.svg" alt="" width="520" height="146" fetchpriority="high">
+      <section class="jade-recruitment-entry" aria-labelledby="search-title">
         <div class="search-content">
           <h2 id="search-title">Bạn cần tìm ai?</h2>
           <form class="search-form" data-form="search" novalidate>
@@ -53,8 +62,17 @@ export function renderHome(data, state, request) {
           </form>
         </div>
       </section>
-      <section class="upcoming" aria-labelledby="upcoming-title">${renderUpcoming(data)}</section>
-    </div>`;
+    </div>
+  </div>`;
+}
+
+export function renderScheduleShortcut(data) {
+  const slots = data.today ? data.exceptions?.[data.today] ?? data.weekly?.[weekdayIndex(data.today)] ?? [] : [];
+  const description = slots.length ? slots.map(timeRange).join(' · ') : 'Xem và chỉnh các khung giờ rảnh';
+  return `<a class="jade-schedule-link" href="#/calendar">
+    <span class="jade-schedule-icon">${icon('calendar')}</span>
+    <span><strong>Lịch rảnh của bạn</strong><small>${escapeHtml(description)}</small></span>
+    ${icon('chevronRight')}</a>`;
 }
 
 export function renderUpcoming(data) {

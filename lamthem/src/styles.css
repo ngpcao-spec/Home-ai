@@ -1,33 +1,25 @@
 :root {
   color-scheme: light;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  color: #152C28;
-  background: #F7FAF8;
-  --ink: #152C28;
-  --green: #087B61;
-  --green-dark: #075D4B;
-  --mint: #DFF3EA;
-  --orange: #FF7A4D;
-  --paper: #fff;
-  --muted: #526760;
-  --line: #DEE9E3;
-  --shadow: 0 4px 14px rgb(25 65 51 / 4%);
-  --radius: 19px;
-  --gutter: 16px;
-  --page-width: 944px;
-  --nav-height: 70px;
+  font-family: var(--jade-font);
+  color: var(--jade-ink);
+  background: var(--jade-mineral);
+  --ink: var(--jade-ink);
+  --green: var(--jade);
+  --green-dark: var(--jade-dark);
+  --mint: var(--jade-pale);
+  --orange: #BA6415;
+  --paper: var(--jade-surface);
+  --muted: var(--jade-secondary);
+  --line: var(--jade-divider);
+  --shadow: var(--jade-depth);
+  --radius: var(--jade-radius);
+  --gutter: var(--jade-4);
+  --page-width: 1032px;
+  --nav-height: 68px;
   --viewport-height: 100dvh;
   --viewport-bottom: 0px;
   --nav-inset: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + var(--viewport-bottom));
   scroll-padding-block-end: calc(var(--nav-inset) + 12px);
-}
-
-@font-face {
-  font-family: Inter;
-  src: url("../assets/inter.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -35,7 +27,7 @@ body {
   margin: 0;
   min-block-size: 100vh;
   min-block-size: 100dvh;
-  background: linear-gradient(180deg, #F4F9F6 0, #F7FAF8 550px);
+  background: var(--jade-mineral);
 }
 button, input, select, textarea { font: inherit; }
 button { color: inherit; cursor: pointer; }
@@ -386,7 +378,7 @@ img { display: block; max-inline-size: 100%; }
 .microphone { position: absolute; inset: auto 3px 3px auto; color: var(--green-dark); }
 .microphone .icon { inline-size: 22px; block-size: 22px; }
 .search-form .button { min-block-size: 48px; font-size: 17px; }
-.form-error { color: #862D23; font-size: 14px; font-weight: 650; line-height: 1.4; }
+.form-error { color: var(--jade-danger); font-size: 14px; font-weight: 650; line-height: 1.4; }
 .form-error:empty { display: none; }
 
 .upcoming { grid-area: upcoming; min-inline-size: 0; }

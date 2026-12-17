@@ -1,4 +1,29 @@
 import { WEEKDAYS, longDate, weekdayIndex, timeRange, isTime, isDay, todayInVietnam } from '../domain/calendar.js';
+import { icon } from '../components/icons.js';
+
+const weekdayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const presets = [
+  { label: 'Sáng', glyph: 'sun', start: '06:00', end: '12:00', ranges: [['06:00', '08:00'], ['08:00', '10:00'], ['10:00', '12:00']] },
+  { label: 'Chiều', glyph: 'sunset', start: '12:00', end: '18:00', ranges: [['12:00', '14:00'], ['14:00', '16:00'], ['16:00', '18:00']] },
+  { label: 'Tối', glyph: 'moon', start: '18:00', end: '24:00', ranges: [['18:00', '22:00'], ['22:00', '24:00']] },
+];
+
+function weekdays(active = -1) {
+  return '<div class="jade-weekdays" aria-label="Chọn ngày trong tuần">' + weekdayLabels.map((label, index) =>
+    `<button type="button" data-action="edit-week" data-value="${index + 1}" aria-label="${WEEKDAYS[index]}"
+      aria-pressed="${index === active}">${label}</button>`).join('') + '</div>';
+}
+
+function slotChoices() {
+  return presets.map(({ label, glyph, start, end, ranges }) => `<fieldset class="jade-slot-group">
+    <legend class="sr-only">${label}</legend>
+    <div class="jade-slot-heading">${icon(glyph)}
+      <span><strong>${label}</strong><small>${start} – ${end}</small></span>
+    </div>
+    <div class="jade-slot-options">${ranges.map(([from, to]) =>
+      `<button type="button" class="jade-slot-preset" data-start="${from}" data-end="${to}" aria-pressed="false">${from} – ${to}</button>`).join('')}</div>
+  </fieldset>`).join('');
+}
 
 export function sortedSlots(slots) {
   const ordered = slots.slice().sort((a,b) => a.start.localeCompare(b.start));
@@ -24,10 +49,10 @@ export function readRules(data, owner) {
 }
 
 export function showWeek(showSheet, weekly) {
-  showSheet('Lịch rảnh hằng tuần', '<p>Áp dụng cho tất cả công việc · Giờ Việt Nam</p>' +
-    WEEKDAYS.map((label,i) => `<button class="lt-week" data-action="edit-week" data-value="${i+1}">
+  showSheet('Lịch rảnh hằng tuần', '<section class="jade-weekly"><h3>Chọn ngày trong tuần</h3>' +
+    WEEKDAYS.map((label,i) => `<button type="button" class="lt-week" data-action="edit-week" data-value="${i+1}">
       <strong>${label}</strong><span>${weekly[i].map(timeRange).join(', ') || 'Thêm giờ'} ›</span>
-    </button>`).join(''));
+    </button>`).join('') + '</section>');
 }
 
 export function editDay({showSheet, body, key, schedule, save, reload}) {
@@ -35,11 +60,18 @@ export function editDay({showSheet, body, key, schedule, save, reload}) {
   const index = dated ? weekdayIndex(key) : Number(key)-1;
   const before = dated ? schedule.exceptions[key] : schedule.weekly[index];
   const initial = before ?? schedule.weekly[index];
-  const title = dated ? longDate(key) + '/' + key.slice(0,4) : WEEKDAYS[index] + ' hằng tuần';
-  showSheet(title, `<form class="lt-edit">
+  const title = dated ? longDate(key) + '/' + key.slice(0,4) : 'Lịch rảnh';
+  const custom = initial.some(slot => !presets.some(group => group.ranges.some(([start, end]) => start === slot.start && end === slot.end)));
+  showSheet(title, `<form class="lt-edit jade-schedule-editor">
+    ${dated ? '' : '<section class="jade-weekly"><h3>Chọn ngày trong tuần</h3>' + weekdays(index) + '</section>'}
+    <section class="jade-schedule-options"><h3>Chọn khung giờ rảnh${dated ? '' : ' (' + weekdayLabels[index] + ')'}</h3>${slotChoices()}</section>
+    <details class="jade-custom-slots" ${custom ? 'open' : ''}>
+      <summary>Giờ tùy chỉnh</summary>
     <p>${dated ? 'Chỉ thay đổi ngày này. Lịch các tuần khác vẫn giữ nguyên.' : 'Lặp lại mỗi tuần, trừ những ngày có lịch riêng.'} Giờ Việt Nam. Chọn 00:00 ở ô Đến để kết thúc lúc nửa đêm.</p>
     <div class="lt-rows"></div>
-    <button class="button outline" type="button" name="add">＋ Thêm khung giờ</button>
+    <button class="button outline" type="button" name="add">${icon('plus')} Thêm khung giờ</button>
+    </details>
+    <div class="jade-slot-summary">${icon('calendar')}<div><span>Khung giờ đã chọn</span><strong data-slot-summary aria-live="polite"></strong></div></div>
     <p role="alert" class="form-error"></p>
     <button class="button primary" type="submit">Lưu lịch</button>
     ${dated ? '<button type="button" class="text-button" name="block">Bận cả ngày</button>' : ''}
@@ -48,6 +80,14 @@ export function editDay({showSheet, body, key, schedule, save, reload}) {
   const form = body.querySelector('.lt-edit');
   const rows = form.querySelector('.lt-rows');
   const note = form.querySelector('[role=alert]');
+  const summary = form.querySelector('[data-slot-summary]');
+  let suggested;
+  function inputs() {
+    return Array.from(rows.children, row => {
+      const [start, end] = row.querySelectorAll('input');
+      return { row, start: start.value, end: end.value === '00:00' ? '24:00' : end.value };
+    });
+  }
   function add({start='08:00',end='12:00'} = {}) {
     const row = body.ownerDocument.createElement('div');
     row.className = 'lt-range';
@@ -57,15 +97,42 @@ export function editDay({showSheet, body, key, schedule, save, reload}) {
     row.querySelector('button').onclick = () => { row.remove(); update(); };
     rows.append(row);
     update();
+    return row;
   }
   function update() {
     form.querySelector('[type=submit]').disabled = dated && !rows.children.length;
     note.textContent = rows.children.length ? '' : dated ? 'Thêm giờ hoặc chọn Bận cả ngày.' : 'Lưu để xóa giờ rảnh của thứ này.';
+    const selected = inputs().filter(slot => isTime(slot.start) && (isTime(slot.end) || slot.end === '24:00') && slot.start < slot.end);
+    summary.textContent = selected.map(timeRange).join(' · ') || 'Chưa chọn giờ';
+    for (const button of form.querySelectorAll('.jade-slot-preset')) {
+      button.setAttribute('aria-pressed', String(selected.some(slot => slot.start === button.dataset.start && slot.end === button.dataset.end)));
+    }
   }
   initial.forEach(add);
-  if (!initial.length && !dated) add();
+  if (!initial.length && !dated) suggested = add();
   update();
+  form.addEventListener('input', () => { suggested = null; update(); });
+  form.addEventListener('invalid', () => { form.querySelector('details').open = true; }, true);
+  form.querySelector('.jade-schedule-options').addEventListener('click', event => {
+    const button = event.target.closest('.jade-slot-preset');
+    if (!button) return;
+    const { start, end } = button.dataset;
+    const selected = inputs();
+    const existing = selected.find(slot => slot.start === start && slot.end === end);
+    if (existing) existing.row.remove();
+    else {
+      if (selected.some(slot => slot.row !== suggested && start < slot.end && end > slot.start)) {
+        note.textContent = 'Khung giờ này trùng với giờ đã chọn. Bạn có thể chỉnh giờ trong phần Giờ tùy chỉnh.';
+        return;
+      }
+      suggested?.remove();
+      add({ start, end });
+    }
+    suggested = null;
+    update();
+  });
   form.elements.add.onclick = () => {
+    suggested = null;
     add();
     rows.lastElementChild.querySelector('input').focus();
   };
@@ -100,10 +167,7 @@ export function editDay({showSheet, body, key, schedule, save, reload}) {
   form.onsubmit = event => {
     event.preventDefault();
     try {
-      const slots = sortedSlots(Array.from(rows.children, row => {
-        const [a,b] = row.querySelectorAll('input');
-        return {start:a.value,end:b.value === '00:00' ? '24:00' : b.value};
-      }));
+      const slots = sortedSlots(inputs().map(({start, end}) => ({start, end})));
       if (slots.length || !dated) void send(slots.length ? slots : null);
     } catch (error) { note.textContent = error.message; }
   };

@@ -1,0 +1,44 @@
+# Làm Thêm · Studio Jade
+
+Làm Thêm aide les travailleurs à organiser leurs disponibilités et les demandeurs à constituer une équipe. L’interface en vietnamien présente les horaires, le statut et les actions de chaque mission. [Maquette validée](jade_studio_three_screen_app_mockup.png)
+
+## Couleurs et typographie
+
+| Usage | Valeur |
+| --- | --- |
+| Accent et actions principales | Jade `#087F6C` |
+| Texte et actions secondaires sur fond clair | Jade foncé `#005D50` |
+| Sélections, raccourcis et surfaces secondaires | Jade clair `#DDEFE9` |
+| Fond | Minéral `#EFF5F2` |
+| Surfaces | `#FAFCFB` |
+| Texte principal | Graphite `#101820` |
+| Texte secondaire | `#60716D` |
+| Séparateurs | `#D9E5E0` |
+| Contrôles nécessitant un contour visible | `#9BB7AD` |
+| Statuts | Confirmation `#176443`, avertissement `#805719`, erreur `#912F30` |
+
+Le statut comporte un libellé en toutes circonstances. Les styles des titres et des CTA utilisent Be Vietnam Pro 800. Les libellés de groupes utilisent le 600 et le texte courant le 400. Les trois WOFF2 locaux couvrent les accents vietnamiens composés et décomposés. La pile de secours utilise la police système. [Licence SIL OFL](../../../lamthem/assets/studio-jade/be-vietnam-pro-OFL.txt) · [Famille d’origine](https://github.com/google/fonts/tree/ff5f6bca9517e1875f133deba6cc680c1212a936/ofl/bevietnampro)
+
+Les échelles d’espacement partent de 4 px, avec des arrondis de 11, 16 et 24 px. Les contrôles principaux offrent 44 px de hauteur minimale. Les états tactiles utilisent 160 ms, les transitions de panneaux et de l’illustration 240 ms. Les préférences de réduction du mouvement sont respectées. Les surfaces et seuils de transition reposent sur des variables partagées avec l’administration. [Tokens CSS](../../../lamthem/src/jade-tokens.css) · [Styles Studio Jade](../../../lamthem/src/studio-jade.css)
+
+## Composition
+
+- **Trang chủ.** Logo et ville issue du profil dans l’en-tête. Un visuel de calendrier jade encadre le titre HTML « Việc làm theo lịch của bạn ». Les accès **Tìm việc**, **Tìm người** et **Lịch rảnh của bạn** mènent aux parcours existants. La carte des prochaines missions est alimentée par les réservations du compte.
+- **Disponibilités.** Le planning journalier et hebdomadaire reste disponible depuis l’accueil et le profil. L’éditeur regroupe des raccourcis sous **Sáng**, **Chiều** et **Tối**. La saisie libre, la gestion des chevauchements, les exceptions et le passage de minuit restent pris en charge.
+- **Công việc.** Le détail hiérarchise le titre, le statut, la rémunération, le lieu et les horaires. Les renseignements complets et les actions dépendent des données et droits déjà disponibles. Les images de catégorie sont identifiées comme illustrations dans le détail.
+- **Tin nhắn.** Les discussions avec messages non lus et les missions reçues donnent accès à la conversation correspondante. Le demandeur retrouve ses autres conversations depuis ses demandes publiées. Texte, photos et état de connexion suivent la présentation Studio Jade.
+- **Cá nhân.** Profil, notes, revenus, activités, disponibilités et notifications utilisent les mêmes composants et repères. L’administration garde son entrée distincte et adopte les mêmes couleurs et la même police.
+
+Sur téléphone, ces blocs s’empilent. À partir de 680 px, l’accueil utilise une colonne principale et une colonne latérale pour la disponibilité immédiate et le recrutement. Le calendrier et le profil utilisent deux colonnes. La navigation basse respecte la zone de sécurité et le clavier.
+
+## Illustrations et identité
+
+Le logo SVG original associe deux éléments inspirés de la lettre L. Les icônes locales à 180, 192 et 512 px en dérivent. Le favicon réutilise le logo vectoriel.
+
+Le calendrier, les 13 natures mortes de catégories et la photographie illustrative du café ont été générés pour cette direction graphique. La scène de café représente un lieu fictif. L’équipe de production et les établissements réels ne sont pas représentés par ces fichiers. Chaque asset est statique dans `lamthem/assets/studio-jade/`. Le bandeau existe en 820 et 1 330 px. Les miniatures de catégorie sont différées. [Illustrations](../../../lamthem/assets/studio-jade/) · [Logo](../../../lamthem/icons/studio-jade-mark.svg)
+
+Les catégories sont associées par leurs codes existants. Une correspondance d’illustration à partir d’un intitulé connu sert uniquement à choisir le visuel lorsque le serveur ne fournit pas de code. Une icône fonctionnelle reste disponible pour les autres activités.
+
+## PWA
+
+La production conserve l’identifiant `/Home-ai/lamthem/`, `start_url`, `scope` et `display: standalone`. Les icônes et la couleur du manifeste changent. L’authentification et les mécanismes de reprise de session sont ceux de la version de référence. Le build versionne les feuilles de style et les modules pour que le navigateur charge une version cohérente. [Manifeste](../../../lamthem/manifest.webmanifest)

@@ -1,16 +1,17 @@
 import { readRules, showWeek, editDay } from './screens/schedule.js';
 import config from './auth-config.js';
 import { icon } from './components/icons.js';
-import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
+import { focusScreen, highlightNavigation, renderHeaderLocation, renderNavigation, screenLabel, tabFromHash, watchViewport } from './components/shell.js';
 import { monthDays, shiftDays, shiftMonths, todayInVietnam, weekDays } from './domain/calendar.js';
 import { notificationLink, notificationRoute } from './domain/notification-links.js';
 import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
 import { createChat } from './screens/chat.js';
-import { renderHome, renderReadyCard, renderUpcoming } from './screens/home.js';
+import { renderHome, renderReadyCard, renderScheduleShortcut, renderUpcoming } from './screens/home.js';
 import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
+import { renderMessageCenter } from './screens/messages.js';
 import { createReferenceLocationEditor } from './screens/match-reference.js';
 import { createRecruitmentEditor } from './screens/recruitment-editor.js';
 import { renderRecruitmentList } from './screens/recruitment.js';
@@ -83,6 +84,7 @@ let chatRepository;
 let settlementRepository;
 let reviewRepository;
 let webPush;
+let unreadThreads = [];
 let upcoming = {};
 const emptyBookings = () => ({ range: '', items: [], error: false, ready: false });
 let calendarBookings = emptyBookings();
@@ -178,11 +180,11 @@ async function enableAvailability(form) {
   }
 }
 
-async function loadSchedule() {
+async function loadSchedule(background = false) {
   const owner = userId;
   const token = ++scheduleRequest;
   schedule = null;
-  renderAccount();
+  if (!background) renderAccount();
   try {
     if (!await loadProfile()) throw new Error('Profile unavailable');
     if (token !== scheduleRequest) return;
@@ -195,6 +197,10 @@ async function loadSchedule() {
     schedule = false;
   }
   if (screen === 'calendar') renderAccount();
+  else if (screen === 'home') {
+    const shortcut = main.querySelector('.jade-schedule-link');
+    if (shortcut) shortcut.outerHTML = renderScheduleShortcut({ ...schedule, today: todayInVietnam() });
+  }
 }
 
 async function loadCalendarBookings() {
@@ -325,6 +331,7 @@ const recruitmentEditor = createRecruitmentEditor({
 const invitationInbox = createInvitationInbox({
   sheet, body: sheetBody, showSheet, announce, repository: () => invitations, owner: () => userId,
   update() {
+    if (screen === 'messages') updateMessageCenter();
     if (screen === 'jobs' && jobsTab !== 'posted') {
       const tab = main.querySelector('#job-tab-' + jobsTab);
       const focused = document.activeElement === tab;
@@ -344,10 +351,13 @@ sheet.addEventListener('close', () => { if (!sheet.open) invitationInbox.close()
 
 const privateChat = createChat({
   sheet, body: sheetBody, show: (title, content) => showSheet(title, content, 'chat'), repository: () => chatRepository, announce,
-  updateUnread(count) {
+  updateUnread(count, threads) {
     const button = headerActions.querySelector('[data-action="notifications"]');
     button.dataset.unread = count > 0;
     button.querySelector('[data-chat-unread]').textContent = count ? count + ' cuộc trò chuyện có tin nhắn chưa đọc' : '';
+    const navBadge = navigation.querySelector('.jade-nav-unread');
+    if (navBadge) { navBadge.hidden = !count; navBadge.textContent = count > 9 ? '9+' : String(count); }
+    if (threads) { unreadThreads = threads; if (screen === 'messages') updateMessageCenter(); }
     if (sheetBody.querySelector('[data-notification-center]')) invitationInbox.refreshVisibleNotifications();
   },
   openMission({ requester, job, invitation }) {
@@ -437,29 +447,42 @@ closeButton.innerHTML = icon('close');
 headerActions.innerHTML = `<button class="icon-button notification-button" type="button"
   data-action="notifications" aria-label="Thông báo">${icon('bell')}<span class="notification-dot" aria-hidden="true"></span>
     <span class="sr-only" aria-live="polite" data-chat-unread></span></button>`;
+headerActions.insertAdjacentHTML('afterbegin', renderHeaderLocation());
 watchViewport();
+
+function updateMessageCenter() {
+  const panel = main.querySelector('.jade-message-center');
+  if (userId && panel) panel.outerHTML = renderMessageCenter(unreadThreads, invitationInbox.chatState());
+}
+
+function paintHeaderLocation() {
+  headerActions.querySelector('.jade-header-location span').textContent = profile?.city || 'Vị trí';
+}
 
 function renderAccount() {
   navigation.hidden = !userId;
   headerActions.hidden = !userId;
+  main.dataset.screen = userId ? screen : 'login';
   if (!userId) {
     document.title = 'Làm Thêm';
     main.innerHTML = renderLogin({ status: loginState, message: loginMessage, sandbox });
     return;
   }
 
+  paintHeaderLocation();
   const data = {
     ...emptyData, ...schedule,
     today: todayInVietnam(),
     profile: { city: profile?.city || 'Nha Trang' },
     upcoming,
   };
-  document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
+  document.title = `${screenLabel(screen)} · Làm Thêm`;
   if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request);
   if (screen === 'jobs') {
     const content = jobsTab === 'posted' ? renderRecruitmentList(requestsList) : invitationInbox.render(jobsTab);
     main.innerHTML = renderJobs(data, jobsTab, content, invitationInbox.pending());
   }
+  if (screen === 'messages') main.innerHTML = renderMessageCenter(unreadThreads, invitationInbox.chatState());
   if (screen === 'calendar') main.innerHTML = schedule
     ? renderCalendar({ ...data, accepted: calendarBookings.items }, calendar, [], calendarBookings)
     : schedule === false ? '<p role="alert">Không thể tải lịch.</p><button class="button outline" data-action="retry-schedule">Thử lại</button>'
@@ -483,7 +506,8 @@ function setRoute(next, moveFocus = false) {
   if (userId && enteringHome) void loadAvailability();
   if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
   renderAccount();
-  if (userId && enteringHome) void loadUpcoming();
+  if (userId && enteringHome) { void loadUpcoming(); if (!schedule) void loadSchedule(true); }
+  if (userId && screen === 'messages') { void invitationInbox.load('accepted'); privateChat.resume(); }
   if (moveFocus) focusScreen(main);
   if (userId && enteringProfile) refreshPushContext();
   if (userId && screen === 'profile' && (enteringProfile || (!profile && !profileError))) void loadProfile(enteringProfile);
@@ -609,7 +633,9 @@ async function applySession(session, returnedDraft = null) {
   if (id && screen === 'home') {
     void loadAvailability();
     void loadUpcoming();
+    void loadSchedule(true);
   }
+  if (id && screen === 'messages') void invitationInbox.load('accepted');
   if (id && screen === 'profile') void loadProfile();
   if (id && screen === 'jobs') {
     if (jobsTab === 'posted') void loadRequests();
@@ -628,6 +654,7 @@ async function loadProfile(force = false) {
   profileLoad = profiles.load(owner).then(loaded => {
     if (requestEpoch !== epoch) return null;
     profile = loaded;
+    paintHeaderLocation();
     return loaded;
   }).catch(error => {
     if (requestEpoch === epoch) {
@@ -668,7 +695,7 @@ async function restoreAccount({ attempted = readOAuthReturn(location.href), rela
     if (pendingNotification) {
       screen = 'jobs';
       jobsTab = pendingNotification.kind === 'recruitment' ? 'posted' : 'invitations';
-    } else if (NAV_TABS.some(tab => tab.id === returned?.screen)) screen = returned.screen;
+    } else if (tabFromHash('#/' + returned?.screen)) screen = returned.screen;
   }
 
   try {
@@ -858,6 +885,10 @@ const actions = {
     showSheet(PROFILE_SECTIONS.find(item => item.id === section).title, accountSection(section));
   },
   location: () => void editProfile('location'),
+  'focus-recruitment': () => main.querySelector('#request')?.focus(),
+  'messages-refresh': () => void invitationInbox.load('accepted'),
+  'messages-more': () => void invitationInbox.load('accepted', true),
+  'messages-posted': () => { jobsTab = 'posted'; setRoute('jobs', true); },
   notifications: () => void invitationInbox.showNotifications(),
   'invitation-open': button => void invitationInbox.open(button.dataset.value),
   'chat-open': button => openChat(button.dataset.value),

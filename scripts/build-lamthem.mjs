@@ -55,7 +55,7 @@ export async function buildLamThem(config) {
     recursive: true,
     filter: source => {
       const path = relative('lamthem', source).split(sep).join('/');
-      return !demoOnly.has(path) && !path.endsWith('.webp');
+      return !demoOnly.has(path) && (!path.endsWith('.webp') || path.startsWith('assets/studio-jade/'));
     },
   });
   await mkdir(`${root}/vendor`, { recursive: true });
@@ -66,8 +66,9 @@ export async function buildLamThem(config) {
   const moduleNames = (await readdir(`${root}/src`, { recursive: true }))
     .map(name => name.split(sep).join('/')).filter(name => name.endsWith('.js')).sort();
   const modules = await Promise.all(moduleNames.map(name => readFile(`${root}/src/${name}`, 'utf8')));
-  const stylesheet = await readFile(`${root}/src/styles.css`, 'utf8');
-  const cacheKey = createHash('sha256').update(JSON.stringify([moduleNames, modules, stylesheet])).digest('hex').slice(0, 16);
+  const stylesheets = await Promise.all(['jade-tokens.css', 'styles.css', 'studio-jade.css']
+    .map(name => readFile(`${root}/src/${name}`, 'utf8')));
+  const cacheKey = createHash('sha256').update(JSON.stringify([moduleNames, modules, ...stylesheets])).digest('hex').slice(0, 16);
   const cacheQuery = `?v=${cacheKey}`;
   await Promise.all(moduleNames.map((name, index) => writeFile(`${root}/src/${name}`,
     modules[index].replace(/(\b(?:from\s+|import(?:\s+|\())['"])(\.\.?\/[^'"?\s]+\.js)(['"])/g, `$1$2${cacheQuery}$3`))));
@@ -80,7 +81,9 @@ export async function buildLamThem(config) {
     : "'self' blob:";
   await writeFile(index, html
     .replace("connect-src 'none'", `connect-src ${connections}; img-src ${images}`)
+    .replace('./src/jade-tokens.css', `./src/jade-tokens.css${cacheQuery}`)
     .replace('./src/styles.css', `./src/styles.css${cacheQuery}`)
+    .replace('./src/studio-jade.css', `./src/studio-jade.css${cacheQuery}`)
     .replace('<script type="module" src="./src/app.js"></script>',
       `<script defer src="./vendor/supabase.js"></script>\n  <script type="module" src="./src/account-app.js${cacheQuery}"></script>`));
 
@@ -90,6 +93,7 @@ export async function buildLamThem(config) {
   const adminCssKey = createHash('sha256').update(adminCss).digest('hex').slice(0, 16);
   await writeFile(adminIndex, adminHtml
     .replace("connect-src 'none'", `connect-src ${connections}; img-src 'self' blob:`)
+    .replace('../src/jade-tokens.css', `../src/jade-tokens.css${cacheQuery}`)
     .replace('./admin.css', `./admin.css?v=${adminCssKey}`)
     .replace('../src/admin/main.js', `../src/admin/main.js${cacheQuery}`));
 }

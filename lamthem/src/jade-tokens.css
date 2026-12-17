@@ -1,0 +1,56 @@
+:root {
+  --jade: #087F6C;
+  --jade-dark: #005D50;
+  --jade-pale: #DDEFE9;
+  --jade-mineral: #EFF5F2;
+  --jade-surface: #FAFCFB;
+  --jade-white: #FFFFFF;
+  --jade-ink: #101820;
+  --jade-secondary: #60716D;
+  --jade-divider: #D9E5E0;
+  --jade-outline: #9BB7AD;
+  --jade-success: #176443;
+  --jade-warning: #805719;
+  --jade-danger: #912F30;
+  --jade-focus: var(--jade-dark);
+  --jade-font: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --jade-1: 4px;
+  --jade-2: 8px;
+  --jade-3: 12px;
+  --jade-4: 16px;
+  --jade-5: 20px;
+  --jade-6: 24px;
+  --jade-8: 32px;
+  --jade-radius-small: 11px;
+  --jade-radius: 16px;
+  --jade-radius-large: 24px;
+  --jade-depth: 0 1px 2px rgb(0 56 47 / 4%), 0 8px 22px rgb(0 56 47 / 5%);
+  --jade-touch: 44px;
+  --jade-quick: 160ms;
+  --jade-enter: 240ms;
+  --jade-ease: cubic-bezier(.22, .72, .2, 1);
+}
+
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url("../assets/studio-jade/be-vietnam-pro-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url("../assets/studio-jade/be-vietnam-pro-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url("../assets/studio-jade/be-vietnam-pro-800.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
