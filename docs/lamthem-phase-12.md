@@ -30,13 +30,13 @@ Recette isolée dans `supabase/tests/verify-lamthem-phase12.mjs`, avec la migrat
 ## Mise en service ultérieure
 
 1. Vérifier le registre Supabase et la présence de la migration audio existante `20261217075133`. La copie incluse dans cette branche est identique au fichier de la branche audio.
-2. Vérifier le build avec `PRESERVE_HOME_AI`. Utiliser uniquement la migration `20261217082300_lamthem_phase_12_settlements.sql`.
+2. Vérifier le build avec `PRESERVE_HOME_AI`. Utiliser uniquement la migration `20261217090053_lamthem_phase_12_settlements.sql`.
 3. Déployer la fonction `lamthem-bank-qr` uniquement. Conserver la vérification d’identité intégrée à la fonction et le contrôle JWT dans la RPC. Si le vérificateur de passerelle est incompatible avec le type de JWT du projet, configurer le seul déploiement de cette fonction selon la procédure Supabase. [Authentification des fonctions Edge](https://supabase.com/docs/guides/functions/auth)
 4. Publier l’interface avec le mécanisme existant de préservation de HOME AI et vérifier le SHA effectivement servi.
 5. Avant toute déclaration simulée, inscrire dans `lamthem.payment_recipe_jobs` les identifiants exacts des missions de recette après vérification de leur libellé, de leur propriétaire et de tous les participants autorisés. Utiliser un QR fictif non payable. Vérifier la confidentialité avec un compte autorisé ou un contrôle en rôle tiers sans écriture de règlement.
 
 ## Retour arrière ciblé
 
-Exécuter `supabase/rollbacks/20261217082300_lamthem_phase_12_settlements.down.sql` pour suspendre les mutations du règlement. Le script révoque leur exécution pour le rôle connecté. Il préserve les paiements, les reçus, les historiques, les notifications, les consentements et les fichiers. Les lectures déjà autorisées restent disponibles.
+Exécuter `supabase/rollbacks/20261217090053_lamthem_phase_12_settlements.down.sql` pour suspendre les mutations du règlement. Le script révoque leur exécution pour le rôle connecté. Il préserve les paiements, les reçus, les historiques, les notifications, les consentements et les fichiers. Les lectures déjà autorisées restent disponibles.
 
 Revenir au build précédent de Làm Thêm avec `PRESERVE_HOME_AI`. Les réservations et les données de phase 9 restent compatibles. Pour reprendre les écritures, rétablir explicitement les deux permissions `EXECUTE` de la migration après résolution du problème.

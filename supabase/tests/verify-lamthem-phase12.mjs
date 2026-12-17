@@ -257,7 +257,7 @@ export async function verifySettlements({ db, open }) {
   assert.equal(requests,0);
   ok('UV','Déclarations uniquement, réservations et chat inchangés. Les RPC SQL ne délèguent à aucun service externe.');
 
-  const rollback = await readFile(new URL('../rollbacks/20261217082300_lamthem_phase_12_settlements.down.sql',import.meta.url),'utf8');
+  const rollback = await readFile(new URL('../rollbacks/20261217090053_lamthem_phase_12_settlements.down.sql',import.meta.url),'utf8');
   await db.query(rollback);
   await no(declare(awaiting.ids[0]));
   assert.equal((await read(one,a)).closed_at,settled.closed_at);
