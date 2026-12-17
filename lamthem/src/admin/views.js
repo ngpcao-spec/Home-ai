@@ -216,6 +216,13 @@ function costs(data) {
         ['Giây gọi được ghi nhận',n(voice.observed_seconds)],['Phút tính phí Stringee',n(data.stringee_billed_minutes)],
         ['Chi phí Stringee',money(data.stringee_cost_usd)]]))}
     </div>
+    ${box('Thông báo Web Push', data.push ? pairs([
+      ['Thiết bị đang đăng ký',n(data.push.active)], ['Thông báo đã thử gửi',n(data.push.attempted_deliveries)],
+      ['Lượt gửi',n(data.push.attempts)], ['Dịch vụ đã chấp nhận',n(data.push.accepted)],
+      ['Gửi thất bại',n(data.push.failed)], ['Thiết bị hết hạn',n(data.push.expired_devices)],
+      ['Lượt thử lại',n(data.push.retries)], ['Đã mở từ thông báo',n(data.push.opened)],
+      ['Thời gian phản hồi trung bình',data.push.provider_ms == null ? '—' : n(data.push.provider_ms)+' ms'],
+    ]) : empty('Chưa có số liệu Web Push.'), 'Số lượt được chấp nhận chưa xác nhận thông báo đã hiển thị.')}
     ${makeTable('Tác vụ định kỳ Làm Thêm',['Tên tác vụ','Lịch','Hoạt động','Lần chạy gần nhất','Kết quả'],
       cron.map(c => [escape(label(c.name)),escape(c.schedule),c.active ? 'Có' : 'Không',time(c.last_started),tag(c.last_status)]),
       data.cron===null ? 'Không truy cập được lịch sử chạy trong môi trường này.' : 'Lần thực thi mới nhất')}

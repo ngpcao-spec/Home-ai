@@ -218,7 +218,9 @@ async function load(module = current) {
   renderNavigation();
   root.setAttribute('aria-busy','true');
   try {
-    const rs = await read(module,scope(module));
+    const options = scope(module);
+    const rs = await read(module,options);
+    if (module === 'costs') rs.push = await rpc('lamthem_push_admin', { p_from: options.from, p_to: options.to }).catch(() => null);
     if (marker !== generation) return;
     snapshot = rs;
     render(view(module,rs,has),paged.has(module));

@@ -68,7 +68,7 @@ function unwrap(result) {
   return result.data;
 }
 
-export function createAuthGateway(client, apiUrl, address) {
+export function createAuthGateway(client, apiUrl, address, storageKey = AUTH_STORAGE_KEY) {
   const apiOrigin = new URL(apiUrl).origin;
   const redirectTo = oauthReturnUrl(address);
   return {
@@ -100,19 +100,29 @@ export function createAuthGateway(client, apiUrl, address) {
     async signOut() {
       unwrap(await client.auth.signOut({ scope: 'local' }));
     },
+    async signOutOffline() {
+      await client.auth.stopAutoRefresh();
+      for (const key of [storageKey, storageKey + '-code-verifier', storageKey + '-user']) {
+        globalThis.localStorage.removeItem(key);
+      }
+      // With the local token removed the SDK has nothing to send. It still
+      // emits the normal sign-out event for this application and its tabs.
+      unwrap(await client.auth.signOut({ scope: 'local' }));
+    },
   };
 }
 
 export function openLamThemAccount(createClient, config, address) {
   const apiUrl = new URL(config.url, address).href;
+  const storageKey = config.mode === 'sandbox' ? SANDBOX_AUTH_STORAGE_KEY : AUTH_STORAGE_KEY;
   const client = createClient(apiUrl, config.key, {
     auth: {
-      storageKey: config.mode === 'sandbox' ? SANDBOX_AUTH_STORAGE_KEY : AUTH_STORAGE_KEY,
+      storageKey,
       flowType: 'pkce',
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
     },
   });
-  return { client, auth: createAuthGateway(client, apiUrl, address) };
+  return { client, auth: createAuthGateway(client, apiUrl, address, storageKey) };
 }

@@ -575,6 +575,10 @@ img { display: block; max-inline-size: 100%; }
 .empty { padding: 16px 9px; color: var(--muted); font-size: 14px; }
 
 .profile-card { display: grid; gap: 15px; padding: 13px; }
+.push-settings { margin-top: 14px; }
+.push-settings h2, .push-settings h3, .push-settings p { margin: 0; }
+.push-devices { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.push-devices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .profile-identity {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

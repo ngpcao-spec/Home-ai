@@ -39,3 +39,7 @@ verify_jwt = false
 # The caller's token authorizes the audited, case-scoped RPC before Storage is read.
 [functions.lamthem-admin-evidence]
 verify_jwt = false
+
+# Sender authenticates the purpose-specific dispatch key before reading the queue.
+[functions.lamthem-web-push]
+verify_jwt = false

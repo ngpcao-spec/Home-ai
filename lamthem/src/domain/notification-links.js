@@ -1,5 +1,5 @@
 const identifier = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const routePattern = new RegExp('^#/jobs/(invitation|recruitment|chat|review)/(' + identifier + ')$', 'i');
+const routePattern = new RegExp('^#/jobs/(invitation|recruitment|chat|review|push)/(' + identifier + ')$', 'i');
 const idPattern = new RegExp('^' + identifier + '$', 'i');
 
 export function notificationRoute(hash) {

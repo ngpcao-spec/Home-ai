@@ -28,6 +28,8 @@ import { createRecruitmentRepository } from './services/recruitment-repository.j
 import { createSettlementRepository } from './services/settlement-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
 import { escapeHtml } from './utils/html.js';
+import { createLamThemPush } from './services/web-push.js';
+import { pushSettings } from './screens/push.js';
 
 const main = document.querySelector('#screen');
 const navigation = document.querySelector('#navigation');
@@ -55,6 +57,7 @@ let profile = null;
 let profileError = '';
 let profileLoad = null;
 let epoch = 0;
+let sessionTransition = 0;
 let signingOut = false;
 let signOutError = '';
 let request = '';
@@ -77,6 +80,7 @@ let invitations;
 let chatRepository;
 let settlementRepository;
 let reviewRepository;
+let webPush;
 let upcoming = {};
 const emptyBookings = () => ({ range: '', items: [], error: false, ready: false });
 let calendarBookings = emptyBookings();
@@ -460,6 +464,7 @@ function renderAccount() {
     : '<p role="status">Đang tải lịch…</p>';
   if (screen === 'profile') {
     main.innerHTML = renderAccountProfile(profile, { error: profileError, loading: Boolean(profileLoad), sandbox, signingOut, signOutError });
+    if (webPush) main.insertAdjacentHTML('beforeend', pushSettings(webPush.state()));
   }
   highlightNavigation(navigation, screen);
 }
@@ -490,10 +495,26 @@ function openPendingNotification() {
   if (!userId || !pendingNotification || screen !== 'jobs') return;
   const route = pendingNotification;
   pendingNotification = null;
+  if (route.kind === 'push') { void openPushReference(route.id); return; }
   if (route.kind === 'chat') openChat(route.id);
   else if (route.kind === 'review') openReviews(route.id);
   else if (route.kind === 'invitation') void invitationInbox.open(route.id);
   else void recruitmentEditor.open(userId, { id: route.id });
+}
+
+async function openPushReference(ref) {
+  const session = epoch;
+  try {
+    const target = await webPush?.resolve(ref);
+    if (session !== epoch || screen !== 'jobs') return;
+    const route = target && notificationRoute('#/jobs/' + target.kind + '/' + target.id);
+    if (!route || route.kind === 'push') throw new Error('PUSH_UNAVAILABLE');
+    pendingNotification = route;
+    jobsTab = route.kind === 'recruitment' ? 'posted' : 'invitations';
+    setRoute('jobs');
+  } catch {
+    if (session === epoch) announce('Thông báo này không còn khả dụng với tài khoản hiện tại.');
+  }
 }
 
 function showSheet(title, body, surface) {
@@ -532,8 +553,11 @@ function oauthMessage(error) {
   return 'Phiên đăng nhập Google chưa hoàn tất. Vui lòng thử lại.';
 }
 
-function applySession(session, returnedDraft = null) {
+async function applySession(session, returnedDraft = null) {
   const id = session?.user?.id ?? null;
+  const transition = ++sessionTransition;
+  if (id !== userId || id === null) await webPush?.account(id).catch(() => {});
+  if (sessionTransition !== transition) return;
   if (id === userId) {
     renderAccount();
     return;
@@ -551,7 +575,7 @@ function applySession(session, returnedDraft = null) {
   settlement.leave();
   reviews.leave();
   clearReviewRoute();
-  if (sheetBody.querySelector('[data-review-view]')) sheetBody.replaceChildren();
+  sheetBody.replaceChildren();
   upcoming = {};
   requestsList = newRequestsList();
   if (sheet.open) sheet.close();
@@ -639,7 +663,7 @@ async function restoreAccount() {
     loginState = 'ready';
     if (attempted.hasReturn && (attempted.error || !attempted.code)) loginMessage = oauthMessage(attempted.error);
     if (!session && returned?.draft) suspendedDraft = returned.draft;
-    applySession(session, returned?.draft);
+    await applySession(session, returned?.draft);
     if (session?.user?.id && attempted.code && !attempted.error) void loadProfile();
     if (session?.user?.id && loginMessage) announce(loginMessage);
   } catch (error) {
@@ -674,22 +698,26 @@ async function signOut() {
   signingOut = true;
   signOutError = '';
   renderAccount();
-  const clearLocalView = message => {
+  const clearLocalView = async message => {
     suspendedDraft = null;
+    pendingNotification = null;
     returnStore.clear();
     loginState = 'ready';
     loginMessage = message;
-    applySession(null);
+    await applySession(null);
   };
   try {
-    await auth.signOut();
-    if (!userId || userId === owner) clearLocalView('');
+    await webPush?.disable(owner).catch(() => {});
+    const offline = navigator.onLine === false;
+    if (offline) await auth.signOutOffline();
+    else await auth.signOut();
+    if (!userId || userId === owner) await clearLocalView(offline ? 'Bạn đã đăng xuất trên thiết bị này.' : '');
   } catch (error) {
     signOutError = connectionMessage(error, 'Không thể đăng xuất. Vui lòng thử lại.');
     // Supabase can clear the local session even if the server rejects revocation.
     const session = await auth.restore().catch(() => undefined);
     if (session === null && (!userId || userId === owner)) {
-      clearLocalView('Bạn đã đăng xuất trên thiết bị này. Máy chủ chưa xác nhận đăng xuất.');
+      await clearLocalView('Bạn đã đăng xuất trên thiết bị này. Máy chủ chưa xác nhận đăng xuất.');
     } else if (userId === owner) announce(signOutError);
   } finally {
     signingOut = false;
@@ -739,6 +767,10 @@ const actions = {
   'retry-auth': () => void (auth ? restoreAccount() : startAccount()),
   'sign-out': () => void signOut(),
   'retry-profile': () => void loadProfile(true),
+  'push-enable': () => void webPush?.enable(),
+  'push-disable': () => void webPush?.disable(userId).catch(() => announce('Không thể tắt thông báo. Vui lòng thử lại.')),
+  'push-retry': () => void webPush?.inspect(),
+  'push-remove': button => void webPush?.remove(button.dataset.value).catch(() => announce('Không thể tắt thông báo. Vui lòng thử lại.')),
   'match-reference': () => void referenceEditor.open(),
   'remove-match-favorite': button => void removeFavorite(button),
   'reload-profile': async () => {
@@ -890,15 +922,21 @@ async function startAccount() {
     chatRepository = createChatRepository(services.client);
     settlementRepository = createSettlementRepository(services.client);
     reviewRepository = createReviewRepository(services.client);
+    webPush ??= createLamThemPush({ client: services.client, changed: () => {
+      if (userId && screen === 'profile') {
+        const section = main.querySelector('.push-settings');
+        if (section) section.outerHTML = pushSettings(webPush?.state());
+      }
+    } });
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {
         loginMessage = signingOut ? '' : 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.';
         loginState = 'ready';
-        applySession(null);
+        void applySession(null);
       } else if (session?.user?.id && session.user.id !== userId) {
         loginState = 'ready';
-        applySession(session);
+        void applySession(session);
       }
     });
   } catch (error) {
@@ -973,5 +1011,15 @@ document.addEventListener('visibilitychange', () => {
     void invitationInbox.load(jobsTab);
   }
 });
-window.addEventListener('online', invitationInbox.refreshVisibleNotifications);
+window.addEventListener('online', () => {
+  invitationInbox.refreshVisibleNotifications();
+  void webPush?.revokeRetired().catch(() => {});
+});
+navigator.serviceWorker?.addEventListener('message', event => {
+  if (event.source?.scriptURL !== new URL('../push-sw.js', import.meta.url).href) return;
+  const route = notificationRoute(event.data?.hash);
+  if (event.data?.type !== 'lamthem-push-open' || route?.kind !== 'push') return;
+  pendingNotification = route;
+  setRoute('jobs', true);
+});
 void startAccount();
