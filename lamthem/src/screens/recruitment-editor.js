@@ -1,11 +1,12 @@
 import { isDay, shiftDays, todayInVietnam } from '../domain/calendar.js';
-import { EMPTY_REQUEST_SLOT, newRecruitment, recruitmentPayload, validateRecruitment } from '../domain/recruitment.js';
-import { assistantStep, copyRecruitment, datesForPattern, draftFromNeed, mergeRecruitmentSuggestion, needFromDraft, templateDay } from '../domain/recruitment-assistant.js';
+import { EMPTY_REQUEST_SLOT, newRecruitment, recruitmentAmount, recruitmentPayload, validateRecruitment } from '../domain/recruitment.js';
+import { assistantStep, copyRecruitment, datesForPattern, draftFromNeed, mergeRecruitmentSuggestion, needFromDraft, recruitmentPattern, templateDay } from '../domain/recruitment-assistant.js';
 import { currentPosition } from '../services/live-availability.js';
 import { canRecordRecruitmentVoice, recordRecruitmentVoice } from '../services/recruitment-voice.js';
 import { escapeHtml } from '../utils/html.js';
 import { recruitmentBudget, recruitmentReview, recruitmentVoice } from './recruitment.js';
-import { assistantActivityOptions, renderAssistant, renderAssistantSummary, renderNeedName, renderSavedNeeds } from './recruitment-assistant.js';
+import { assistantActivityResults, renderAssistant, renderAssistantSummary, renderNeedName, renderSavedNeeds,
+  shouldInterpretActivity } from './recruitment-assistant.js';
 import { createRecruitmentMatching } from './recruitment-matching.js';
 import { invitationProgress } from './invitations.js';
 import { resolutionForm, resolutionReason } from './mission-resolution.js';
@@ -17,6 +18,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   needsRepository, ensureProfile, connectionMessage, announce, onSaved, onInvitationsSent, onNeedsChanged }) {
   let editor = null;
   let needs = { items: [] };
+  let quickAnswers = {};
   const current = value => value === editor && sheet.open && body.querySelector('[data-recruitment-view], [data-mission-resolution]');
   const view = value => body.querySelector('[data-recruitment-view="' + value + '"]');
   const matching = createRecruitmentMatching({
@@ -151,7 +153,14 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   }
 
   function setStep(value, step, remember = false) {
-    if (remember && value.step !== step) value.back.push(value.step);
+    if (value.step !== step) {
+      if (remember) value.back.push(value.step);
+      value.detail = false;
+      value.activityQuery = '';
+      value.suggestedActivity = null;
+      value.activityPages = 1;
+      value.payChoosingMode = false;
+    }
     value.step = step;
     renderFlow(value);
   }
@@ -169,6 +178,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     if (!query || value.busy) return;
     const ticket = Symbol();
     value.analysis = ticket;
+    value.activityAnalysis = activityOnly;
     value.busy = true;
     value.notice = '';
     renderFlow(value);
@@ -177,8 +187,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       if (!current(value) || value.analysis !== ticket) return;
       if (activityOnly) {
         const activity = value.metadata.catalogue.find(item => item.code === suggestion?.activity_code);
-        if (activity) value.draft.activity_code = activity.code;
-        value.notice = activity ? 'Hãy kiểm tra hoạt động được đề xuất.' : 'Hãy chọn một hoạt động trong danh mục.';
+        value.suggestedActivity = activity;
+        value.notice = activity ? '' : 'Hãy chọn một hoạt động trong danh mục.';
       } else {
         value.draft = mergeRecruitmentSuggestion(value.draft, suggestion, value.metadata);
       }
@@ -191,10 +201,23 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       if (current(value) && value.analysis === ticket) {
         value.busy = false;
         value.analysis = null;
+        value.activityAnalysis = false;
         if (activityOnly) renderFlow(value);
         else advance(value, false);
       }
     }
+  }
+
+  function loadQuickAnswers(api, owner) {
+    if (quickAnswers.owner !== owner) quickAnswers = { owner };
+    const state = quickAnswers;
+    if (state.expiresAt > Date.now()) return state.data;
+    state.pending ??= api.suggestions(owner).then(data => {
+      state.data = data;
+      state.expiresAt = Date.now() + 5 * 60_000;
+      return data;
+    }).catch(() => ({})).finally(() => { state.pending = null; });
+    return state.pending;
   }
 
   async function open(owner, options = {}) {
@@ -207,12 +230,16 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     try {
       if (!await ensureProfile() || !current(value)) throw new Error('PROFILE_UNAVAILABLE');
       const api = repository();
-      const [metadata, original] = await Promise.all([
-        api.catalogue(owner), id ? api.load(owner, id) : null, loadNeeds(owner),
+      const originalRequest = id ? api.load(owner, id) : Promise.resolve(null);
+      const [metadata, original, suggestions] = await Promise.all([
+        api.catalogue(owner), originalRequest,
+        originalRequest.then(request => request?.state === 'confirmed' && !reuse ? {} : loadQuickAnswers(api, owner)),
+        loadNeeds(owner),
       ]);
       if (!current(value)) return;
       if (!Array.isArray(metadata.catalogue) || !Array.isArray(metadata.locations)) throw new Error('CATALOGUE_UNAVAILABLE');
-      const knownLocations = [...metadata.locations];
+      value.suggestions = suggestions;
+      const knownLocations = [...(suggestions.locations ?? metadata.locations)];
       for (const item of needs.items) {
         const { address, address_alias: alias, area, position } = item.template;
         if (!knownLocations.some(location => location.address === address && location.position)) {
@@ -262,10 +289,22 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     place: ['address', 'area', 'address_alias'], requirements: ['requirements', 'notes'], preferences: ['selection_mode'],
   };
 
+  function applyFirstDay(value, proposedDay) {
+    const { draft } = value;
+    const awaitingAnchor = value.pattern?.length && !value.anchor;
+    const pattern = awaitingAnchor ? value.pattern : recruitmentPattern(draft);
+    draft.slots = pattern.length ? datesForPattern(pattern, proposedDay)
+      : draft.slots.map((slot, index) => index === 0 ? { ...slot, day: proposedDay } : slot);
+    value.anchor = proposedDay;
+    if (!draft.timing || (awaitingAnchor && proposedDay !== todayInVietnam())) draft.timing = 'planned';
+  }
+
   function readAnswer(value, form) {
     if (!form) return;
     const { step, draft } = value;
-    for (const name of assignedFields[step] ?? []) draft[name] = field(form, name).trim();
+    for (const name of assignedFields[step] ?? []) {
+      if (form.elements.namedItem(name)) draft[name] = field(form, name).trim();
+    }
     if (step === 'place') {
       if (value.positionAddress && draft.address !== value.positionAddress) value.position = null;
       value.positionAddress = draft.address;
@@ -276,16 +315,13 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     }
     if (step === 'dates') {
       const proposedDay = field(form, 'first_day');
-      if (isDay(proposedDay)) {
-        draft.slots = datesForPattern(value.pattern, proposedDay);
-        value.anchor = proposedDay;
-        if (!draft.timing || proposedDay !== todayInVietnam()) draft.timing = 'planned';
-      } else if (!form.elements.first_day) {
+      if (isDay(proposedDay)) applyFirstDay(value, proposedDay);
+      else if (form.elements['day-0']) {
         draft.slots = draft.slots.map((slot, index) => ({ ...slot, day: field(form, 'day-' + index) }));
         draft.timing = field(form, 'timing');
       }
     }
-    if (step === 'hours') draft.slots = draft.slots.map((slot, index) => {
+    if (step === 'hours' && form.elements['start-0']) draft.slots = draft.slots.map((slot, index) => {
       const day = field(form, 'day-' + index);
       const offset = Number(day) - 1;
       return {
@@ -300,7 +336,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const { draft, step, templateOnly } = value;
     const now = templateOnly ? Date.parse(templateDay) - 86400000 : Date.now();
     const errors = validateRecruitment(draft, { confirm: true, now });
-    if (step === 'activity') return errors.activity_code;
+    if (step === 'activity') return value.metadata.catalogue.some(item => item.code === draft.activity_code)
+      ? '' : 'Hãy chọn hoạt động.';
     if (step === 'people') return errors.headcount;
     if (step === 'dates') {
       if (draft.slots.some(slot => !isDay(slot.day) || slot.day < todayInVietnam())) return 'Hãy chọn ngày làm hợp lệ.';
@@ -312,8 +349,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     return '';
   }
 
-  function acceptAnswer(value, form) {
-    readAnswer(value, form);
+  function acceptAnswer(value, form, read = true) {
+    if (read) readAnswer(value, form);
     const error = answerError(value);
     if (error) return errorMessage(error, form);
     value.notice = '';
@@ -321,6 +358,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       value.original = value.draft.description;
       return void interpret(value, value.draft.description);
     }
+    if (value.step === 'hours') value.draft.duration_hint_minutes = null;
     if (value.step === 'requirements') value.requirementsAnswered = true;
     advance(value);
   }
@@ -356,7 +394,10 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       if (!current(value)) return;
       value.pending = null;
       onSaved(confirm);
-      if (confirm) matching.open(value, { search: true });
+      if (confirm) {
+        quickAnswers = {};
+        matching.open(value, { search: true });
+      }
       else {
         value.savedDraft = JSON.stringify(recruitmentPayload(value.draft));
         showDraftSaved(value);
@@ -548,47 +589,149 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     }
   }
 
-  async function locate(value, button) {
+  function showAnswerDetails(value, detail, focus = true) {
+    readAnswer(value, view('assistant'));
+    value.detail = detail;
+    value.notice = '';
+    renderFlow(value);
+    if (detail && focus) view('assistant').querySelector('input:not([type="hidden"]), textarea, select')?.focus({ preventScroll: true });
+  }
+
+  function updateActivityResults(value, form) {
+    form.querySelector('[data-assistant-activity-results]').innerHTML = assistantActivityResults(value);
+    form.querySelector('[data-assistant-interpret]').hidden = !shouldInterpretActivity(value);
+  }
+
+  async function locate(value) {
+    if (value.locating) return;
+    if (!value.detail) showAnswerDetails(value, true, false);
     const form = view('assistant');
     const feedback = form.querySelector('[data-assistant-gps-feedback]');
+    const button = form.querySelector('[data-recruitment-action="assistant-gps"]');
+    value.locating = true;
     button.disabled = true;
     feedback.textContent = 'Đang lấy vị trí…';
     try {
       const position = await currentPosition(navigator.geolocation);
       if (!current(value) || view('assistant') !== form) return;
       value.position = position;
-      value.positionAddress = form.elements.address.value.trim();
-      feedback.textContent = 'Đã lấy vị trí. Hãy kiểm tra địa chỉ làm việc.';
+      value.positionAddress = field(form, 'address').trim();
+      if (value.positionAddress) acceptAnswer(value, form);
+      else {
+        feedback.textContent = 'Đã lấy vị trí. Hãy nhập địa chỉ để người làm dễ tìm.';
+        form.elements.address.focus();
+      }
     } catch {
       if (form.isConnected) feedback.textContent = 'Không lấy được vị trí. Bạn vẫn có thể nhập địa chỉ.';
     } finally {
+      value.locating = false;
       button.disabled = false;
     }
+  }
+
+  function selectQuickAnswer(value, button) {
+    const form = view('assistant');
+    const { field: name, value: selected } = button.dataset;
+    const { draft } = value;
+    readAnswer(value, form);
+    switch (name) {
+      case 'first_day':
+        applyFirstDay(value, selected);
+        if (answerError(value)) {
+          value.detail = true;
+          renderFlow(value);
+          return errorMessage(answerError(value));
+        }
+        break;
+      case 'pay_type':
+        if (draft.pay_type && draft.pay_type !== selected) draft.pay_vnd_per_person = '';
+        draft.pay_type = selected;
+        value.payChoosingMode = false;
+        if (!recruitmentAmount(draft.pay_vnd_per_person)) {
+          renderFlow(value);
+          view('assistant').elements.pay_vnd_per_person?.focus({ preventScroll: true });
+          return;
+        }
+        break;
+      case 'rate':
+        [draft.pay_type, draft.pay_vnd_per_person] = selected.split('/');
+        break;
+      case 'hours': {
+        const [start, end] = selected.split('/');
+        draft.slots = [{ ...draft.slots[0], start, end }];
+        break;
+      }
+      case 'location': {
+        const location = value.metadata.locations[Number(selected)];
+        if (!location) return;
+        draft.address = location.address;
+        draft.area = location.area;
+        draft.address_alias = location.alias;
+        if (location.position || value.positionAddress !== location.address) value.position = location.position ?? null;
+        value.positionAddress = location.address;
+        break;
+      }
+      case 'no-requirements':
+        draft.requirements = '';
+        draft.notes = '';
+        break;
+      case 'criteria': {
+        const item = value.suggestions?.criteria?.[Number(selected)];
+        if (!item) return;
+        draft.requirements = item.requirements;
+        draft.notes = item.notes;
+        break;
+      }
+      case 'activity_code':
+      case 'headcount':
+        draft[name] = selected;
+        break;
+      default:
+        return;
+    }
+    acceptAnswer(value, form, false);
   }
 
   const actions = {
     retry: value => void open(value.owner, value.options),
     'assistant-skip'(value) {
+      const activityAnalysis = value.activityAnalysis;
       value.analysis = null;
+      value.activityAnalysis = false;
       value.busy = false;
       value.notice = '';
-      value.draft = mergeRecruitmentSuggestion(value.draft, null, value.metadata);
-      advance(value, false);
+      if (activityAnalysis) renderFlow(value);
+      else {
+        value.draft = mergeRecruitmentSuggestion(value.draft, null, value.metadata);
+        advance(value, false);
+      }
     },
     'assistant-back'(value) {
+      readAnswer(value, view('assistant'));
       value.editing = false;
       value.notice = '';
       setStep(value, value.back.pop() ?? 'summary');
     },
     'assistant-edit': (value, button) => editAnswer(value, button.dataset.field),
-    'assistant-quick'(value, button) {
+    'assistant-detail': value => showAnswerDetails(value, true),
+    'assistant-main': value => showAnswerDetails(value, false),
+    'assistant-pick': selectQuickAnswer,
+    'assistant-pay-options'(value) {
+      readAnswer(value, view('assistant'));
+      value.payChoosingMode = true;
+      renderFlow(value);
+    },
+    'assistant-more-activities'(value) {
       const form = view('assistant');
-      const input = form.elements.namedItem(button.dataset.field);
-      input.value = button.dataset.value;
-      if (['dates', 'people'].includes(value.step)) form.requestSubmit();
+      const results = form.querySelector('[data-assistant-activity-results]');
+      const count = results.querySelectorAll('[data-field="activity_code"]').length;
+      value.activityPages = (value.activityPages ?? 1) + 1;
+      updateActivityResults(value, form);
+      results.querySelectorAll('[data-field="activity_code"]')[count]?.focus();
     },
     'assistant-add-slot'(value) {
       readAnswer(value, view('assistant'));
+      value.detail = true;
       value.draft.slots.push({ ...EMPTY_REQUEST_SLOT, day: value.draft.slots.at(-1).day });
       renderFlow(value);
       view('assistant').elements['day-' + (value.draft.slots.length - 1)]?.focus();
@@ -598,17 +741,10 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       if (value.draft.slots.length > 1) value.draft.slots.splice(Number(button.dataset.index), 1);
       renderFlow(value);
     },
-    'assistant-no-requirements'(value) {
-      const form = view('assistant');
-      form.elements.requirements.value = '';
-      acceptAnswer(value, form);
-    },
     'assistant-interpret'(value) {
-      const form = view('assistant');
-      if (!form.elements.query.value.trim()) return;
-      void interpret(value, form.elements.query.value.slice(0, 450), true);
+      if (shouldInterpretActivity(value)) void interpret(value, value.activityQuery, true);
     },
-    'assistant-gps': (value, button) => void locate(value, button),
+    'assistant-gps': value => void locate(value),
     'assistant-draft': value => void saveRequest(value, false),
     voice(value) {
       readAnswer(value, view('assistant'));
@@ -674,36 +810,26 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     if (!step) return;
     event.preventDefault();
     if (editor.busy) return;
-    if (step === 'assistant') acceptAnswer(editor, form);
+    if (step === 'assistant' && form.querySelector('button[type="submit"]')) acceptAnswer(editor, form);
     if (step === 'assistant-summary' && !editor.templateOnly) void saveRequest(editor, true);
     if (step === 'need-name') void persistNeed(editor, form, editor.named.action);
   });
   body.addEventListener('input', event => {
     const form = view('assistant');
     if (!editor || !form?.contains(event.target)) return;
-    if (editor.step === 'pay') {
+    const budget = form.querySelector('[data-recruitment-budget]');
+    if (budget) {
       const draft = { ...editor.draft, pay_type: field(form, 'pay_type'), pay_vnd_per_person: field(form, 'pay_vnd_per_person') };
-      form.querySelector('[data-recruitment-budget]').innerHTML = recruitmentBudget(draft, { estimate: true });
+      budget.innerHTML = recruitmentBudget(draft, { estimate: true });
     }
     if (event.target.matches('[data-assistant-filter]')) {
-      const query = event.target.value;
-      const select = form.elements.activity_code;
-      select.innerHTML = assistantActivityOptions(editor.metadata.catalogue, query, select.value);
-      form.querySelector('[data-assistant-interpret]').hidden = select.options.length > 1 || !query.trim();
-    }
-  });
-  body.addEventListener('change', event => {
-    if (!editor || !event.target.matches('[data-assistant-location]') || event.target.value === '') return;
-    const location = editor.metadata.locations[Number(event.target.value)];
-    if (!location) return;
-    const form = view('assistant');
-    form.elements.address.value = location.address;
-    form.elements.address_alias.value = location.alias;
-    form.elements.area.value = location.area;
-    if (location.position || editor.positionAddress !== location.address) {
-      editor.position = location.position ?? null;
-      editor.positionAddress = location.address;
-      form.querySelector('[data-assistant-gps-feedback]').textContent = editor.position ? 'Đã có vị trí làm việc.' : '';
+      editor.activityQuery = event.target.value;
+      editor.activityPages = 1;
+      if (editor.suggestedActivity) {
+        editor.suggestedActivity = null;
+        form.querySelector('[data-suggested-activity]')?.remove();
+      }
+      updateActivityResults(editor, form);
     }
   });
   sheet.addEventListener('close', () => { if (!sheet.open) reset(); });
@@ -715,5 +841,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     if (!document.hidden && editor && current(editor) && view('review') && editor.draft.state === 'confirmed') void refreshProgress(editor);
   });
   return { open, openNeeds, openNeed, loadNeeds, needs: () => needs.items, reset,
-    clearNeeds() { needs = { items: [] }; } };
+    clearNeeds() {
+      needs = { items: [] };
+      quickAnswers = {};
+    } };
 }

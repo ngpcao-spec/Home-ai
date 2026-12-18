@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activitySuggestions, assistantStep, copyRecruitment, datesForPattern, draftFromNeed,
-  mergeRecruitmentSuggestion, needFromDraft } from '../lamthem/src/domain/recruitment-assistant.js';
+  mergeRecruitmentSuggestion, needFromDraft, quickActivities, quickHours } from '../lamthem/src/domain/recruitment-assistant.js';
 import { newRecruitment, recruitmentTotals, validateRecruitment } from '../lamthem/src/domain/recruitment.js';
 import { renderAssistant } from '../lamthem/src/screens/recruitment-assistant.js';
 import { createSavedNeedsRepository } from '../lamthem/src/services/saved-needs-repository.js';
@@ -105,4 +105,56 @@ test('saving a draft keeps the current answer visible and reserves the spinner f
   assert.match(renderAssistant(value, day), /Đã lưu bản nháp\./);
   assert.doesNotMatch(renderAssistant(value, day), /Đang đọc mô tả/);
   assert.match(renderAssistant({ ...value, analysis: Symbol() }, day), /Đang đọc mô tả/);
+});
+
+test('six curated catalogue choices distinguish real popularity, habits and defaults', () => {
+  const choices = ['restaurant_service', 'barista', 'kitchen_help', 'home_cleaning', 'loading', 'sales', 'reception']
+    .map(code => ({ code, label: code }));
+  assert.deepEqual(quickActivities(choices).map(({ code, source }) => [code, source]),
+    choices.slice(0, 6).map(({ code }) => [code, 'initial']));
+  const mixed = quickActivities(choices, {
+    habits: ['reception', 'barista', 'missing'], popular: ['barista', 'sales', 'missing'],
+    defaults: ['barista', 'loading', 'restaurant_service', 'kitchen_help', 'home_cleaning', 'sales'],
+  });
+  assert.deepEqual(mixed.map(({ code, source }) => [code, source]), [
+    ['reception','habit'], ['barista','habit'], ['sales','popular'],
+    ['loading','initial'], ['restaurant_service','initial'], ['kitchen_help','initial'],
+  ]);
+  const screen = renderAssistant({ step: 'activity', draft: newRecruitment(), metadata: { catalogue: choices, locations: [] }, back: [] }, day);
+  assert.equal((screen.match(/data-field="activity_code"/g) ?? []).length, 6);
+  assert.match(screen, /Tìm công việc khác/);
+  assert.doesNotMatch(screen, /<select|type="submit"|type="search"|Phân tích mô tả/);
+});
+
+test('quick hours keep a recognized start, avoid past options and preserve multi-day schedules', () => {
+  const draft = { ...newRecruitment(), activity_code: 'restaurant_service', timing: 'planned',
+    slots: [{ day, start: '18:00', end: '' }] };
+  const suggestions = {
+    usual_hours: { restaurant_service: [{ start: '18:00', end: '22:00' }] },
+    hours: { restaurant_service: [{ start: '08:00', end: '12:00' }, { start: '16:00', end: '19:00' },
+      { start: '18:00', end: '00:00' }, { start: '18:00', end: '22:00' }] },
+  };
+  assert.deepEqual(quickHours(draft, suggestions, { now }), [
+    { start: '18:00', end: '22:00', source: 'habit' },
+    { start: '18:00', end: '00:00', source: 'popular' },
+  ]);
+  assert.deepEqual(quickHours({ ...draft, slots: [...draft.slots, { day: '2026-12-19', start: '16:00', end: '20:00' }] },
+    suggestions, { now }), []);
+  const exactDuration = quickHours({ ...draft, duration_hint_minutes: 240 }, suggestions, { now });
+  assert.deepEqual(exactDuration, [{ start: '18:00', end: '22:00', source: 'habit' }]);
+  const editing = quickHours(draft, suggestions, { now, editing: true });
+  assert.ok(editing.some(slot => slot.start === '16:00'));
+  assert.ok(!editing.some(slot => slot.start === '08:00'));
+});
+
+test('payment choices use prior rates and keep a known payment unit when asking for the amount', () => {
+  const value = { step: 'pay', draft: { ...newRecruitment(), pay_type: 'hourly' }, metadata, back: [],
+    suggestions: { rates: [{ type: 'hourly', amount: '35000' }, { type: 'fixed', amount: '160000' }] } };
+  const suggested = renderAssistant(value, day);
+  assert.match(suggested, /data-value="hourly\/35000"/);
+  assert.doesNotMatch(suggested, /160000|type="submit"/);
+  const manual = renderAssistant({ ...value, detail: true }, day);
+  assert.match(manual, /Số tiền mỗi giờ/);
+  assert.match(manual, /Đổi cách tính/);
+  assert.match(manual, /name="pay_type" value="hourly"/);
 });

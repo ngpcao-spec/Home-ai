@@ -12,6 +12,16 @@ export function createRecruitmentRepository(client) {
 
   return {
     catalogue: owner => rpc('recruitment_catalogue', owner),
+    async suggestions(owner) {
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), 2400);
+      try {
+        const call = client.rpc('lamthem_recruitment_suggestions', { p_owner: owner }).abortSignal(controller.signal);
+        return await owned(call, owner);
+      } finally {
+        clearTimeout(deadline);
+      }
+    },
     list: (owner, before) => rpc('list_recruitment', owner, {
       p_before: before?.updated_at ?? null, p_before_id: before?.id ?? null,
     }),

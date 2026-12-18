@@ -17,6 +17,14 @@ Les **Nhu cầu đã lưu** sont privés. Ils mémorisent des écarts de jours e
 
 **Tuyển lại** crée une nouvelle demande indépendante à partir des conditions de l’ancienne. Éditer la nouvelle demande ne modifie pas le modèle. Sa mise à jour est une action distincte. Les modèles peuvent être renommés, modifiés et supprimés. Un nom est unique par compte. Le modèle et l’ancienne mission n’ont aucun lien de suppression.
 
+## Réponses rapides
+
+L’activité, l’effectif, la date et les conditions déjà utilisées peuvent être choisis directement. Les options libres et les créneaux sur plusieurs jours restent accessibles depuis leur question. Une recherche sans résultat dans le catalogue peut être interprétée à la demande. Les montants suggérés proviennent uniquement des demandes confirmées de la personne connectée.
+
+Le classement partagé compte une fois chaque demande confirmée dans les 30 derniers jours. L’identification de Nha Trang utilise la limite officielle si elle est disponible avec le point de la mission. Sinon, l’adresse ou la zone doit mentionner Nha Trang. Les brouillons, les modèles et les demandes de recette qualifiées restent hors du calcul. Les horaires sont regroupés en heure du Vietnam et un même horaire récurrent dans une mission compte une fois. Le cache partagé se rafraîchit à la demande, au plus toutes les 30 minutes, avec un verrou unique entre requêtes concurrentes.
+
+Jusqu’à deux activités habituellement demandées par le compte précèdent les résultats partagés. La liste est complétée avec les activités actives configurées dans **Cài đặt → Gợi ý tuyển dụng ban đầu**. Les modifications exigent le droit de modifier les paramètres et un motif journalisé.
+
 ## Migration et protection
 
 La migration crée uniquement une table dans le schéma privé de Làm Thêm et trois RPC de liste, enregistrement et suppression. RLS est activée et forcée. Le rôle authentifié n’a pas d’accès direct à la table. Les RPC limitent l’accès au compte propriétaire et contrôlent les valeurs, les créneaux, les versions et les rôles. La confirmation de mission reste soumise à la validation serveur déjà utilisée. Une révision et un identifiant stable protègent les modifications concurrentes et les reprises réseau. [Migration SQL](../../supabase/migrations/20261218052018_lamthem_saved_recruitment_needs.sql) · [Documentation Supabase sur les accès](https://supabase.com/docs/guides/database/postgres/row-level-security)

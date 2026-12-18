@@ -1,7 +1,7 @@
 import { icon } from '../components/icons.js';
 import { jadeThumbnail } from '../components/jade-illustrations.js';
 import { longDate, shiftDays, todayInVietnam } from '../domain/calendar.js';
-import { activitySuggestions, templateDay } from '../domain/recruitment-assistant.js';
+import { activitySuggestions, quickActivities, quickHours, templateDay } from '../domain/recruitment-assistant.js';
 import { recruitmentAmount, recruitmentVnd } from '../domain/recruitment.js';
 import { RADIUS_OPTIONS } from '../services/profile-repository.js';
 import { escapeHtml as html } from '../utils/html.js';
@@ -34,38 +34,84 @@ const textarea = (label, name, value, limit, attributes = '') =>
   attributes + '>' + safe(value) + '</textarea></label>';
 const alert = '<p class="form-error assistant-alert" data-recruitment-message role="alert"></p>';
 
-export function assistantActivityOptions(catalogue, query, selected) {
-  const matches = activitySuggestions(catalogue, query);
-  const groups = new Map();
-  for (const activity of matches) {
-    if (!groups.has(activity.category)) groups.set(activity.category, []);
-    groups.get(activity.category).push(activity);
+const activityIcons = {
+  restaurant_service: 'utensils', barista: 'cup', kitchen_help: 'chef', home_cleaning: 'sparkles',
+  loading: 'box', sales: 'bag',
+};
+const categoryIcons = {
+  'Ăn uống': 'utensils', 'Việc nhà': 'home', 'Sự kiện': 'people', 'Bán hàng': 'bag',
+  'Bốc xếp': 'box', 'Giao hàng': 'box',
+};
+const activitySources = { habit: 'Bạn thường tuyển', popular: 'Được tuyển nhiều', initial: 'Gợi ý ban đầu' };
+const hourSources = { habit: 'Giờ bạn đã dùng', popular: 'Giờ thường được chọn' };
+const glyphFor = item => activityIcons[item.code] ?? categoryIcons[item.category] ?? 'briefcase';
+
+function quickChoice(field, value, label, glyph, caption = '') {
+  return control('assistant-pick', '<span class="assistant-option-glyph">' + icon(glyph) + '</span>'
+    + '<span class="assistant-option-label">' + safe(label) + (caption ? '<small>' + safe(caption) + '</small>' : '') + '</span>',
+  'data-field="' + field + '" data-value="' + safe(value) + '"', 'outline assistant-option');
+}
+
+const quickGrid = (choices, label, extra = '') => '<div class="assistant-options ' + extra + '" role="group" aria-label="' + label + '">'
+  + choices.join('') + '</div>';
+const detailsButton = (title, glyph) => control('assistant-detail', icon(glyph) + ' ' + title, '', 'outline assistant-secondary');
+const quickBack = () => control('assistant-main', 'Quay về gợi ý', '', 'assistant-text-button');
+const answer = (content, confirm = false) => ({ content, confirm });
+
+const resultPageSize = 10;
+export function assistantActivityResults(value) {
+  const query = value.activityQuery ?? '';
+  const results = activitySuggestions(value.metadata.catalogue, query)
+    .filter(item => item.code !== value.suggestedActivity?.code);
+  const visible = (value.activityPages ?? 1) * resultPageSize;
+  return '<div class="assistant-search-list">' + (results.length ? results.slice(0, visible).map(item =>
+    quickChoice('activity_code', item.code, item.label, glyphFor(item), item.category)).join('')
+    : '<p class="assistant-note">Không tìm thấy hoạt động phù hợp.</p>')
+    + (results.length > visible ? control('assistant-more-activities', 'Xem thêm', '', 'outline assistant-secondary') : '') + '</div>';
+}
+
+export function shouldInterpretActivity(value) {
+  return Boolean(value.activityQuery?.trim() && !value.suggestedActivity &&
+    !activitySuggestions(value.metadata.catalogue, value.activityQuery).length);
+}
+
+function activityAnswer(value) {
+  if (value.detail) {
+    return answer(input('Tìm trong danh mục', 'query', value.activityQuery, 'type="search" data-assistant-filter maxlength="450" autocomplete="off"')
+      + (value.suggestedActivity ? '<div data-suggested-activity>' + quickChoice('activity_code', value.suggestedActivity.code,
+        value.suggestedActivity.label, glyphFor(value.suggestedActivity), 'Gợi ý từ mô tả') + '</div>' : '')
+      + '<div data-assistant-activity-results>' + assistantActivityResults(value) + '</div>'
+      + control('assistant-interpret', icon('sparkles') + ' Phân tích mô tả',
+        'data-assistant-interpret' + (shouldInterpretActivity(value) ? '' : ' hidden'))
+      + quickBack());
   }
-  return '<option value="">' + (matches.length ? 'Chọn hoạt động' : 'Không tìm thấy hoạt động') + '</option>' +
-    [...groups].map(([name, activities]) => '<optgroup label="' + safe(name) + '">' +
-      activities.map(item => option(item.code, item.label, selected)).join('') + '</optgroup>').join('');
+  const choices = quickActivities(value.metadata.catalogue, value.suggestions);
+  const sources = new Set(choices.map(item => item.source));
+  return answer((sources.size === 1 ? '<p class="assistant-option-heading">' + activitySources[choices[0].source] + '</p>' : '')
+    + quickGrid(choices.map(item => quickChoice('activity_code', item.code, item.label, glyphFor(item),
+      sources.size > 1 ? activitySources[item.source] : '')), 'Chọn hoạt động')
+    + detailsButton('Tìm công việc khác', 'search'));
 }
 
-function quickValue(name, value, label) {
-  return control('assistant-quick', label, 'data-field="' + name + '" data-value="' + safe(value) + '"');
-}
-
-function dates(value, today) {
+function dateAnswer(value, today) {
   const { draft, pattern, anchor } = value;
-  if (pattern?.length && !anchor) {
-    return '<div class="assistant-quick">' + quickValue('first_day', today, 'Hôm nay')
-      + quickValue('first_day', shiftDays(today, 1), 'Ngày mai') + '</div>'
-      + input('Chọn ngày khác', 'first_day', '', 'type="date" min="' + today + '"');
+  const awaitingAnchor = pattern?.length && !anchor;
+  const needsIndividualDays = !awaitingAnchor && draft.slots.length > 1 && draft.slots.some(slot => !slot.day);
+  if (!value.detail && !needsIndividualDays) {
+    return answer(quickGrid([
+      quickChoice('first_day', today, 'Hôm nay', 'calendar'),
+      quickChoice('first_day', shiftDays(today, 1), 'Ngày mai', 'calendar'),
+    ], 'Chọn ngày làm') + detailsButton('Chọn ngày khác', 'calendar'));
   }
-
-  return '<div class="assistant-quick">' + quickValue('day-0', today, 'Hôm nay')
-    + quickValue('day-0', shiftDays(today, 1), 'Ngày mai') + '</div>'
-    + draft.slots.map((slot, i) => input(i ? 'Ngày của khung giờ ' + (i + 1) : 'Ngày làm đầu tiên',
-      'day-' + i, slot.day, 'type="date" min="' + today + '"')).join('')
-    + '<label class="field">Hình thức<select name="timing">' + options(timingLabels, draft.timing || 'planned') + '</select></label>';
+  const dateFields = awaitingAnchor
+    ? input('Chọn ngày khác', 'first_day', '', 'type="date" min="' + today + '"')
+    : draft.slots.map((slot, i) => input(i ? 'Ngày của khung giờ ' + (i + 1) : 'Ngày làm đầu tiên',
+      'day-' + i, slot.day, 'type="date" min="' + today + '"')).join('');
+  return answer(dateFields + (awaitingAnchor ? '' : '<label class="field">Hình thức<select name="timing">'
+    + options(timingLabels, draft.timing || 'planned') + '</select></label>') + (needsIndividualDays ? '' : quickBack()), true);
 }
 
-function hours(value, today) {
+function hourFields(value, today) {
   const { draft, templateOnly } = value;
   return '<p class="assistant-note">Giờ Việt Nam · Cùng một nhóm làm tất cả khung giờ.</p>'
     + (draft.duration_hint_minutes ? '<p class="assistant-note">Thời lượng bạn nêu: ' + safe(draft.duration_hint_minutes) + ' phút.</p>' : '')
@@ -85,40 +131,85 @@ function hours(value, today) {
     + control('assistant-add-slot', icon('plus') + ' Thêm khung giờ');
 }
 
-function answerFields(value, step, today) {
+function hourAnswer(value, today) {
+  const now = value.templateOnly ? Date.parse(templateDay) - 86_400_000 : Date.now();
+  const choices = quickHours(value.draft, value.suggestions, { editing: value.editing, now });
+  if (value.detail || !choices.length) return answer(hourFields(value, today) + (choices.length ? quickBack() : ''), true);
+  const glyph = time => Number(time.slice(0, 2)) < 12 ? 'sun' : Number(time.slice(0, 2)) < 18 ? 'sunset' : 'moon';
+  const day = value.templateOnly ? '' : '<p class="assistant-option-heading">' + safe(longDate(value.draft.slots[0].day)) + '</p>';
+  return answer(day + quickGrid(choices.map(({ start, end, source }) =>
+    quickChoice('hours', start + '/' + end, start + ' – ' + end, glyph(start), hourSources[source])), 'Chọn khung giờ')
+    + detailsButton('Chọn giờ khác hoặc thêm ngày', 'clock'));
+}
+
+function payAnswer(value) {
+  const { draft } = value;
+  const choosingMode = !draft.pay_type || value.payChoosingMode;
+  const modes = quickGrid(Object.entries(payLabels).map(([key, label]) =>
+    quickChoice('pay_type', key, label, key === 'hourly' ? 'clock' : 'coins')), 'Cách tính tiền công');
+  const rates = (value.suggestions?.rates ?? []).filter(({ type, amount }) => payLabels[type] && recruitmentAmount(amount)
+    && (choosingMode || type === draft.pay_type)).slice(0, 3);
+  const previous = rates.length ? '<p class="assistant-option-heading">Mức bạn đã dùng</p>'
+    + quickGrid(rates.map(({ type, amount }) => quickChoice('rate', type + '/' + amount, recruitmentVnd(recruitmentAmount(amount)),
+      'coins', payLabels[type])), 'Mức tiền công đã dùng') : '';
+  if (choosingMode) return answer(modes + previous);
+  const mode = '<div class="assistant-pay-mode"><span>' + safe(payLabels[draft.pay_type]) + '</span>'
+    + control('assistant-pay-options', 'Đổi cách tính', '', 'assistant-text-button') + '</div>';
+  if (!value.detail && rates.length) return answer(mode + previous + detailsButton('Nhập mức khác', 'coins'));
+  const amountLabel = draft.pay_type === 'hourly' ? 'Số tiền mỗi giờ (₫)' : 'Số tiền mỗi người (₫)';
+  return answer(mode + previous + '<input type="hidden" name="pay_type" value="' + safe(draft.pay_type) + '">'
+    + input(amountLabel, 'pay_vnd_per_person', draft.pay_vnd_per_person, 'inputmode="numeric" maxlength="25" autocomplete="off"')
+    + '<div data-recruitment-budget>' + recruitmentBudget(draft, { estimate: true }) + '</div>', true);
+}
+
+function placeAnswer(value) {
   const { draft, metadata } = value;
-  if (step === 'intro') return textarea('Mô tả công việc', 'description', draft.description, 450,
-    'placeholder="Ví dụ: Tôi cần 2 bạn phục vụ tối nay"') +
-    control('voice', icon('mic') + ' Nhập bằng giọng nói');
-  if (step === 'activity') return input('Tìm trong danh mục', 'query', '', 'type="search" data-assistant-filter autocomplete="off"')
-    + '<label class="field">Hoạt động<select name="activity_code">' + assistantActivityOptions(metadata.catalogue, '', draft.activity_code)
-    + '</select></label>' + control('assistant-interpret', 'Hiểu mô tả hoạt động', 'hidden data-assistant-interpret');
-  if (step === 'people') return '<div class="assistant-quick">' + [1, 2, 3, 4].map(count => quickValue('headcount', count, String(count))).join('')
-    + '</div>' + input('Số người', 'headcount', draft.headcount, 'inputmode="numeric" maxlength="10" autocomplete="off"');
-  if (step === 'dates') return dates(value, today);
-  if (step === 'hours') return hours(value, today);
-  if (step === 'pay') return '<fieldset class="assistant-choice"><legend>Cách tính tiền công</legend>'
-    + Object.entries(payLabels).map(([key, label]) => '<label><input name="pay_type" type="radio" value="' + key + '"'
-      + (key === draft.pay_type ? ' checked' : '') + '> ' + label + '</label>').join('') + '</fieldset>'
-    + input('Số tiền (₫)', 'pay_vnd_per_person', draft.pay_vnd_per_person, 'inputmode="numeric" maxlength="25" autocomplete="off"')
-    + '<div data-recruitment-budget>' + recruitmentBudget(draft, { estimate: true }) + '</div>';
-  if (step === 'place') return (metadata.locations.length ? '<label class="field">Địa điểm đã dùng<select data-assistant-location>'
-    + '<option value="">Chọn địa điểm</option>' + metadata.locations.map((location, i) => option(i, location.alias, '')).join('')
-    + '</select></label>' : '')
-    + input('Địa chỉ làm việc', 'address', draft.address, 'maxlength="240" autocomplete="street-address"')
-    + '<div class="assistant-location">' + control('assistant-gps', icon('pin') + ' Dùng vị trí hiện tại')
+  const recent = metadata.locations.slice(0, 3).map((location, index) =>
+    quickChoice('location', index, location.alias || location.address, 'pin', location.alias ? location.address : ''));
+  const gps = control('assistant-gps', icon('pin') + ' Vị trí hiện tại', '', 'outline assistant-secondary');
+  if (!value.detail) return answer(gps + (recent.length ? '<p class="assistant-option-heading">Nơi bạn đã dùng</p>'
+    + quickGrid(recent, 'Nơi làm việc đã dùng', 'assistant-options-stack') : '') + detailsButton('Địa chỉ khác', 'plus'));
+  const locations = metadata.locations.length > 3 ? '<details class="assistant-details"><summary>Các địa điểm đã lưu</summary>'
+    + quickGrid(metadata.locations.map((location, index) => quickChoice('location', index, location.alias || location.address,
+      'pin', location.alias ? location.address : '')), 'Địa điểm đã lưu', 'assistant-options-stack') + '</details>' : '';
+  return answer(input('Địa chỉ làm việc', 'address', draft.address, 'maxlength="240" autocomplete="street-address"')
+    + '<div class="assistant-location">' + gps
     + '<small data-assistant-gps-feedback role="status">' + (value.position ? 'Đã xác nhận vị trí làm việc.' : '') + '</small></div>'
     + '<details class="assistant-details"' + (draft.area || draft.address_alias ? ' open' : '') + '><summary>Khu vực và tên gợi nhớ</summary>'
     + input('Khu vực', 'area', draft.area, 'maxlength="120"') + input('Tên gợi nhớ', 'address_alias', draft.address_alias, 'maxlength="60"')
-    + '</details>';
-  if (step === 'requirements') return textarea('Yêu cầu bắt buộc', 'requirements', draft.requirements, 1000)
+    + '</details>' + locations + quickBack(), true);
+}
+
+function requirementAnswer(value) {
+  const { draft } = value;
+  if (value.detail) return answer(textarea('Yêu cầu bắt buộc', 'requirements', draft.requirements, 1000)
     + textarea('Hướng dẫn thêm', 'notes', draft.notes, 1000)
-    + '<div class="assistant-quick">' + control('voice', icon('mic') + ' Đọc yêu cầu')
-    + control('assistant-no-requirements', 'Không có yêu cầu') + '</div>';
-  return '<label class="field">Cách tuyển<select name="selection_mode">' + options(modeLabels, draft.selection_mode || 'manual') + '</select></label>'
+    + control('voice', icon('mic') + ' Đọc yêu cầu') + quickBack(), true);
+  const previous = (value.suggestions?.criteria ?? []).slice(0, 2);
+  return answer(quickGrid([quickChoice('no-requirements', '', 'Không có yêu cầu đặc biệt', 'check')], 'Yêu cầu công việc',
+    'assistant-options-stack') + (previous.length ? '<p class="assistant-option-heading">Yêu cầu bạn đã dùng</p>'
+    + quickGrid(previous.map((item, index) => quickChoice('criteria', index, item.requirements || item.notes, 'list')),
+      'Yêu cầu đã dùng', 'assistant-options-stack assistant-options-excerpts') : '') + detailsButton('Yêu cầu khác', 'plus'));
+}
+
+function answerFields(value, step, today) {
+  const { draft } = value;
+  if (step === 'intro') return answer(textarea('Mô tả công việc', 'description', draft.description, 450,
+    'placeholder="Ví dụ: Tôi cần 2 bạn phục vụ tối nay"') + control('voice', icon('mic') + ' Nhập bằng giọng nói'), true);
+  if (step === 'activity') return activityAnswer(value);
+  if (step === 'people') return value.detail
+    ? answer(input('Số người', 'headcount', draft.headcount, 'inputmode="numeric" maxlength="10" autocomplete="off"') + quickBack(), true)
+    : answer(quickGrid([1, 2, 3, 4].map(count => quickChoice('headcount', count, count + ' người', count === 1 ? 'person' : 'people')),
+      'Số người cần tuyển') + detailsButton('Số người khác', 'plus'));
+  if (step === 'dates') return dateAnswer(value, today);
+  if (step === 'hours') return hourAnswer(value, today);
+  if (step === 'pay') return payAnswer(value);
+  if (step === 'place') return placeAnswer(value);
+  if (step === 'requirements') return requirementAnswer(value);
+  return answer('<label class="field">Cách tuyển<select name="selection_mode">' + options(modeLabels, draft.selection_mode || 'manual') + '</select></label>'
     + '<label class="field">Bán kính<select name="radius_m">' + RADIUS_OPTIONS.map(radius => option(radius, radius / 1000 + ' km', value.radius)).join('')
     + '</select></label>' + (value.templateOnly ? '<label class="field">Hình thức<select name="timing">'
-      + options(timingLabels, draft.timing || 'planned') + '</select></label>' : '');
+      + options(timingLabels, draft.timing || 'planned') + '</select></label>' : ''), true);
 }
 
 function answerSummary(value) {
@@ -137,8 +228,12 @@ function answerSummary(value) {
 export function renderAssistant(value, today = todayInVietnam()) {
   const { step, notice, original } = value;
   const analysing = Boolean(value.analysis);
+  const response = analysing ? null : answerFields(value, step, today);
   const [question, glyph] = fields[step];
   const previous = answerSummary(value).filter(([field]) => field !== step);
+  const canGoBack = value.back.length || value.editing;
+  const back = style => control('assistant-back', icon('chevronLeft') + ' Quay lại', '', style);
+  const save = value.templateOnly ? '' : control('assistant-draft', 'Lưu bản nháp', '', 'assistant-text-button');
   const descriptionHint = step === 'intro'
     ? '<p class="assistant-note">Bạn có thể bỏ qua và trả lời từng câu hỏi. Nhập địa chỉ ở phần nơi làm việc.</p>' : '';
   return '<form class="sheet-form assistant-flow" data-recruitment-view="assistant" novalidate>'
@@ -146,16 +241,17 @@ export function renderAssistant(value, today = todayInVietnam()) {
     + '<h3 tabindex="-1" data-assistant-question>' + question + '</h3>'
     + (notice ? '<p class="assistant-note" role="status">' + safe(notice) + '</p>' : '') + '</div></div>'
     + (analysing ? '<p class="assistant-note" role="status" aria-live="polite">Đang đọc mô tả công việc…</p>'
-      + control('assistant-skip', 'Trả lời từng câu hỏi') : answerFields(value, step, today) + descriptionHint + alert
-      + '<div class="assistant-actions">'
-      + (value.back.length || value.editing ? control('assistant-back', 'Quay lại') : '')
-      + '<button class="button primary" type="submit">' + (step === 'intro' ? 'Tiếp tục với trợ lý' : value.editing ? 'Cập nhật' : 'Tiếp tục')
-      + ' ' + icon('arrow') + '</button></div>')
+      + control('assistant-skip', value.activityAnalysis ? 'Quay lại danh mục' : 'Trả lời từng câu hỏi') : response.content + descriptionHint + alert
+      + (response.confirm ? '<div class="assistant-actions">' + (canGoBack ? back('outline') : '')
+        + '<button class="button primary" type="submit">'
+        + (step === 'intro' ? 'Tiếp tục với trợ lý' : value.editing ? 'Cập nhật' : 'Tiếp tục') + ' ' + icon('arrow') + '</button>'
+        + '</div>' : '')
+      + (save || canGoBack && !response.confirm ? '<div class="assistant-utilities">'
+        + (!response.confirm && canGoBack ? back('assistant-text-button') : '') + save + '</div>' : ''))
     + (!analysing && previous.length ? '<details class="assistant-details assistant-answers"><summary>Thông tin đã có (' + previous.length
       + ')</summary><ul>' + previous.map(([key, title, answer]) => '<li><span>' + safe(title) + '<strong>' + safe(answer)
         + '</strong></span>' + control('assistant-edit', 'Sửa', 'data-field="' + key + '" aria-label="Sửa ' + safe(title.toLocaleLowerCase('vi-VN'))
           + '"', 'assistant-text-button') + '</li>').join('') + '</ul></details>' : '')
-    + (!analysing && !value.templateOnly ? control('assistant-draft', 'Lưu bản nháp', '', 'assistant-text-button') : '')
     + (original ? '<details class="assistant-details"><summary>Mô tả ban đầu</summary><p>' + safe(original) + '</p></details>' : '')
     + '</form>';
 }

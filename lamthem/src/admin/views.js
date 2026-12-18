@@ -66,7 +66,8 @@ const labels = {
   not_received: 'Chưa nhận được tiền', amount_differs: 'Số tiền không khớp', disagreement: 'Bất đồng thanh toán',
   other: 'Vấn đề khác', in_progress: 'Đang chạy', succeeded: 'Thành công', failed: 'Thất bại',
   membership: 'Thay đổi quyền', suspend: 'Trạng thái tài khoản', catalogue: 'Cập nhật danh mục',
-  settings: 'Cập nhật tham số', case_status: 'Trạng thái hồ sơ', case_entry: 'Bổ sung hồ sơ',
+  settings: 'Cập nhật tham số', recruitment_activities: 'Đổi gợi ý tuyển dụng ban đầu',
+  case_status: 'Trạng thái hồ sơ', case_entry: 'Bổ sung hồ sơ',
   case_resolve: 'Quyết định xử lý', evidence_grant: 'Mở quyền xem có hạn', evidence_read: 'Xem bằng chứng',
   evidence_photo: 'Xem ảnh bằng chứng', review_flag: 'Ghi nhận đánh giá',
 };
@@ -260,6 +261,8 @@ function settings(data, has) {
       ['Hạn đánh giá',`${n(data.review_hours)} giờ`],['Lưu trữ đề xuất',`${n(data.retention_days_proposed)} ngày`],
       ['Phiên gọi thử Stringee',data.audio_enabled ? 'Đang bật' : 'Đang tắt'],['Tìm toàn thành phố','Đang tắt']]),
       'Các quy tắc và dịch vụ cần được phê duyệt riêng')}
+    ${has('edit_settings') ? box('Gợi ý tuyển dụng ban đầu',action('Chỉnh sửa gợi ý','recruitment-activities-edit'),
+      'Bổ sung khi chưa đủ dữ liệu thực tế') : ''}
   </div>${has('journal') ? `<div class="grid"><section class="box"><div class="box-header"><div><h2>Nhật ký quản trị</h2>
     <p>Hành động, người thực hiện, lý do và thay đổi đã ghi.</p></div>${action('Mở nhật ký','journal')}</div></section></div>` : ''}`;
 }

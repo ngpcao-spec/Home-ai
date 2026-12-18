@@ -35,6 +35,9 @@ const glyphs = {
   people: '<circle cx="10" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',
   utensils: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-4 1-5 6-5 10h5"/>',
   chef: '<path d="M5 13a4 4 0 1 1 1-7.8 6 6 0 0 1 12 0 4 4 0 1 1 1 7.8v6H5zm0 3h14"/>',
+  cup: '<path d="M4 8h13v5a6.5 6.5 0 0 1-13 0V8Zm13 1h2a2 2 0 0 1 0 4h-2M3 21h18M8 3v2m5-2v2"/>',
+  box: '<path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10M7.5 5 17 9v3"/>',
+  bag: '<path d="M5 8h14l2 13H3L5 8Zm4 2V6a3 3 0 0 1 6 0v4"/>',
   sparkles: '<path d="M9 2l1.7 5.3L16 9l-5.3 1.7L9 16l-1.7-5.3L2 9l5.3-1.7zm9 11 1.1 3.9L23 18l-3.9 1.1L18 23l-1.1-3.9L13 18l3.9-1.1z"/>',
 };
 

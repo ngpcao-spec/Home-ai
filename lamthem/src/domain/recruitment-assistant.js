@@ -1,4 +1,4 @@
-import { isDay, isTime, shiftDays, todayInVietnam } from './calendar.js';
+import { isDay, isTime, minutesOf, shiftDays, todayInVietnam } from './calendar.js';
 import { civilSlot, EMPTY_REQUEST_SLOT, newRecruitment, recruitmentAmount, validateRecruitment } from './recruitment.js';
 
 export const templateDay = '2000-01-01';
@@ -16,6 +16,56 @@ export function activitySuggestions(catalogue, query) {
 
 const simplify = text => spacing(text).toLocaleLowerCase('vi-VN').normalize('NFD')
   .replace(/\p{M}/gu, '').replaceAll('đ', 'd');
+
+const initialActivities = ['restaurant_service', 'barista', 'kitchen_help', 'home_cleaning', 'loading', 'sales'];
+
+export function quickActivities(catalogue, suggestions = {}) {
+  const seen = new Set();
+  const available = new Map(catalogue.map(activity => [activity.code, activity]));
+  const habits = (suggestions.habits ?? []).filter(code => available.has(code)).slice(0, 2);
+  const groups = [
+    [habits, 'habit'],
+    [suggestions.popular ?? [], 'popular'],
+    [[...(suggestions.defaults ?? initialActivities), ...available.keys()], 'initial'],
+  ];
+  const choices = [];
+  for (const [codes, source] of groups) {
+    for (const code of codes) {
+      if (!available.has(code) || seen.has(code)) continue;
+      seen.add(code);
+      choices.push({ ...available.get(code), source });
+      if (choices.length === 6) return choices;
+    }
+  }
+  return choices;
+}
+
+export function quickHours(draft, suggestions = {}, options = {}) {
+  if (draft.slots.length !== 1) return [];
+  const [slot] = draft.slots;
+  const { editing = false, now = Date.now() } = options;
+  const seen = new Set();
+  const groups = [
+    [suggestions.usual_hours?.[draft.activity_code] ?? [], 'habit'],
+    [suggestions.hours?.[draft.activity_code] ?? [], 'popular'],
+  ];
+  const choices = [];
+  for (const [slots, source] of groups) {
+    for (const { start, end } of slots) {
+      if (!editing && ((slot.start && slot.start !== start) || (slot.end && slot.end !== end))) continue;
+      const candidate = { ...draft, slots: [{ ...slot, start, end }] };
+      if (validateRecruitment(candidate, { confirm: true, now }).slots) continue;
+      const duration = (minutesOf(end) - minutesOf(start) + 1440) % 1440;
+      if (!editing && draft.duration_hint_minutes && duration !== draft.duration_hint_minutes) continue;
+      const key = start + '–' + end;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      choices.push({ start, end, source });
+      if (choices.length === 3) return choices;
+    }
+  }
+  return choices;
+}
 
 function statedAddress(text) {
   const match = /(?<!\p{L})địa chỉ\s*[:：]\s*([^\n;,]+)|(?:^|\s)tại\s+((?:số\s+)?\d+[a-z]?(?:\/\d+)*\s+\p{L}[^\n;,]*)/iu.exec(text);

@@ -663,13 +663,15 @@
   color: var(--jade-dark);
 }
 .assistant-summary-icon { background: var(--jade-pale); }
-.assistant-quick, .assistant-actions, .assistant-posted-actions {
+.assistant-actions, .assistant-posted-actions {
   display: flex;
   align-items: stretch;
   flex-wrap: wrap;
   gap: var(--jade-2);
 }
 .assistant-actions .button { flex: 1 1 max-content; }
+.assistant-utilities { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--jade-2); }
+.assistant-utilities [data-recruitment-action="assistant-draft"] { margin-inline-start: auto; }
 .assistant-review-actions {
   position: sticky;
   inset-block-end: 0;
@@ -679,24 +681,71 @@
   border-block-start: 1px solid var(--jade-divider);
   background: var(--jade-surface);
 }
-.assistant-quick .button { min-inline-size: var(--jade-touch); }
+.assistant-option-heading {
+  margin: 0;
+  color: var(--jade-secondary);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.assistant-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--jade-2);
+}
+.assistant-options-stack, .assistant-search-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--jade-2); }
+.assistant-option.button {
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--jade-2);
+  min-inline-size: 0;
+  min-block-size: var(--jade-touch);
+  padding: var(--jade-2) var(--jade-3);
+  border: 1px solid var(--jade-divider);
+  background: var(--jade-surface);
+  box-shadow: none;
+  color: var(--jade-ink);
+  font-size: .875rem;
+  line-height: 1.35;
+  text-align: start;
+}
+@media (hover: hover) {
+  .assistant-option.button:hover { background: var(--jade-pale); border-color: var(--jade-dark); }
+}
+.assistant-option.button:active { background: var(--jade-pale); }
+.assistant-option-glyph {
+  display: grid;
+  flex: 0 0 28px;
+  block-size: 28px;
+  place-items: center;
+  border-radius: var(--jade-radius-small);
+  background: var(--jade-pale);
+  color: var(--jade-dark);
+}
+.assistant-option-glyph .icon { inline-size: 16px; block-size: 16px; }
+.assistant-option-label { min-inline-size: 0; overflow-wrap: anywhere; white-space: normal; }
+.assistant-option-label small { display: block; margin-block-start: 3px; color: var(--jade-secondary); font-weight: 500; }
+.assistant-options-excerpts .assistant-option-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.assistant-secondary.button { justify-self: stretch; justify-content: center; border-color: var(--jade-divider); box-shadow: none; }
+.assistant-flow [data-suggested-activity] .assistant-option { inline-size: 100%; }
+.assistant-flow [data-assistant-interpret][hidden] { display: none; }
+@media (max-width: 360px) {
+  .assistant-option.button { padding-inline: var(--jade-2); }
+}
 .assistant-flow .field { min-inline-size: 0; }
 .assistant-flow .field :is(input, textarea, select) { min-inline-size: 0; }
 .assistant-flow .field input:is([type="time"],[type="date"]) { inline-size: 100%; min-block-size: var(--jade-touch); }
-.assistant-choice, .assistant-slot {
+.assistant-slot {
   min-inline-size: 0;
   padding: var(--jade-3);
   border: 1px solid var(--jade-divider);
   border-radius: var(--jade-radius-small);
 }
-.assistant-choice { display: flex; gap: var(--jade-3); flex-wrap: wrap; }
-.assistant-choice label { display: flex; align-items: center; gap: var(--jade-2); min-block-size: var(--jade-touch); }
-.assistant-choice input { accent-color: var(--jade-dark); }
-.assistant-slot legend, .assistant-choice legend { color: var(--jade-dark); font-weight: 600; padding-inline: 4px; }
+.assistant-slot legend { color: var(--jade-dark); font-weight: 600; padding-inline: 4px; }
 .assistant-slot-head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--jade-2); align-items: end; }
 .assistant-slot .recruitment-pair { margin-block-start: var(--jade-2); }
 .assistant-slot-date { margin: 0; }
 .assistant-square { align-self: end; inline-size: var(--jade-touch); padding-inline: 0; }
+.assistant-pay-mode { display: flex; align-items: center; justify-content: space-between; gap: var(--jade-2); color: var(--jade-dark); font-weight: 600; }
 .assistant-location { display: flex; align-items: center; flex-wrap: wrap; gap: var(--jade-2); }
 .assistant-location small { color: var(--jade-secondary); overflow-wrap: anywhere; }
 .assistant-details { padding-block: var(--jade-2); border-block-start: 1px solid var(--jade-divider); }

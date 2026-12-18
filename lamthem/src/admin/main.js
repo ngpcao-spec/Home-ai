@@ -71,9 +71,9 @@ async function rpc(name, params) {
   return data;
 }
 const read = (module, params = {}) => rpc('lamthem_admin_read',{p_module:module,p_filters:params});
-const write = (a,id,data,reason,key) => rpc('lamthem_admin_write',{
-  p_action:a,p_target:id || null,p_data:data,p_reason:reason,p_request_id:key,
-});
+const write = (a,id,data,reason,key) => a === 'recruitment_activities'
+  ? rpc('lamthem_admin_recruitment_activity_defaults',{p_codes:data.codes,p_reason:reason,p_request_id:key})
+  : rpc('lamthem_admin_write',{p_action:a,p_target:id || null,p_data:data,p_reason:reason,p_request_id:key});
 const denied = error => ['42501','LAMTHEM_ADMIN_DENIED','PGRST301'].includes(error?.code) || error?.message === 'LAMTHEM_ADMIN_DENIED';
 const problem = error => reasons[error?.message] || reasons[error?.code] || 'Có lỗi kết nối. Vui lòng thử lại.';
 
@@ -447,6 +447,26 @@ function editSettings() {
     'settings',null,f=>({radius:f.radius,coefficient:f.coefficient,speed:f.speed}),null,
     'Thay đổi có hiệu lực với lần tìm phù hợp hoặc ước tính mới. Lịch sử được giữ nguyên.');
 }
+async function editRecruitmentActivities() {
+  const title = 'Đổi gợi ý tuyển dụng ban đầu';
+  const marker = ++drawerGeneration;
+  showDrawer(title,empty('Đang tải dữ liệu…'));
+  try {
+    const { defaults,activities } = await rpc('lamthem_admin_recruitment_activity_options',{});
+    if (marker !== drawerGeneration) return;
+    const choices = [['','Chọn hoạt động'], ...activities.map(item => [item.code,item.label])];
+    const fields = defaults.map((code,index) =>
+      select('Hoạt động '+(index+1),'suggestion_'+index,choices,code)).join('');
+    edit(title,fields,'recruitment_activities',null,f=>({
+      codes:defaults.map((_,index)=>f['suggestion_'+index]),
+    }),null,'Chọn sáu hoạt động khác nhau theo thứ tự hiển thị.');
+  } catch (error) {
+    if (marker !== drawerGeneration) return;
+    if (denied(error)) void permissionRefresh();
+    showDrawer(title,empty(problem(error)));
+  }
+}
+
 async function journal(offset = 0) {
   const f = { ...scope('settings'), ...range(30), offset };
   const version = ++drawerGeneration;
@@ -542,6 +562,7 @@ document.addEventListener('click',event => {
       break;
     case 'category-new': case 'category-edit': case 'activity-new': case 'activity-edit': editCatalog(key,id); break;
     case 'settings-edit': editSettings(); break;
+    case 'recruitment-activities-edit': void editRecruitmentActivities(); break;
     case 'journal': void journal(); break;
     case 'journal-page': void journal(Number(offset)); break;
   }

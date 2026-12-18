@@ -29,6 +29,8 @@ Les échelles d’espacement partent de 4 px, avec des arrondis de 11, 16 et 24 
 - **Tin nhắn.** Les discussions avec messages non lus et les missions reçues donnent accès à la conversation correspondante. Le demandeur retrouve ses autres conversations depuis ses demandes publiées. Texte, photos et état de connexion suivent la présentation Studio Jade.
 - **Cá nhân.** Profil, notes, revenus, activités, disponibilités et notifications utilisent les mêmes composants et repères. L’administration garde son entrée distincte et adopte les mêmes couleurs et la même police.
 
+**Trợ lý tuyển dụng.** Une grille de réponses à deux colonnes regroupe les choix brefs sur téléphone. Le libellé vietnamien et l’icône désignent l’action. Les activités initiales, les demandes fréquentes et les habitudes privées ont des libellés distincts. Les recherches et les champs personnalisés apparaissent à la demande. Les actions de retour et de brouillon gardent le même emplacement sous les réponses rapides.
+
 Sur téléphone, ces blocs s’empilent. À partir de 680 px, l’accueil utilise une colonne principale et une colonne latérale pour la disponibilité immédiate et le recrutement. Le calendrier et le profil utilisent deux colonnes. La navigation basse respecte la zone de sécurité et le clavier.
 
 ## Illustrations et identité

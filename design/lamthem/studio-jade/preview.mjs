@@ -77,7 +77,22 @@ const catalogue = [
   { category: 'Ăn uống', category_code: 'food', code: 'cafe_service', label: activity, synonyms: ['phục vụ', 'bưng bê'] },
   { category: 'Sự kiện', category_code: 'event', code: 'event_support', label: 'Hỗ trợ sự kiện' },
   { category: 'Dịch vụ tại nhà', category_code: 'home', code: 'home_cleaning', label: 'Dọn dẹp nhà cửa' },
+  { category: 'Ăn uống', category_code: 'food', code: 'restaurant_service', label: 'Phục vụ nhà hàng' },
+  { category: 'Ăn uống', category_code: 'food', code: 'barista', label: 'Pha chế' },
+  { category: 'Ăn uống', category_code: 'food', code: 'kitchen_help', label: 'Phụ bếp' },
+  { category: 'Bốc xếp', category_code: 'handling', code: 'loading', label: 'Bốc xếp hàng hóa' },
+  { category: 'Bán hàng', category_code: 'shop', code: 'sales', label: 'Bán hàng' },
+  { category: 'Khách sạn', category_code: 'hotel', code: 'reception', label: 'Lễ tân' },
 ];
+const suggestionsFixture = {
+  defaults: ['restaurant_service', 'barista', 'kitchen_help', 'home_cleaning', 'loading', 'sales'],
+  popular: ['kitchen_help', 'restaurant_service'],
+  habits: ['cafe_service'],
+  hours: { restaurant_service: [{ start: '11:00', end: '15:00' }, { start: '18:00', end: '22:00' }] },
+  usual_hours: { cafe_service: [{ start: '18:00', end: '22:00' }, { start: '08:00', end: '12:00' }] },
+  rates: [{ type: 'hourly', amount: '35000' }, { type: 'fixed', amount: '160000' }],
+  criteria: [{ requirements: 'Có kinh nghiệm phục vụ', notes: 'Vào bằng cửa chính' }],
+};
 const locations = [{ alias: 'Quán mẫu', address: '12 Đường Mẫu, Nha Trang', area: 'Lộc Thọ' }];
 const historyJob = { id: historyId, revision: 1, state: 'confirmed', activity, activity_code: 'cafe_service', description: 'Phục vụ quán',
   headcount: '2', timing: 'planned', slots: [{ day: shiftDays(todayInVietnam(), -8), start: '18:00', end: '22:00' }],
@@ -165,6 +180,8 @@ const routes = {
   },
   lamthem_push_devices: () => ({ key: null, devices: [] }),
   lamthem_recruitment_catalogue: () => ({ catalogue, locations, default_radius_m: 5000 }),
+  lamthem_recruitment_suggestions: () => search.get('suggestions') === 'empty' ? { defaults: suggestionsFixture.defaults, locations: [] }
+    : { ...suggestionsFixture, locations },
   lamthem_list_recruitment: () => ({ items: fixtureJobs() }),
   lamthem_get_recruitment: ({ p_job_id }) => fixtureJobs().find(job => job.id === p_job_id) ?? { fixtureError: 'P0002' },
   lamthem_save_recruitment: saveFixtureRecruitment,
