@@ -1,7 +1,7 @@
 import { isSlot } from '../domain/calendar.js';
 
 export const STORAGE_KEY = 'lamthem.demo.v1';
-export const SCREENS = ['home', 'jobs', 'messages', 'calendar', 'profile'];
+export const SCREENS = ['home', 'jobs', 'calendar', 'profile'];
 
 function normalize(value) {
   return {

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { relative, resolve, sep, toNamespacedPath } from 'node:path';
+import { relative, sep } from 'node:path';
 
 const project = 'eaoefvnpqymngiwiwuff';
 const productionUrl = `https://${project}.supabase.co`;
@@ -51,12 +51,11 @@ export async function buildLamThem(config) {
     return;
   }
 
-  const appPath = toNamespacedPath(resolve('lamthem'));
   await cp('lamthem', root, {
     recursive: true,
     filter: source => {
-      const path = relative(appPath, toNamespacedPath(resolve(source))).split(sep).join('/');
-      return !demoOnly.has(path) && (!path.endsWith('.webp') || path.startsWith('assets/studio-jade/'));
+      const path = relative('lamthem', source).split(sep).join('/');
+      return !demoOnly.has(path) && !path.endsWith('.webp');
     },
   });
   await mkdir(`${root}/vendor`, { recursive: true });
@@ -67,12 +66,9 @@ export async function buildLamThem(config) {
   const moduleNames = (await readdir(`${root}/src`, { recursive: true }))
     .map(name => name.split(sep).join('/')).filter(name => name.endsWith('.js')).sort();
   const modules = await Promise.all(moduleNames.map(name => readFile(`${root}/src/${name}`, 'utf8')));
-  const stylesheets = await Promise.all(['styles.css', 'jade-tokens.css', 'studio-jade.css']
-    .map(name => readFile(`${root}/src/${name}`, 'utf8')));
-  const cacheKey = createHash('sha256').update(JSON.stringify([moduleNames, modules, ...stylesheets])).digest('hex').slice(0, 16);
+  const stylesheet = await readFile(`${root}/src/styles.css`, 'utf8');
+  const cacheKey = createHash('sha256').update(JSON.stringify([moduleNames, modules, stylesheet])).digest('hex').slice(0, 16);
   const cacheQuery = `?v=${cacheKey}`;
-  // The first CSS rule remains the viewport rule used by the mobile keyboard handler.
-  await writeFile(`${root}/src/styles.css`, stylesheets.join('\n'));
   await Promise.all(moduleNames.map((name, index) => writeFile(`${root}/src/${name}`,
     modules[index].replace(/(\b(?:from\s+|import(?:\s+|\())['"])(\.\.?\/[^'"?\s]+\.js)(['"])/g, `$1$2${cacheQuery}$3`))));
 
@@ -84,7 +80,6 @@ export async function buildLamThem(config) {
     : "'self' blob:";
   await writeFile(index, html
     .replace("connect-src 'none'", `connect-src ${connections}; img-src ${images}`)
-    .replace(/^[ \t]*<link rel="stylesheet" href="\.\/src\/(?:jade-tokens|studio-jade)\.css">\r?\n/gm, '')
     .replace('./src/styles.css', `./src/styles.css${cacheQuery}`)
     .replace('<script type="module" src="./src/app.js"></script>',
       `<script defer src="./vendor/supabase.js"></script>\n  <script type="module" src="./src/account-app.js${cacheQuery}"></script>`));
@@ -95,7 +90,6 @@ export async function buildLamThem(config) {
   const adminCssKey = createHash('sha256').update(adminCss).digest('hex').slice(0, 16);
   await writeFile(adminIndex, adminHtml
     .replace("connect-src 'none'", `connect-src ${connections}; img-src 'self' blob:`)
-    .replace('../src/jade-tokens.css', `../src/jade-tokens.css${cacheQuery}`)
     .replace('./admin.css', `./admin.css?v=${adminCssKey}`)
     .replace('../src/admin/main.js', `../src/admin/main.js${cacheQuery}`));
 }

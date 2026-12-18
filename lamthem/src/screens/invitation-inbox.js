@@ -62,7 +62,7 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     clearTimeout(expiry);
     state.value = result.invitation;
     state.uncertain = Boolean(options.uncertain);
-    showSheet(state.value.activity || detailTitle,
+    showSheet(state.value.state === 'accepted' || state.value.mission ? 'Công việc đã nhận' : detailTitle,
       invitationDetail(state.value, { confirmCancel: state.confirmCancel, ...options,
         estimating: state.estimating, estimateConsent: state.estimateConsent }));
     if (state.value.state === 'open' && !state.uncertain && !state.busy) {
@@ -316,6 +316,6 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
   }
 
   return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, shareDeparturePosition, openResolution, backFromResolution,
-    showNotifications, refreshVisibleNotifications, pending: () => pending, chatState: () => lists.accepted,
+    showNotifications, refreshVisibleNotifications, pending: () => pending,
     render: tab => invitationList(lists[tab], tab === 'accepted') };
 }

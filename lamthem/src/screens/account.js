@@ -16,7 +16,7 @@ export function renderLogin({ status, message, sandbox }) {
   const connecting = status === 'connecting' || status === 'oauth-window';
   return `<section class="card login-card" aria-labelledby="login-title">
     <div class="login-landscape">
-      <img class="city-art" src="./assets/studio-jade/calendar-mobile.webp" alt="" width="780" height="434" fetchpriority="high">
+      <img class="city-art" src="./assets/nha-trang.svg" alt="" width="520" height="146">
     </div>
     <div class="login-content">
       ${meta('pin', 'Nha Trang')}
@@ -94,8 +94,6 @@ export function renderAccountProfile(profile, { error, loading, sandbox, signing
         ${sandbox ? '<p class="sandbox-note">Bản thử nghiệm · dữ liệu độc lập</p>' : ''}
       </section>
       <div class="account-menu">
-        <a class="jade-schedule-link" href="#/calendar"><span class="jade-schedule-icon">${icon('calendar')}</span>
-          <span><strong>Lịch rảnh của bạn</strong><small>Lịch làm việc và các khung giờ rảnh</small></span>${icon('chevronRight')}</a>
         <div class="card profile-menu">${menu}</div>
         ${signOut}
       </div>

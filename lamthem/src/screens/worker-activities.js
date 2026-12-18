@@ -1,5 +1,4 @@
 import { icon } from '../components/icons.js';
-import { jadeThumbnail } from '../components/jade-illustrations.js';
 import { formatHourlyMinimum, parseHourlyMinimum, searchActivityCatalogue } from '../domain/worker-activities.js';
 import { escapeHtml } from '../utils/html.js';
 
@@ -11,7 +10,7 @@ function rateCard(item, draft) {
   const glyph = item.category_code === 'food' ? 'utensils' : item.category_code === 'home' ? 'sparkles' : 'briefcase';
   return `<li class="rate-card">
     <div class="rate-card-heading">
-      <span class="rate-glyph">${jadeThumbnail(item.category_code) || icon(glyph)}</span>
+      <span class="rate-glyph">${icon(glyph)}</span>
       <h3>${name}</h3>
       <button class="icon-button rate-remove" type="button" data-rates-action="remove" data-id="${id}"
         aria-label="Bỏ ${name}">${icon('close')}</button>
@@ -68,7 +67,7 @@ function catalogueMarkup(items, checked) {
     groups.get(item.category_name_vi).push(item);
   }
   return [...groups].map(([name, entries]) => `<section class="rate-catalogue-group">
-    <div class="jade-category-heading">${jadeThumbnail(entries[0].category_code)}<h3>${escapeHtml(name)}</h3></div>
+    <h3>${escapeHtml(name)}</h3>
     <div class="card rate-catalogue-options">${entries.map(item => `<label class="rate-catalogue-option">
       <input type="checkbox" data-rates-choice="${escapeHtml(item.id)}" ${checked.has(item.id) ? 'checked' : ''}>
       <span>${escapeHtml(item.name_vi)}</span>

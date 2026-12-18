@@ -1,11 +1,10 @@
 import { icon } from './components/icons.js';
-import { focusScreen, highlightNavigation, renderHeaderLocation, renderNavigation, screenLabel, tabFromHash, watchViewport } from './components/shell.js';
+import { focusScreen, highlightNavigation, NAV_TABS, renderNavigation, tabFromHash, watchViewport } from './components/shell.js';
 import { availabilityEnd, daySchedule, isSlot, overlaps, shiftDays, shiftMonths, todayInVietnam, vietnamInstant } from './domain/calendar.js';
 import { getDemoData } from './mock/demo-data.js';
 import { renderCalendar } from './screens/calendar.js';
 import { availabilityLabel, renderHome } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
-import { renderMessageCenter } from './screens/messages.js';
 import { PROFILE_SECTIONS, renderProfile } from './screens/profile.js';
 import {
   availabilitySheet, historySheet, jobSheet, locationSheet, notificationsSheet, profileSheet, searchSheet, slotSheet, weeklySheet,
@@ -30,18 +29,15 @@ let clockTimer;
 let toastTimer;
 
 renderNavigation(navigation);
-document.querySelector('#header-actions').innerHTML = `${renderHeaderLocation(data.profile?.city)}
-  <button class="icon-button notification-button" type="button"
+document.querySelector('#header-actions').innerHTML = `<button class="icon-button notification-button" type="button"
   data-action="notifications" aria-label="Thông báo">${icon('bell')}<span class="notification-dot" aria-hidden="true"></span></button>`;
 closeSheetButton.innerHTML = icon('close');
 const notificationsButton = document.querySelector('[data-action="notifications"]');
 
 function renderScreen() {
   const state = store.read();
-  main.dataset.screen = screen;
   if (screen === 'home') main.innerHTML = renderHome(data, state, request);
   if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab);
-  if (screen === 'messages') main.innerHTML = renderMessageCenter();
   if (screen === 'calendar') main.innerHTML = renderCalendar(data, calendar, state.slots);
   if (screen === 'profile') main.innerHTML = renderProfile(data);
 }
@@ -54,7 +50,7 @@ function showRoute(initial = false) {
   if (sheet.open) sheet.close();
   screen = next;
   store.update({ screen });
-  document.title = `${screenLabel(screen)} · Làm Thêm`;
+  document.title = `${NAV_TABS.find(tab => tab.id === screen).label} · Làm Thêm`;
   renderScreen();
   highlightNavigation(navigation, screen);
   if (!initial) focusScreen(main);
@@ -137,7 +133,6 @@ function updateCalendar(control, day = calendar.day) {
 }
 
 const actions = {
-  'focus-recruitment': () => main.querySelector('#request')?.focus(),
   skip: () => main.focus(),
   close: () => sheet.close(),
   location: () => showSheet('Khu vực làm việc', locationSheet(data.profile)),

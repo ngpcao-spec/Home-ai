@@ -1,5 +1,4 @@
 import { icon } from '../components/icons.js';
-import { jadeMissionCover, jadeThumbnail } from '../components/jade-illustrations.js';
 import { TIME_ZONE, timeInVietnam } from '../domain/calendar.js';
 import { notificationLink } from '../domain/notification-links.js';
 import { recruitmentVnd } from '../domain/recruitment.js';
@@ -44,13 +43,10 @@ function stamp(date) {
 }
 
 function slotLine(slot) {
-  return day.format(new Date(slot.start)) + ' · ' + slotHours(slot);
-}
-
-function slotHours(slot) {
   const starts = new Date(slot.start);
   const ends = new Date(slot.end);
-  return timeInVietnam(starts) + ' – ' + (day.format(starts) === day.format(ends) ? timeInVietnam(ends) : '24:00');
+  const end = day.format(starts) === day.format(ends) ? timeInVietnam(ends) : '24:00';
+  return day.format(starts) + ' · ' + timeInVietnam(starts) + ' – ' + end;
 }
 
 function slotList(slots, format = slotLine) {
@@ -149,6 +145,7 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
       + button('mission-skip-position', 'Bỏ qua', { value: invitation.id }) + '</div></div>' : '')
     + (estimating ? '<p class="mission-note" role="status">Đang ước tính thời gian đến…</p>' : '')
     + (controls ? '<div class="mission-actions">' + controls + '</div>' : '')
+    + (invitation.state === 'accepted' ? button('chat-open', 'Nhắn tin', { value: invitation.id }) : '')
     + (mission.settlement_status === 'pending' || mission.interruption
       ? button('settlement-detail', 'Thanh toán', { value: invitation.id }) : '')
     + (busy || uncertain ? '' : reviewAction(mission, invitation.id) + resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
@@ -157,17 +154,12 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
 export function upcomingMission(upcoming) {
   const target = upcoming.mission?.actions?.find(action => action !== 'cancel' && Object.hasOwn(missionActions, action));
   const waiting = upcoming.presence?.state === 'waiting' && !upcoming.mission?.arrived_at;
-  const action = waiting ? 'Xem và xác nhận có mặt' : target ? missionActions[target] : '';
-  const pay = upcoming.pay_vnd ? recruitmentVnd(upcoming.pay_vnd) + (upcoming.pay_type === 'hourly' ? '/giờ' : '/người') : '';
-  return '<button class="card compact-job jade-upcoming-job" type="button" data-action="invitation-open" data-value="' + html(upcoming.id) + '">'
-    + '<span class="invitation-symbol">' + (jadeThumbnail(upcoming.category_code, upcoming.activity) || icon('briefcase')) + '</span>'
-    + '<span class="compact-copy"><strong>' + html(upcoming.activity) + '</strong>'
-    + (upcoming.area ? '<span class="meta">' + icon('pin') + html(upcoming.area) + '</span>' : '')
-    + '<span class="meta compact-time">' + icon('clock') + html(slotLine(upcoming.next_slot)) + '</span>'
-    + (pay ? '<span class="meta price">' + icon('coins') + html(pay) + '</span>' : '')
-    + (action ? '<span class="jade-upcoming-next">' + html(action) + '</span>'
-      : upcoming.mission ? '<span class="mission-note">' + html(missionLabels[upcoming.mission.state] ?? '') + '</span>' : '')
-    + '</span>' + icon('chevronRight') + '</button>';
+  const label = waiting ? 'Xem và xác nhận có mặt' : target ? missionActions[target] : 'Xem công việc';
+  return '<article class="card invitation-card"><div class="invitation-card-heading"><span class="invitation-symbol">'
+    + icon('briefcase') + '</span><div><h3>' + html(upcoming.activity) + '</h3><p>'
+    + html(slotLine(upcoming.next_slot)) + '</p></div></div>'
+    + (upcoming.mission ? '<p class="mission-note">' + html(missionLabels[upcoming.mission.state] ?? '') + '</p>' : '')
+    + button('invitation-open', label, { value: upcoming.id, style: waiting || target ? 'primary' : 'outline' }) + '</article>';
 }
 
 export function invitationConfirmation(state) {
@@ -232,7 +224,7 @@ export function invitationList(state, accepted) {
   if (state.loading && !state.ready) return '<p role="status">Đang tải công việc…</p>';
   if (state.error && !state.ready) return '<p role="alert">Chưa tải được công việc.</p>' + button('invitation-refresh', 'Thử lại');
   const cards = state.items.map(invitation => '<article class="card invitation-card"><div class="invitation-card-heading">'
-    + '<span class="invitation-symbol">' + (jadeThumbnail(invitation.category_code, invitation.activity) || icon('briefcase')) + '</span><div><h2>' + html(invitation.activity) + '</h2>'
+    + '<span class="invitation-symbol">' + icon('briefcase') + '</span><div><h2>' + html(invitation.activity) + '</h2>'
     + '<p>' + html(invitation.requester || 'Thành viên Làm Thêm') + '</p></div>' + badge(invitation.state) + '</div>'
     + '<p>' + html(slotLine(invitation.slots[0])) + (invitation.slots.length > 1 ? ' · ' + invitation.slots.length + ' khung giờ' : '') + '</p>'
     + '<p class="invite-price">' + recruitmentVnd(invitation.individual_vnd) + '</p>'
@@ -250,35 +242,17 @@ export function invitationDetail(invitation, options = {}) {
   const approximate = invitation.distance_m === 0 ? 'Dưới 0,5 km đường chim bay'
     : 'Khoảng ' + distance.format(invitation.distance_m / 1000) + ' km đường chim bay';
   const pay = recruitmentVnd(invitation.pay_vnd) + (invitation.pay_type === 'hourly' ? '/giờ' : '/người cho cả công việc');
-  const contact = invitation.state === 'accepted' && invitation.mission && !options.confirmCancel;
-  const notes = [
-    ['check', 'Yêu cầu bắt buộc', invitation.requirements],
-    ['info', 'Hướng dẫn thêm', invitation.notes],
-  ].filter(([, , text]) => text);
-  const focusedSummary = contact && notes.length > 0;
-  const terms = info('calendar', invitation.days + ' ngày làm việc', slotList(invitation.slots))
-    + info('pin', 'Nơi làm việc', (invitation.address ? '<strong>' + html(invitation.address) + '</strong> · ' : '') + html(approximate))
-    + info('coins', 'Tiền công mỗi người', '<strong class="invite-price">' + recruitmentVnd(invitation.individual_vnd) + '</strong>');
-  const status = invitation.state === 'accepted'
-    ? '<span class="jade-mission-confirmed"><span>' + icon('check') + '</span>Đã xác nhận</span>' : badge(invitation.state);
-  return '<section class="sheet-form jade-mission" data-invitation-detail="' + html(invitation.id) + '">'
-    + jadeMissionCover(invitation.category_code, invitation.activity)
-    + '<header class="jade-mission-heading"><h3>' + html(invitation.activity) + '</h3>'
-    + status + '<p>' + html(invitation.requester || 'Thành viên Làm Thêm') + '</p></header>'
-    + '<div class="jade-mission-meta" aria-label="Tóm tắt công việc">'
-    + '<span>' + icon('pin') + html(invitation.area || 'Nha Trang') + '</span>'
-    + '<strong>' + icon('coins') + html(pay) + '</strong>'
-    + '<span>' + icon('clock') + html(invitation.slots.length === 1 ? slotHours(invitation.slots[0]) : invitation.days + ' ngày') + '</span></div>'
-    + '<section class="card invitation-facts jade-mission-facts"><h4>' + icon('list') + ' Thông tin công việc</h4>'
-    + (focusedSummary
-      ? '<ul class="jade-mission-notes">' + notes.map(([, label, text]) =>
-        '<li><strong>' + label + '</strong><p>' + html(text) + '</p></li>').join('') + '</ul>'
-      : terms + notes.map(([glyph, label, text]) => info(glyph, label, html(text))).join(''))
-    + '</section>'
-    + (contact
-      ? '<div class="jade-mission-contact">' + button('chat-open', icon('chat') + ' Nhắn tin', { value: invitation.id, style: 'primary' }) + '</div>' : '')
-    + (focusedSummary ? '<section class="card invitation-facts jade-mission-terms"><h4>Lịch, địa chỉ và tiền công</h4>' + terms + '</section>' : '')
-    + presenceCard(invitation, busy, uncertain) + missionCard(invitation, options)
+  return '<section class="sheet-form" data-invitation-detail="' + html(invitation.id) + '">'
+    + '<div class="sheet-callout invitation-heading"><span class="invitation-symbol">' + icon('briefcase') + '</span><div><strong>'
+    + html(invitation.activity) + '</strong><span>' + html(invitation.requester || 'Thành viên Làm Thêm') + '</span></div>' + badge(invitation.state) + '</div>'
+    + '<div class="card invitation-facts">'
+    + info('calendar', invitation.days + ' ngày làm việc', slotList(invitation.slots))
+    + info('pin', 'Nơi làm việc', html(invitation.area || 'Nha Trang') + '<small>' + approximate + '</small>'
+      + (invitation.address ? '<strong class="invitation-address">' + html(invitation.address) + '</strong>' : ''))
+    + info('coins', 'Tiền công', html(pay) + '<strong class="invite-price">' + recruitmentVnd(invitation.individual_vnd) + '</strong>')
+    + (invitation.requirements ? info('check', 'Yêu cầu bắt buộc', html(invitation.requirements)) : '')
+    + (invitation.notes ? info('info', 'Hướng dẫn thêm', html(invitation.notes)) : '')
+    + '</div>' + presenceCard(invitation, busy, uncertain) + missionCard(invitation, options)
     + (open ? '<p class="invitation-deadline">' + icon('clock') + '<span><strong data-invitation-countdown></strong>'
       + 'Hạn phản hồi ' + html(stamp(invitation.expires_at)) + '</span></p>' : '')
     + (message ? '<p class="form-error" role="status">' + html(message) + '</p>' : '')
