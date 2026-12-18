@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { activitySuggestions, assistantStep, copyRecruitment, datesForPattern, draftFromNeed,
   mergeRecruitmentSuggestion, needFromDraft } from '../lamthem/src/domain/recruitment-assistant.js';
 import { newRecruitment, recruitmentTotals, validateRecruitment } from '../lamthem/src/domain/recruitment.js';
+import { renderAssistant } from '../lamthem/src/screens/recruitment-assistant.js';
 import { createSavedNeedsRepository } from '../lamthem/src/services/saved-needs-repository.js';
 import { validatedSuggestion } from '../supabase/functions/lamthem-parse-request/contract.js';
 
@@ -94,4 +95,14 @@ test('saved needs use a dedicated repository and reject responses from another a
   await assert.rejects(repository.list('b'), /saved need owner/);
   assert.deepEqual(calls.map(call => call.name), ['lamthem_list_saved_needs', 'lamthem_save_need', 'lamthem_list_saved_needs']);
   assert.equal(calls[1].body.p_id, 'retry-id');
+});
+
+test('saving a draft keeps the current answer visible and reserves the spinner for analysis', () => {
+  const draft = parseAt('Tôi cần 2 bạn phục vụ tối nay.');
+  draft.slots[0].start = '18:00';
+  const value = { step: 'hours', draft, metadata, busy: true, analysis: null, notice: 'Đã lưu bản nháp.', back: [] };
+  assert.match(renderAssistant(value, day), /name="start-0" value="18:00"/);
+  assert.match(renderAssistant(value, day), /Đã lưu bản nháp\./);
+  assert.doesNotMatch(renderAssistant(value, day), /Đang đọc mô tả/);
+  assert.match(renderAssistant({ ...value, analysis: Symbol() }, day), /Đang đọc mô tả/);
 });

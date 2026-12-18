@@ -238,6 +238,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
         value.requirementsAnswered = true;
       } else {
         value.draft = original || newRecruitment(description);
+        if (original?.state === 'draft') value.savedDraft = JSON.stringify(recruitmentPayload(original));
         value.original = description.trim();
       }
       if (value.draft.state === 'confirmed') renderReview(value);
@@ -346,7 +347,9 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       if (confirm) advance(value, false);
       return errorMessage(Object.values(errors)[0]);
     }
-    const fingerprint = JSON.stringify([draft.id, draft.revision, confirm, recruitmentPayload(draft)]);
+    const payload = recruitmentPayload(draft);
+    if (!confirm && value.savedDraft === JSON.stringify(payload)) return showDraftSaved(value);
+    const fingerprint = JSON.stringify([draft.id, draft.revision, confirm, payload]);
     if (value.pending?.fingerprint !== fingerprint) value.pending = { fingerprint, key: crypto.randomUUID() };
     await operation(value, form, async () => {
       value.draft = await repository().save(value.owner, draft, value.pending.key, confirm);
@@ -355,10 +358,15 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       onSaved(confirm);
       if (confirm) matching.open(value, { search: true });
       else {
-        value.notice = 'Đã lưu bản nháp.';
-        renderFlow(value);
+        value.savedDraft = JSON.stringify(recruitmentPayload(value.draft));
+        showDraftSaved(value);
       }
     }, 'Không thể lưu yêu cầu. Vui lòng thử lại.');
+  }
+
+  function showDraftSaved(value) {
+    value.notice = 'Đã lưu bản nháp.';
+    renderFlow(value);
   }
 
   async function operation(value, form, run, fallback) {

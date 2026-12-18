@@ -135,26 +135,27 @@ function answerSummary(value) {
 }
 
 export function renderAssistant(value, today = todayInVietnam()) {
-  const { step, busy, notice, original } = value;
+  const { step, notice, original } = value;
+  const analysing = Boolean(value.analysis);
   const [question, glyph] = fields[step];
   const previous = answerSummary(value).filter(([field]) => field !== step);
   const descriptionHint = step === 'intro'
     ? '<p class="assistant-note">Bạn có thể bỏ qua và trả lời từng câu hỏi. Nhập địa chỉ ở phần nơi làm việc.</p>' : '';
   return '<form class="sheet-form assistant-flow" data-recruitment-view="assistant" novalidate>'
-    + '<div class="assistant-question' + (busy ? ' is-waiting' : '') + '"><span class="assistant-glyph">' + icon(glyph) + '</span><div>'
+    + '<div class="assistant-question' + (analysing ? ' is-waiting' : '') + '"><span class="assistant-glyph">' + icon(glyph) + '</span><div>'
     + '<h3 tabindex="-1" data-assistant-question>' + question + '</h3>'
     + (notice ? '<p class="assistant-note" role="status">' + safe(notice) + '</p>' : '') + '</div></div>'
-    + (busy ? '<p class="assistant-note" role="status" aria-live="polite">Đang đọc mô tả công việc…</p>'
+    + (analysing ? '<p class="assistant-note" role="status" aria-live="polite">Đang đọc mô tả công việc…</p>'
       + control('assistant-skip', 'Trả lời từng câu hỏi') : answerFields(value, step, today) + descriptionHint + alert
       + '<div class="assistant-actions">'
       + (value.back.length || value.editing ? control('assistant-back', 'Quay lại') : '')
       + '<button class="button primary" type="submit">' + (step === 'intro' ? 'Tiếp tục với trợ lý' : value.editing ? 'Cập nhật' : 'Tiếp tục')
       + ' ' + icon('arrow') + '</button></div>')
-    + (!busy && previous.length ? '<details class="assistant-details assistant-answers"><summary>Thông tin đã có (' + previous.length
+    + (!analysing && previous.length ? '<details class="assistant-details assistant-answers"><summary>Thông tin đã có (' + previous.length
       + ')</summary><ul>' + previous.map(([key, title, answer]) => '<li><span>' + safe(title) + '<strong>' + safe(answer)
         + '</strong></span>' + control('assistant-edit', 'Sửa', 'data-field="' + key + '" aria-label="Sửa ' + safe(title.toLocaleLowerCase('vi-VN'))
           + '"', 'assistant-text-button') + '</li>').join('') + '</ul></details>' : '')
-    + (!busy && !value.templateOnly ? control('assistant-draft', 'Lưu bản nháp', '', 'assistant-text-button') : '')
+    + (!analysing && !value.templateOnly ? control('assistant-draft', 'Lưu bản nháp', '', 'assistant-text-button') : '')
     + (original ? '<details class="assistant-details"><summary>Mô tả ban đầu</summary><p>' + safe(original) + '</p></details>' : '')
     + '</form>';
 }
