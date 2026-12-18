@@ -16,8 +16,11 @@ export function createPushSender({ webpush, vapidDetails, fetchImpl = fetch, clo
   const authorization = new Map();
   async function send(item) {
     const start = clock();
+    let sentAt = null;
+    let repliedAt = null;
     const result = (outcome, code, delay = 0) => ({
       id: item.id, lease: item.lease, outcome, code, delay, ms: Math.max(0, Math.round(clock() - start)),
+      sent_at: sentAt, replied_at: repliedAt,
     });
     const expires = Date.parse(item.valid_until);
     const ttl = Math.floor((expires - start) / 1000);
@@ -28,7 +31,9 @@ export function createPushSender({ webpush, vapidDetails, fetchImpl = fetch, clo
 
     let details;
     try {
-      const payload = JSON.stringify({ v: 1, ref: item.id, binding: item.binding, kind: item.kind, expires });
+      const offer = item.kind === 'received' && uuid.test(item.invitation) && Number.isFinite(Date.parse(item.occurred_at))
+        ? { invitation: item.invitation, at: item.occurred_at } : {};
+      const payload = JSON.stringify({ v: 1, ref: item.id, binding: item.binding, kind: item.kind, expires, ...offer });
       details = webpush.generateRequestDetails({
         endpoint: item.endpoint, keys: { p256dh: item.p256dh, auth: item.auth },
       }, payload, {
@@ -47,8 +52,10 @@ export function createPushSender({ webpush, vapidDetails, fetchImpl = fetch, clo
     }
     // Use the library for RFC 8291/8292, not for HTTP. Fetch rejects redirects.
     try {
+      sentAt = new Date(clock()).toISOString();
       const response = await fetchImpl(item.endpoint, { method: 'POST', headers: details.headers,
         body: details.body, redirect: 'error', signal: AbortSignal.timeout(5000) });
+      repliedAt = new Date(clock()).toISOString();
       const retryAfter = response.headers.get('Retry-After');
       await response.body?.cancel().catch(() => {});
       if (response.ok) return result('accepted', 'http_' + response.status);

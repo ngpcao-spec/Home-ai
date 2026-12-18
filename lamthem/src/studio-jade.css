@@ -814,3 +814,92 @@
 @media (prefers-reduced-motion: reduce) {
   .assistant-question { animation: none; }
 }
+
+/* A new invitation interrupts the current screen briefly, without leaving it. */
+.incoming-offer {
+  box-sizing: border-box;
+  inset: auto 0 0;
+  width: min(100%, 30rem);
+  max-width: 100%;
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--jade-6) var(--jade-5) max(var(--jade-5), env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: var(--jade-radius-large) var(--jade-radius-large) 0 0;
+  color: var(--jade-ink);
+  background: var(--jade-surface);
+  box-shadow: 0 -12px 44px rgb(0 45 39 / 14%);
+  font-family: var(--jade-font);
+}
+.incoming-offer::backdrop { background: rgb(12 32 29 / 46%); }
+.incoming-offer[open] { animation: incoming-offer-enter var(--jade-enter) var(--jade-ease) both; }
+@keyframes incoming-offer-enter {
+  from { opacity: .65; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.incoming-offer-heading { display: grid; grid-template-columns: 48px 1fr 44px; align-items: center; gap: var(--jade-3); }
+.incoming-offer-heading h2 { margin: 0; font-size: .94rem; line-height: 1.4; color: var(--jade-dark); }
+.incoming-offer-bell {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--jade-dark);
+  border-radius: var(--jade-radius);
+  background: var(--jade-pale);
+}
+.incoming-offer h3 {
+  margin: var(--jade-5) 0 var(--jade-4);
+  font-size: clamp(1.4rem, 6.5vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.027em;
+  overflow-wrap: anywhere;
+}
+.incoming-offer-close,
+.incoming-offer-details {
+  min-height: var(--jade-touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--jade-radius-small);
+  background: transparent;
+  color: var(--jade-dark);
+  font: inherit;
+  cursor: pointer;
+}
+.incoming-offer-close { display: grid; min-width: var(--jade-touch); place-items: center; }
+.incoming-offer-location,
+.incoming-offer-times { display: flex; gap: var(--jade-3); align-items: flex-start; margin: var(--jade-3) 0; font-size: .875rem; }
+.incoming-offer-location > svg,
+.incoming-offer-times > svg { flex: none; width: 20px; height: 20px; color: var(--jade-dark); }
+.incoming-offer-location small { display: block; color: var(--jade-secondary); margin-top: 2px; }
+.incoming-offer-times ul { margin: 0; padding: 0; list-style: none; }
+.incoming-offer-times li + li { margin-top: var(--jade-2); }
+.incoming-offer-times li span { display: block; font-variant-numeric: tabular-nums; }
+.incoming-offer-pay {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--jade-1) var(--jade-3);
+  margin: var(--jade-4) 0 var(--jade-3);
+  padding: var(--jade-3);
+  border-radius: var(--jade-radius-small);
+  background: var(--jade-pale);
+  color: var(--jade-dark);
+  font-size: .82rem;
+}
+.incoming-offer-pay strong { font-size: 1.12rem; }
+.incoming-offer-requirements { display: grid; gap: var(--jade-1); margin: var(--jade-3) 0 0; font-size: .83rem; overflow-wrap: anywhere; white-space: pre-line; }
+.incoming-offer-details { width: 100%; margin: var(--jade-1) 0; font-size: .86rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.incoming-offer-actions { display: grid; grid-template-columns: 1fr 1.36fr; gap: var(--jade-2); }
+.incoming-offer .button { min-height: var(--jade-touch); min-width: 0; }
+.incoming-offer :focus-visible { outline: 2px solid var(--jade-focus); outline-offset: 2px; }
+.offer-sound-settings { display: grid; gap: var(--jade-2); padding-top: var(--jade-3); border-top: 1px solid var(--jade-divider); }
+.offer-sound-settings > div { display: flex; flex-wrap: wrap; gap: var(--jade-2); }
+.offer-sound-settings .button { min-height: var(--jade-touch); }
+@media (min-width: 600px) {
+  .incoming-offer { inset: 0; border-radius: var(--jade-radius-large); max-height: calc(100dvh - 32px); }
+}
+@media (prefers-reduced-motion: reduce) { .incoming-offer[open] { animation: none; } }

@@ -39,6 +39,20 @@ export async function pushState(change) {
   });
 }
 
+export async function claimOfferAlert(owner, invitation) {
+  let claimed = false;
+  await pushState(state => {
+    const now = Date.now();
+    const mark = owner + ':' + invitation;
+    const alerts = state.offerAlerts ?? {};
+    if (alerts[mark] > now) return;
+    state.offerAlerts = Object.fromEntries(Object.entries(alerts).filter(([, until]) => until > now).slice(-99));
+    state.offerAlerts[mark] = now + 10 * 60_000;
+    claimed = true;
+  });
+  return claimed;
+}
+
 export function retireBindings(state, match = () => true) {
   for (const key of ['active', 'pending']) {
     const entry = state[key];

@@ -11,7 +11,7 @@ const missionMessages = {
   report: 'Đã báo hoàn thành công việc.', cancel: 'Đã báo không thể tham gia.',
 };
 
-export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted, reconfirmed, missionChanged, unreadChats }) {
+export function createInvitationInbox({ sheet, body, showSheet, repository, owner, update, announce, accepted, reconfirmed, missionChanged, unreadChats, inspected }) {
   let lists;
   let pending;
   let detail;
@@ -84,15 +84,17 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     }
   }
 
-  async function open(id) {
+  async function open(id, { result, accept } = {}) {
     if (!id || !owner()) return;
+    inspected?.(id);
     notifications = null;
     clearTimeout(expiry);
     const state = { id, owner: owner(), busy: false, uncertain: false };
     detail = state;
     showSheet(detailTitle, '<p role="status">Đang tải lời mời…</p>');
     try {
-      paint(state, await repository().detail(state.owner, id));
+      paint(state, result ?? await repository().detail(state.owner, id));
+      if (typeof accept === 'boolean') await respond(id, accept);
     } catch {
       if (!isCurrent(state)) return;
       showSheet(detailTitle, '<p role="alert">' + unavailable + '</p>');

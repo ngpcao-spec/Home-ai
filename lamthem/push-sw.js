@@ -1,4 +1,4 @@
-import { pushState, retireBindings } from './push-state.js';
+import { claimOfferAlert, pushState, retireBindings } from './push-state.js';
 
 const prefix = 'lamthem-push-';
 const scope = new URL(self.registration.scope);
@@ -53,21 +53,54 @@ self.addEventListener('pushsubscriptionchange', event => {
   event.waitUntil(pushState(state => retireBindings(state)).then(() => closeNotifications()));
 });
 
+async function notifyForeground(owner, id, at) {
+  const windows = await self.clients.matchAll({ type: 'window' });
+  const client = windows.find(window => window.focused && window.visibilityState === 'visible' && appWindow(window.url))
+    ?? windows.find(window => window.visibilityState === 'visible' && appWindow(window.url));
+  if (!client) return false;
+
+  return new Promise(resolve => {
+    const { port1, port2 } = new MessageChannel();
+    const finish = accepted => {
+      clearTimeout(timer);
+      port1.close();
+      resolve(accepted);
+    };
+    const timer = setTimeout(() => finish(false), 150);
+    port1.onmessage = event => finish(event.data === true);
+    client.postMessage({ type: 'lamthem-push-offer', owner, id, at }, [port2]);
+  });
+}
+
 async function display(payload) {
   if (payload?.v !== 1 || !identifier.test(payload.ref) || !identifier.test(payload.binding)
     || !bodies.has(payload.kind) || !Number.isFinite(payload.expires) || payload.expires <= Date.now()) return;
   let permitted = false;
+  let owner;
+  let foregroundAlert = false;
+  let muted = false;
   await pushState(state => {
     if (state.active?.binding !== payload.binding || state.seen[payload.ref]) return;
     const now = Date.now();
     state.seen = Object.fromEntries(Object.entries(state.seen).filter(([, expires]) => expires > now).slice(-199));
     state.seen[payload.ref] = payload.expires;
+    owner = state.active.owner;
+    foregroundAlert = (state.offerAlerts?.[owner + ':' + payload.invitation] ?? 0) > now;
+    muted = payload.kind === 'received' && state.offerSound?.[owner] === false;
     permitted = true;
   });
   if (!permitted) return;
+  const freshOffer = payload.kind === 'received' && identifier.test(payload.invitation) &&
+    Number.isFinite(Date.parse(payload.at));
+  const foreground = freshOffer && (foregroundAlert ||
+    await notifyForeground(owner, payload.invitation, payload.at).catch(() => false));
+  const silent = muted || foreground ||
+    (freshOffer && !await claimOfferAlert(owner, payload.invitation).catch(() => false));
+  if (freshOffer && (await pushState()).active?.binding !== payload.binding) return;
   await self.registration.showNotification('Làm Thêm', {
     body: bodies.get(payload.kind), icon: new URL('icons/jade-192.png', scope).href,
     tag: prefix + payload.ref, data: { ref: payload.ref, binding: payload.binding },
+    ...(silent ? { silent: true } : freshOffer ? { vibrate: [180, 100, 180] } : {}),
   });
   if ((await pushState()).active?.binding !== payload.binding) await closeNotifications(payload.binding);
 }

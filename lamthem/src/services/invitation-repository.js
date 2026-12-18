@@ -7,6 +7,24 @@ export function createInvitationRepository(client) {
   }
 
   return {
+    subscribe(owner, receive) {
+      let stopped = false;
+      let channel;
+      void client.realtime.setAuth().then(() => {
+        if (stopped) return;
+        channel = client.channel('lamthem-offer-user:' + owner, { config: { private: true } });
+        for (const event of ['offer', 'closed']) {
+          channel.on('broadcast', { event }, ({ payload }) => {
+            if (!stopped) receive(event, payload);
+          });
+        }
+        channel.subscribe();
+      }).catch(() => {});
+      return () => {
+        stopped = true;
+        if (channel) void client.removeChannel(channel).catch(() => {});
+      };
+    },
     wave: (owner, job, criteria, confirmation) => call('lamthem_invitation_wave', owner, {
       p_job_id: job, p_mode: criteria.mode, p_radius: criteria.radius, p_expand: criteria.expand,
       p_selected: criteria.selected, p_expected: confirmation?.candidates ?? null, p_key: confirmation?.key ?? null,

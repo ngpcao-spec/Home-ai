@@ -34,6 +34,7 @@ import { createWorkerActivitiesRepository } from './services/worker-activities-r
 import { escapeHtml } from './utils/html.js';
 import { createLamThemPush } from './services/web-push.js';
 import { pushSettings } from './screens/push.js';
+import { createIncomingOffers } from './screens/incoming-offer.js';
 
 const main = document.querySelector('#screen');
 const navigation = document.querySelector('#navigation');
@@ -352,6 +353,7 @@ const invitationInbox = createInvitationInbox({
     }
   },
   unreadChats: async owner => (await chatRepository.unread(owner)).threads,
+  inspected: id => incomingOffers.inspect(id),
   accepted: refreshCalendarBookings,
   reconfirmed: () => void loadUpcoming(),
   missionChanged: () => {
@@ -359,7 +361,19 @@ const invitationInbox = createInvitationInbox({
     void loadUpcoming();
   },
 });
-sheet.addEventListener('close', () => { if (!sheet.open) invitationInbox.close(); });
+const incomingOffers = createIncomingOffers({
+  repository: () => invitations,
+  openDetail: invitationInbox.open,
+  detailIsOpen: () => sheet.open,
+  changed: refreshPushSettings,
+  announce,
+});
+sheet.addEventListener('close', () => {
+  if (!sheet.open) {
+    invitationInbox.close();
+    incomingOffers.resume();
+  }
+});
 
 const privateChat = createChat({
   sheet, body: sheetBody, show: (title, content) => showSheet(title, content, 'chat'), repository: () => chatRepository, announce,
@@ -501,7 +515,7 @@ function renderAccount() {
     : '<p role="status">Đang tải lịch…</p>';
   if (screen === 'profile') {
     main.innerHTML = renderAccountProfile(profile, { error: profileError, loading: Boolean(profileLoad), sandbox, signingOut, signOutError });
-    if (webPush) main.insertAdjacentHTML('beforeend', pushSettings(webPush.state()));
+    if (webPush) main.insertAdjacentHTML('beforeend', pushSettings(webPush.state(), incomingOffers.settings()));
   }
   highlightNavigation(navigation, screen);
 }
@@ -601,9 +615,13 @@ function oauthMessage(error) {
 async function applySession(session, returnedDraft = null) {
   const id = session?.user?.id ?? null;
   const transition = ++sessionTransition;
-  if (id !== userId || id === null) await webPush?.account(id).catch(() => {});
+  if (id !== userId || id === null) {
+    incomingOffers.account(null);
+    await webPush?.account(id).catch(() => {});
+  }
   if (sessionTransition !== transition) return;
   if (id === userId) {
+    if (!signingOut) incomingOffers.account(id);
     renderAccount();
     return;
   }
@@ -637,6 +655,7 @@ async function applySession(session, returnedDraft = null) {
   }
 
   userId = id;
+  incomingOffers.account(id);
   privateChat.setAccount(id);
   epoch += 1;
   signOutError = '';
@@ -791,6 +810,13 @@ async function checkGoogleWindow() {
   renderAccount();
 }
 
+function refreshPushSettings() {
+  if (userId && screen === 'profile') {
+    const section = main.querySelector('.push-settings');
+    if (section) section.outerHTML = pushSettings(webPush?.state(), incomingOffers.settings());
+  }
+}
+
 function refreshPushContext() {
   if (webPush && userId && screen === 'profile' && webPush.state().status !== 'working') void webPush.inspect();
 }
@@ -799,6 +825,7 @@ async function signOut() {
   if (signingOut || !userId) return;
   const owner = userId;
   signingOut = true;
+  incomingOffers.account(null);
   signOutError = '';
   renderAccount();
   const clearLocalView = async message => {
@@ -824,6 +851,7 @@ async function signOut() {
     } else if (userId === owner) announce(signOutError);
   } finally {
     signingOut = false;
+    incomingOffers.account(userId);
     renderAccount();
   }
 }
@@ -910,6 +938,8 @@ const actions = {
   'messages-more': () => void invitationInbox.load('accepted', true),
   'messages-posted': () => { jobsTab = 'posted'; setRoute('jobs', true); },
   notifications: () => void invitationInbox.showNotifications(),
+  'offer-sound-toggle': () => void incomingOffers.setSound(!incomingOffers.settings().enabled),
+  'offer-sound-preview': () => void incomingOffers.preview(),
   'invitation-open': button => void invitationInbox.open(button.dataset.value),
   'chat-open': button => openChat(button.dataset.value),
   'review-open': button => {
@@ -1034,12 +1064,7 @@ async function startAccount() {
     chatRepository = createChatRepository(services.client);
     settlementRepository = createSettlementRepository(services.client);
     reviewRepository = createReviewRepository(services.client);
-    webPush ??= createLamThemPush({ client: services.client, changed: () => {
-      if (userId && screen === 'profile') {
-        const section = main.querySelector('.push-settings');
-        if (section) section.outerHTML = pushSettings(webPush?.state());
-      }
-    } });
+    webPush ??= createLamThemPush({ client: services.client, changed: refreshPushSettings });
     await restoreAccount();
     auth.subscribe((event, session) => {
       if (event === 'SIGNED_OUT' && userId) {
@@ -1127,6 +1152,7 @@ window.addEventListener('pageshow', event => {
   refreshPushContext();
 });
 document.addEventListener('visibilitychange', () => {
+  incomingOffers.quiet();
   refreshVisibleAvailability();
   if (document.visibilityState !== 'visible') return;
   void checkGoogleWindow();
@@ -1146,6 +1172,12 @@ window.addEventListener('online', () => {
 navigator.serviceWorker?.addEventListener('controllerchange', refreshPushContext);
 navigator.serviceWorker?.addEventListener('message', event => {
   if (event.source?.scriptURL !== new URL('../push-sw.js', import.meta.url).href) return;
+  if (event.data?.type === 'lamthem-push-offer') {
+    const { owner, id, at } = event.data;
+    const handling = Boolean(userId && !signingOut && owner === userId && incomingOffers.receive('offer', { id, at }, owner));
+    event.ports[0]?.postMessage(handling);
+    return;
+  }
   const route = notificationRoute(event.data?.hash);
   if (event.data?.type !== 'lamthem-push-open' || route?.kind !== 'push') return;
   pendingNotification = route;

@@ -235,3 +235,48 @@ test('worker deduplicates, discards expired or old-account pushes and opens a sc
   await invoke('notificationclick',{notification:notifications[0]});
   assert.equal(navigation.length,1);
 });
+
+test('a background invitation uses system vibration once and honours the local mute', async () => {
+  const script = await readFile(new URL('../lamthem/push-sw.js',import.meta.url),'utf8');
+  const handlers = {};
+  const notifications = [];
+  const owner = randomUUID();
+  const binding = randomUUID();
+  const invitation = randomUUID();
+  const state = { active:{ binding,owner },seen:{},offerSound:{} };
+  const claims = new Set();
+  const self = {
+    addEventListener: (name,fn) => { handlers[name]=fn; },
+    registration: {
+      scope:'https://example.invalid/Home-ai/lamthem/',
+      async showNotification(_title,options) { notifications.push(options); },
+    },
+    clients: { async matchAll() { return []; } },
+  };
+  vm.runInNewContext(script.replace(/^import [^\n]+\n/,''),{self,URL,Date,
+    pushState:async change=>{change?.(state);return state;},
+    async claimOfferAlert(_owner,id) {
+      if (claims.has(id)) return false;
+      claims.add(id);
+      return true;
+    },
+  });
+  const emit = (id, kind = 'received') => new Promise((resolve,reject) => {
+    handlers.push({
+      data:{json:()=>({v:1,ref:randomUUID(),binding,kind,invitation:id,
+        at:new Date().toISOString(),expires:Date.now()+30_000})},
+      waitUntil:task=>task.then(resolve,reject),
+    });
+  });
+  await emit(invitation);
+  assert.equal(notifications[0].vibrate.length,3);
+  assert.equal(notifications[0].silent,undefined);
+  await emit(invitation);
+  assert.equal(notifications[1].silent,true);
+  assert.equal(notifications[1].vibrate,undefined);
+  state.offerSound[owner] = false;
+  await emit(randomUUID());
+  assert.equal(notifications[2].silent,true);
+  await emit(randomUUID(),'message');
+  assert.equal(notifications[3].silent,undefined);
+});

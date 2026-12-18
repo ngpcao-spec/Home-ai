@@ -16,7 +16,7 @@ const labels = {
 
 const vietnamTime = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
-export function pushSettings({ status = 'loading', devices = [], binding, diagnostics } = {}) {
+export function pushSettings({ status = 'loading', devices = [], binding, diagnostics } = {}, sound = {}) {
   let controls = '';
   if (status === 'off') controls = '<button class="button primary" type="button" data-action="push-enable">Bật thông báo</button>';
   else if (status === 'on' || status === 'paused') controls = '<button class="button outline" type="button" data-action="push-disable">Tắt thông báo trên thiết bị này</button>';
@@ -37,6 +37,12 @@ export function pushSettings({ status = 'loading', devices = [], binding, diagno
     <li>Service Worker · ${flag(diagnostics.serviceWorker)}</li>
     <li>Service Worker Làm Thêm đang chạy · ${flag(diagnostics.workerActive)}</li>
     <li>Phiên bản · ${escapeHtml(diagnostics.release ?? '–')}</li></ul></details>` : '';
+  const soundControls = '<div class="offer-sound-settings"><h3>Âm thanh lời mời làm việc</h3>' +
+    (sound.supported ? '<p>Ứng dụng phát nhạc chuông khi mở. Khi đóng, thiết bị dùng âm báo hệ thống.</p><div><button class="button outline" type="button" ' +
+      'data-action="offer-sound-toggle" aria-pressed="' + Boolean(sound.enabled) + '">' +
+      (sound.enabled ? 'Tắt âm thanh' : 'Bật âm thanh') + '</button>' +
+      '<button class="button outline" type="button" data-action="offer-sound-preview">Nghe thử</button></div>'
+      : '<p>Thiết bị này chưa hỗ trợ âm thanh trong ứng dụng.</p>') + '</div>';
   return '<section class="card profile-card push-settings" aria-labelledby="push-title"><h2 id="push-title">Thông báo</h2>' +
-    '<p role="status">' + labels[status] + '</p>' + controls + alternatives + check + '</section>';
+    '<p role="status">' + labels[status] + '</p>' + controls + alternatives + soundControls + check + '</section>';
 }
