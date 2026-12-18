@@ -35,7 +35,7 @@ Sur téléphone, ces blocs s’empilent. À partir de 680 px, l’accueil utilis
 
 Le logo SVG original associe deux éléments inspirés de la lettre L. Les icônes locales à 180, 192 et 512 px en dérivent. Le favicon réutilise le logo vectoriel.
 
-Le calendrier, les 13 natures mortes de catégories et les scènes illustratives du café ont été générés pour cette direction graphique. Les scènes de café représentent des lieux et des personnes fictifs. Chaque asset est statique dans `lamthem/assets/studio-jade/`. Le bandeau mobile existe en 780 px, la version large en 1 330 px et la version de connexion en 820 px. Les miniatures de catégorie et la vignette de disponibilité immédiate sont différées. [Illustrations](../../../lamthem/assets/studio-jade/) · [Logo](../../../lamthem/icons/studio-jade-mark.svg)
+Le calendrier, les 13 natures mortes de catégories et les scènes illustratives du café ont été générés pour cette direction graphique. Les scènes de café représentent des lieux et des personnes fictifs. Chaque asset est statique dans `lamthem/assets/studio-jade/`. L’accueil mobile réutilise le bandeau de 780 px chargé à la connexion. La version large est disponible en 1 330 px. Les miniatures de catégorie et la vignette de disponibilité immédiate sont différées. [Illustrations](../../../lamthem/assets/studio-jade/) · [Logo](../../../lamthem/icons/studio-jade-mark.svg)
 
 Les catégories sont associées par leurs codes existants. Une correspondance d’illustration à partir d’un intitulé connu sert uniquement à choisir le visuel lorsque le serveur ne fournit pas de code. Une icône fonctionnelle reste disponible pour les autres activités.
 

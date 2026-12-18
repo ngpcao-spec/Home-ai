@@ -16,7 +16,7 @@ export function renderLogin({ status, message, sandbox }) {
   const connecting = status === 'connecting' || status === 'oauth-window';
   return `<section class="card login-card" aria-labelledby="login-title">
     <div class="login-landscape">
-      <img class="city-art" src="./assets/studio-jade/calendar.webp" alt="" width="820" height="430" fetchpriority="high">
+      <img class="city-art" src="./assets/studio-jade/calendar-mobile.webp" alt="" width="780" height="434" fetchpriority="high">
     </div>
     <div class="login-content">
       ${meta('pin', 'Nha Trang')}
