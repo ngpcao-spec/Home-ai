@@ -1,5 +1,4 @@
 import { icon } from '../components/icons.js';
-import { todayInVietnam } from '../domain/calendar.js';
 import {
   displayDuration, recruitmentAmount, recruitmentTotals, recruitmentVnd,
 } from '../domain/recruitment.js';
@@ -15,50 +14,6 @@ const message = role => `<p data-recruitment-message class="${role === 'alert' ?
 const options = (labels, value) => Object.entries(labels).map(([key, label]) =>
   `<option value="${html(key)}"${key === value ? ' selected' : ''}>${html(label)}</option>`).join('');
 
-function activityOptions(catalogue, selected) {
-  const groups = new Map();
-  for (const { category, code, label } of catalogue) {
-    if (!groups.has(category)) groups.set(category, {});
-    groups.get(category)[code] = label;
-  }
-  return [...groups].map(([category, entries]) =>
-    `<optgroup label="${html(category)}">${options(entries, selected)}</optgroup>`).join('');
-}
-
-function input(label, name, value, attributes = '') {
-  return `<label class="field">${label}<input name="${name}" value="${html(value)}" ${attributes}></label>`;
-}
-
-function textarea(label, name, value, limit, attrs = '', rows = 2) {
-  return `<label class="field">${label}<textarea name="${name}" rows="${rows}" maxlength="${limit}" ${attrs}>${html(value)}</textarea></label>`;
-}
-
-function select(label, name, current, labels, placeholder) {
-  return `<label class="field">${label}<select name="${name}">
-    <option value="">${placeholder}</option>${options(labels, current)}</select></label>`;
-}
-
-function fieldGroup(title, glyph, content) {
-  return `<section class="card recruitment-block">
-    <h3>${icon(glyph)} ${title}</h3>${content}
-  </section>`;
-}
-
-function slotRow(slot, index, removable) {
-  return `<fieldset class="recruitment-slot" data-recruitment-slot>
-    <legend>Khung giờ ${index + 1}</legend>
-    <div class="recruitment-slot-top">
-      ${input('Ngày làm', 'day-' + index, slot.day, `type="date" min="${todayInVietnam()}"`)}
-      ${removable ? `<button class="icon-button" type="button" data-recruitment-action="remove-slot" data-index="${index}"
-        aria-label="Bỏ khung giờ ${index + 1}">${icon('close')}</button>` : ''}
-    </div>
-    <div class="recruitment-pair">
-      ${input('Bắt đầu', 'start-' + index, slot.start, 'type="time"')}
-      ${input('Kết thúc', 'end-' + index, slot.end, 'type="time"')}
-    </div>
-  </fieldset>`;
-}
-
 export function recruitmentBudget(request, options) {
   const totals = recruitmentTotals(request, options);
   if (!totals) return '';
@@ -68,56 +23,6 @@ export function recruitmentBudget(request, options) {
     ${request.pay_type === 'fixed' ? `<div><dt>Tương đương</dt><dd>${recruitmentVnd(totals.hourlyEquivalent)}/giờ</dd></div>` : ''}
     <div class="recruitment-total"><dt>${totals.estimated ? 'Ngân sách tạm tính' : 'Tổng ngân sách'}</dt><dd>${recruitmentVnd(totals.total)}</dd></div>
   </dl>`;
-}
-
-export function recruitmentForm(request, { catalogue, locations }, { feedback = '' } = {}) {
-  const money = request.pay_type === 'hourly' ? 'Mức lương (₫/giờ)' : 'Mức lương mỗi người (₫)';
-  const choices = locations.map(({ alias }, index) => `<option value="${index}">${html(alias)}</option>`).join('');
-  return `<form class="sheet-form recruitment-form" data-recruitment-view="edit" novalidate>
-    <div class="recruitment-intro">
-      ${textarea('Mô tả công việc cần người', 'description', request.description, 450, 'placeholder="Ví dụ: Cần 2 bạn phục vụ tối nay" aria-describedby="recruitment-assist-help"', 3)}
-      <div class="recruitment-pair">
-        <button class="button outline" type="button" data-recruitment-action="voice">${icon('mic')} Nhập giọng nói</button>
-        <button class="button outline" type="button" data-recruitment-action="analyse">${icon('sparkles')} Gợi ý bằng AI</button>
-      </div>
-      <p class="recruitment-note" id="recruitment-assist-help">Khi dùng AI, phần mô tả được gửi đến OpenAI. Hãy điền địa chỉ riêng ở mục Nơi làm việc.</p>
-      <p class="recruitment-note" data-recruitment-status role="status">${html(feedback)}</p>
-    </div>
-    ${fieldGroup('Công việc', 'briefcase', `
-      <label class="field">Hoạt động
-        <select name="activity_code"><option value="">Chọn hoạt động</option>${activityOptions(catalogue, request.activity_code)}</select>
-      </label>
-      <div class="recruitment-pair recruitment-mission-fields">
-        ${input('Số người', 'headcount', request.headcount, 'inputmode="numeric" maxlength="10"')}
-        ${select('Hình thức', 'timing', request.timing, timingLabels, 'Chọn')}
-      </div>`)}
-    ${fieldGroup('Thời gian làm việc', 'calendar', `
-      <p class="recruitment-note">Cùng một nhóm làm tất cả các khung giờ. Giờ Việt Nam · 00:00 là cuối ngày khi giờ bắt đầu muộn hơn.</p>
-      <p class="recruitment-note">Với yêu cầu cần người ngay kéo dài nhiều ngày, khung giờ đầu dùng chế độ sẵn sàng và các khung giờ sau dùng lịch làm việc.</p>
-      ${request.slots.map((slot, index) => slotRow(slot, index, request.slots.length > 1)).join('')}
-      <button class="button outline" type="button" data-recruitment-action="add-slot">
-        ${icon('plus')} Thêm khung giờ
-      </button>`)}
-    ${fieldGroup('Nơi làm việc', 'pin', `
-      ${choices ? `<label class="field">Địa điểm đã dùng<select data-recruitment-location><option value="">Chọn địa điểm</option>${choices}</select></label>` : ''}
-      ${input('Địa chỉ làm việc', 'address', request.address, 'maxlength="240" autocomplete="off" aria-describedby="recruitment-location-help"')}
-      <p class="recruitment-note" id="recruitment-location-help">Địa chỉ chính xác chỉ hiển thị cho bạn.</p>
-      ${input('Khu vực (không bắt buộc)', 'area', request.area, 'maxlength="120" autocomplete="off"')}
-      ${input('Tên gợi nhớ địa điểm (không bắt buộc)', 'address_alias', request.address_alias, 'maxlength="60" autocomplete="off"')}`)}
-    ${fieldGroup('Tiền công', 'coins', `
-      ${select('Cách tính lương', 'pay_type', request.pay_type, payLabels, 'Chọn cách tính lương')}
-      ${input(`<span data-recruitment-pay-label>${money}</span>`, 'pay_vnd_per_person', request.pay_vnd_per_person,
-        'maxlength="25" inputmode="numeric" autocomplete="off"')}
-      <div data-recruitment-budget>${recruitmentBudget(request, { estimate: true })}</div>`)}
-    ${fieldGroup('Yêu cầu thêm', 'info', `
-      ${textarea('Yêu cầu bắt buộc (nếu có)', 'requirements', request.requirements, 1000)}
-      ${textarea('Hướng dẫn thêm (không bắt buộc)', 'notes', request.notes, 1000)}`)}
-    ${message('alert')}
-    <div class="recruitment-pair recruitment-actions">
-      <button class="button outline" type="button" data-recruitment-action="draft">Lưu bản nháp</button>
-      <button class="button primary" type="submit">Xem lại yêu cầu ${icon('arrow')}</button>
-    </div>
-  </form>`;
 }
 
 const localDayLabel = day => day.split('-').reverse().join('/');
@@ -167,7 +72,8 @@ export function recruitmentReview(request, catalogue, progress) {
       ${progress?.state === 'filled' || progress?.state === 'stopped' ? 'hidden' : ''}>
       ${progress?.state === 'recruiting' ? 'Tiếp tục tuyển người' : 'Tìm người phù hợp'}</button>
     <div class="recruitment-pair recruitment-actions">
-      <button class="button outline" type="button" data-recruitment-action="duplicate">Dùng lại yêu cầu</button>
+      <button class="button outline" type="button" data-recruitment-action="duplicate">Tuyển lại</button>
+      <button class="button outline" type="button" data-recruitment-action="need-name">Lưu nhu cầu để dùng lại</button>
       <button class="button primary" type="button" data-recruitment-action="done">Đóng</button>
     </div>`}
   </form>`;
@@ -207,11 +113,13 @@ export function renderRecruitmentList(state) {
         <p>${item.headcount ? `${html(item.headcount)} người · ` : ''}${html(when.format(new Date(item.updated_at)))}</p>
         <span class="badge">${item.state === 'confirmed' ? 'Đã lưu riêng tư' : 'Bản nháp'}</span>
       </div>
-      <button class="button outline" type="button" data-action="recruitment-open" data-value="${html(item.id)}">${item.state === 'confirmed' ? 'Xem chi tiết' : 'Tiếp tục'}</button>
+      <div class="assistant-history-actions"><button class="button outline" type="button" data-action="recruitment-open" data-value="${html(item.id)}">${item.state === 'confirmed' ? 'Xem chi tiết' : 'Tiếp tục'}</button>
+      ${item.state === 'confirmed' ? `<button class="button assistant-text-button" type="button" data-action="recruitment-reuse" data-value="${html(item.id)}">Tuyển lại</button>` : ''}</div>
     </article>`).join('')}
     ${state.more ? `<button class="button outline" type="button" data-action="recruitment-more" ${state.loading ? 'disabled' : ''}>${state.loading ? 'Đang tải…' : 'Xem thêm'}</button>` : ''}
     ${state.error ? '<p class="form-error" role="alert">Không tải được thêm yêu cầu. Hãy thử lại.</p>' : ''}
   </div>`;
-  return `<div class="recruitment-posted"><button class="button primary" type="button" data-action="recruitment-new">${icon('plus')} Tạo yêu cầu tuyển người</button>
+  return `<div class="recruitment-posted"><div class="assistant-posted-actions"><button class="button primary" type="button" data-action="recruitment-new">${icon('plus')} Tạo yêu cầu tuyển người</button>
+    <button class="button outline" type="button" data-action="needs-open">Nhu cầu đã lưu</button></div>
     ${content}</div>`;
 }

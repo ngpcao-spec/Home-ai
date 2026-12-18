@@ -67,6 +67,64 @@ const thread = () => ({
 const view = message => ({ ...message, mine: message.by === persona });
 const payload = (data, status = 200) => Response.json(data, { status });
 const imageAssets = new Map();
+const recruitmentKey = 'lamthem.jade.preview.recruitment.' + account.id;
+const saved = JSON.parse(localStorage.getItem(recruitmentKey) || 'null') ?? { needs: [], jobs: [] };
+const saveFixture = () => localStorage.setItem(recruitmentKey, JSON.stringify(saved));
+const historyId = '00000000-0000-4000-8000-000000000205';
+const recruitmentTrace = [];
+Object.defineProperty(window, 'lamthemRecruitmentFixture', { value: () => recruitmentTrace.slice() });
+const catalogue = [
+  { category: 'Ăn uống', category_code: 'food', code: 'cafe_service', label: activity, synonyms: ['phục vụ', 'bưng bê'] },
+  { category: 'Sự kiện', category_code: 'event', code: 'event_support', label: 'Hỗ trợ sự kiện' },
+  { category: 'Dịch vụ tại nhà', category_code: 'home', code: 'home_cleaning', label: 'Dọn dẹp nhà cửa' },
+];
+const locations = [{ alias: 'Quán mẫu', address: '12 Đường Mẫu, Nha Trang', area: 'Lộc Thọ' }];
+const historyJob = { id: historyId, revision: 1, state: 'confirmed', activity, activity_code: 'cafe_service', description: 'Phục vụ quán',
+  headcount: '2', timing: 'planned', slots: [{ day: shiftDays(todayInVietnam(), -8), start: '18:00', end: '22:00' }],
+  ...locations[0], address_alias: locations[0].alias, pay_type: 'hourly', pay_vnd_per_person: '35000',
+  requirements: 'Có kinh nghiệm phục vụ', notes: 'Vào bằng cửa chính', selection_mode: 'manual', updated_at: today() };
+const fixtureJobs = () => [...saved.jobs, ...(persona === 'requester' ? [historyJob] : [])];
+
+function saveFixtureNeed({ p_id, p_revision, p_name, p_template }) {
+  const same = saved.needs.find(need => need.id === p_id);
+  if (same && same.name === p_name && JSON.stringify(same.template) === JSON.stringify(p_template)) return { item: same };
+  if ((same?.revision ?? 0) !== p_revision) return { fixtureError: '40001' };
+  if (saved.needs.some(need => need.id !== p_id && need.name.toLowerCase() === p_name.toLowerCase())) return { fixtureError: '23505' };
+  const item = { id: p_id, name: p_name, template: p_template, revision: p_revision + 1,
+    activity: catalogue.find(activity => activity.code === p_template.activity_code)?.label, updated_at: today() };
+  saved.needs = [item, ...saved.needs.filter(need => need.id !== p_id)];
+  saveFixture();
+  return { item };
+}
+
+function saveFixtureRecruitment({ p_job_id, p_input, p_key, p_revision, p_confirm }) {
+  const same = saved.jobs.find(job => job.id === p_job_id);
+  if (same?.key === p_key) return same;
+  if ((same?.revision ?? 0) !== p_revision || same?.state === 'confirmed') return { fixtureError: '40001' };
+  const result = { ...p_input, id: p_job_id, key: p_key, revision: p_revision + 1, state: p_confirm ? 'confirmed' : 'draft',
+    activity: catalogue.find(item => item.code === p_input.activity_code)?.label, updated_at: today() };
+  saved.jobs = [result, ...saved.jobs.filter(job => job.id !== p_job_id)];
+  saveFixture();
+  return result;
+}
+
+function fixtureSuggestion(text) {
+  const current = todayInVietnam();
+  const hasDate = /(?:tối nay|hôm nay|ngày mai)/iu.test(text);
+  const day = /ngày mai/iu.test(text) ? shiftDays(current, 1) : current;
+  const hasHours = /18\s*h/iu.test(text) && /22\s*h/iu.test(text);
+  const count = /\b(\d+)\s+(?:bạn|người)/iu.exec(text)?.[1];
+  const pay = /35[. ]?000/iu.test(text);
+  return {
+    activity_code: /phục vụ|cà phê/iu.test(text) ? 'cafe_service' : /sự kiện/iu.test(text) ? 'event_support' : null,
+    headcount: /\d+\s+(?:hay|hoặc)\s+\d+/iu.test(text) ? null : Number(count) || null,
+    timing: hasDate ? 'planned' : null, slots: hasDate && hasHours ? [slot(day, '18:00', '22:00')] : [],
+    slot_hints: hasDate || hasHours ? [{ day: hasDate ? day : '', start: hasHours ? '18:00' : '', end: hasHours ? '22:00' : '' }] : [],
+    pay_type: pay ? 'hourly' : null, pay_vnd_per_person: pay ? 35000 : null,
+    address_alias: /quán mẫu/iu.test(text) ? 'Quán mẫu' : null, requirements: [], notes: [],
+  };
+}
+
 const routes = {
   lamthem_get_profile: () => ({ user_id: account.id, display_name: account.name, city: 'Nha Trang', area: 'Lộc Thọ', radius_m: 5000 }),
   lamthem_get_live_availability: () => ({ until: state.until ?? null }),
@@ -106,11 +164,26 @@ const routes = {
     return { message: view(message) };
   },
   lamthem_push_devices: () => ({ key: null, devices: [] }),
-  lamthem_recruitment_catalogue: () => ({ catalogue: [
-    { category: 'Ăn uống', category_code: 'food', code: 'cafe_service', label: activity },
-    { category: 'Sự kiện', category_code: 'event', code: 'event_support', label: 'Hỗ trợ sự kiện' },
-  ], locations: [] }),
-  lamthem_list_recruitment: () => ({ jobs: [], items: [] }),
+  lamthem_recruitment_catalogue: () => ({ catalogue, locations, default_radius_m: 5000 }),
+  lamthem_list_recruitment: () => ({ items: fixtureJobs() }),
+  lamthem_get_recruitment: ({ p_job_id }) => fixtureJobs().find(job => job.id === p_job_id) ?? { fixtureError: 'P0002' },
+  lamthem_save_recruitment: saveFixtureRecruitment,
+  lamthem_list_saved_needs: ({ p_before_id }) => ({ items: p_before_id ? [] : saved.needs.slice(0, 20) }),
+  lamthem_save_need: saveFixtureNeed,
+  lamthem_remove_need: ({ p_id, p_revision }) => {
+    const item = saved.needs.find(need => need.id === p_id);
+    if (item && item.revision !== p_revision) return { fixtureError: '40001' };
+    saved.needs = saved.needs.filter(need => need.id !== p_id);
+    saveFixture();
+    return {};
+  },
+  lamthem_set_match_job_location: ({ p_job_id }) => {
+    const job = saved.jobs.find(item => item.id === p_job_id);
+    if (job) job.located = true;
+    saveFixture();
+    return { located: Boolean(job) };
+  },
+  lamthem_mission_recruitment_progress: () => ({ state: 'ready', invitations: [] }),
 };
 
 globalThis.fetch = async (input, init) => {
@@ -124,7 +197,29 @@ globalThis.fetch = async (input, init) => {
     const args = await request.json();
     if (args.p_owner && args.p_owner !== account.id) return payload({}, 403);
     const name = resource.slice('rest/v1/rpc/'.length);
-    return payload({ ...ready(), ...(Object.hasOwn(routes, name) ? routes[name](args) : {}) });
+    if (/saved_need|save_need|remove_need|recruitment|match_job_location/.test(name)) recruitmentTrace.push(name);
+    const data = Object.hasOwn(routes, name) ? routes[name](args) : {};
+    if (data.fixtureError) return payload({ code: data.fixtureError, message: 'Recette locale' }, 409);
+    return payload({ ...ready(), ...data });
+  }
+  if (resource === 'functions/v1/lamthem-parse-request') {
+    const voice = request.headers.get('content-type')?.startsWith('multipart/form-data');
+    const body = voice ? await request.formData() : await request.json();
+    if ((voice ? body.get('owner') : body.owner) !== account.id) return payload({}, 403);
+    recruitmentTrace.push(voice ? 'transcribe' : 'parse');
+    if (search.get('assist') === 'down') return payload({ error: 'ASSIST_UNAVAILABLE' }, 503);
+    if (voice) return payload({ ...ready(), text: 'Tôi cần 2 bạn phục vụ ngày mai.' });
+    return payload({ ...ready(), suggestion: fixtureSuggestion(body.text) });
+  }
+  if (resource === 'functions/v1/lamthem-match-workers') {
+    const body = await request.json();
+    if (body.owner !== account.id) return payload({}, 403);
+    recruitmentTrace.push('match');
+    const job = saved.jobs.find(item => item.id === body.job);
+    if (!job?.located) return payload({ ...ready(), result: { status: 'job_location_required' } });
+    return payload({ ...ready(), result: { status: 'ok', candidates: [],
+      remaining: Number(job.headcount), eligible_count: 0, pages: 1, page: 1, planned_count: 0,
+      needs_expansion: body.mode === 'favorites', unverified: { locations: 0, requirements: 0 } } });
   }
   if (resource === 'functions/v1/lamthem-chat-photo') {
     if (request.headers.get('content-type') === 'image/jpeg') {

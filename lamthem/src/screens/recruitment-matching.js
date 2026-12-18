@@ -116,29 +116,28 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
     body.scrollTop = scroll;
   };
 
-  function open(editor) {
+  function open(editor, { search = false } = {}) {
     if (editor.draft.state !== 'confirmed') return;
     const request = editor.draft;
     const replacement = editor.progress?.replacement;
     const mode = replacement?.mode ?? request.selection_mode;
     active = { editor, request, activity: editor.metadata.catalogue.find(item => item.code === request.activity_code)?.label || 'Yêu cầu tuyển người',
-      mode: Object.hasOwn(labels, mode) ? mode : 'manual', radius: replacement?.radius ?? String(editor.metadata.default_radius_m ?? 5000), page: 1,
+      mode: Object.hasOwn(labels, mode) ? mode : 'manual', radius: replacement?.radius ?? editor.radius ?? String(editor.metadata.default_radius_m ?? 5000), page: 1,
       expand: false, error: '', selected: new Set(), result: null, busy: false, canInvite: Boolean(invitationRepository),
       invited: new Set(editor.progress?.invitations?.map(item => item.candidate)) };
     paint();
+    if (search) void run(active, { position: editor.position });
   }
-  async function run(state, { page = 1, expand = state.expand, locate = false } = {}) {
+  async function run(state, { page = 1, expand = state.expand, locate = false, position } = {}) {
     if (state.busy) return;
     state.busy = true;
     state.error = '';
     state.expand = expand;
     paint(locate ? body.scrollTop : 0);
     try {
-      if (locate) {
-        const position = await currentPosition(navigator.geolocation);
-        if (active !== state || !valid()) return;
-        await repository().setJobLocation(state.editor.owner, state.request.id, state.request.revision, position);
-      }
+      const coordinates = locate ? await currentPosition(navigator.geolocation) : position;
+      if (active !== state || !valid()) return;
+      if (coordinates) await repository().setJobLocation(state.editor.owner, state.request.id, state.request.revision, coordinates);
       if (active !== state || !valid()) return;
       state.result = await repository().search(state.editor.owner, state.request.id, { mode: state.mode, radius: state.radius, expand, page });
       state.page = state.result.page || page;

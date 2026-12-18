@@ -1,74 +1,24 @@
-import { todayInVietnam } from '../domain/calendar.js';
-import {
-  civilSlot, EMPTY_REQUEST_SLOT, newRecruitment, recruitmentPayload, validateRecruitment,
-} from '../domain/recruitment.js';
+import { isDay, shiftDays, todayInVietnam } from '../domain/calendar.js';
+import { EMPTY_REQUEST_SLOT, newRecruitment, recruitmentPayload, validateRecruitment } from '../domain/recruitment.js';
+import { assistantStep, copyRecruitment, datesForPattern, draftFromNeed, mergeRecruitmentSuggestion, needFromDraft, templateDay } from '../domain/recruitment-assistant.js';
+import { currentPosition } from '../services/live-availability.js';
 import { canRecordRecruitmentVoice, recordRecruitmentVoice } from '../services/recruitment-voice.js';
-import { recruitmentBudget, recruitmentForm, recruitmentReview, recruitmentVoice } from './recruitment.js';
+import { escapeHtml } from '../utils/html.js';
+import { recruitmentBudget, recruitmentReview, recruitmentVoice } from './recruitment.js';
+import { assistantActivityOptions, renderAssistant, renderAssistantSummary, renderNeedName, renderSavedNeeds } from './recruitment-assistant.js';
 import { createRecruitmentMatching } from './recruitment-matching.js';
 import { invitationProgress } from './invitations.js';
 import { resolutionForm, resolutionReason } from './mission-resolution.js';
 
-const fields = [
-  'description', 'activity_code', 'headcount', 'timing', 'address', 'area', 'address_alias',
-  'pay_type', 'pay_vnd_per_person', 'requirements', 'notes',
-];
-const reviewTitle = 'Xác nhận yêu cầu';
-const editorTitle = 'Yêu cầu tuyển người';
+const assistantTitle = 'Trợ lý tuyển dụng';
 const voiceTitle = 'Nhập bằng giọng nói';
 
-function snapshot(draft, form) {
-  const fieldsNow = Object.fromEntries(fields.map(key => [key, form.elements[key].value]));
-  const slots = draft.slots.map((_, index) => ({
-    day: form.elements['day-' + index].value,
-    start: form.elements['start-' + index].value,
-    end: form.elements['end-' + index].value,
-  }));
-  const durationHint = fieldsNow.description === draft.description ? draft.duration_hint_minutes : null;
-  return { ...draft, ...fieldsNow, slots, duration_hint_minutes: durationHint };
-}
-
-function suggestedFields(request, suggestion, metadata) {
-  if (!suggestion || !Array.isArray(suggestion.slots) || !Array.isArray(suggestion.notes)) return request;
-  const changed = { ...request };
-  if (!changed.activity_code && metadata.catalogue.some(item => item.code === suggestion.activity_code)) {
-    changed.activity_code = suggestion.activity_code;
-  }
-  if (!changed.headcount && suggestion.headcount) changed.headcount = String(suggestion.headcount);
-  if (!changed.pay_type && suggestion.pay_type) changed.pay_type = suggestion.pay_type;
-  if (!changed.pay_vnd_per_person && suggestion.pay_vnd_per_person && changed.pay_type === suggestion.pay_type) {
-    changed.pay_vnd_per_person = String(suggestion.pay_vnd_per_person);
-  }
-  if (!changed.slots.some(slot => slot.day || slot.start || slot.end)) {
-    const slots = suggestion.slots.map(item => civilSlot(item.start, item.end)).filter(Boolean);
-    if (slots.length) changed.slots = slots;
-    else if (suggestion.slot_hints?.length) changed.slots = suggestion.slot_hints;
-    if (suggestion.duration_hint_minutes) changed.duration_hint_minutes = suggestion.duration_hint_minutes;
-  }
-  if (!changed.timing) {
-    if (changed.slots.some(slot => slot.day > todayInVietnam()) || suggestion.timing === 'planned') changed.timing = 'planned';
-    else if (suggestion.timing === 'instant' && !changed.slots.some(slot => slot.day && slot.day !== todayInVietnam())) changed.timing = 'instant';
-  }
-  if (!changed.address && !changed.address_alias) {
-    const location = metadata.locations.find(item => item.alias === suggestion.address_alias);
-    if (location) {
-      changed.address = location.address;
-      changed.address_alias = location.alias;
-      if (!changed.area) changed.area = location.area;
-    }
-  }
-  if (!changed.area && suggestion.area) changed.area = suggestion.area;
-  if (!changed.requirements && suggestion.requirements?.length) {
-    changed.requirements = suggestion.requirements.join('\n').slice(0, 1000);
-  }
-  if (!changed.notes) changed.notes = suggestion.notes.join('\n').slice(0, 1000);
-  return changed;
-}
-
 export function createRecruitmentEditor({ sheet, body, showSheet, repository, matchingRepository, invitationRepository,
-  ensureProfile, connectionMessage, onSaved, onInvitationsSent }) {
+  needsRepository, ensureProfile, connectionMessage, announce, onSaved, onInvitationsSent, onNeedsChanged }) {
   let editor = null;
-  const current = value => value === editor && sheet.open;
-  const view = value => body.querySelector(`[data-recruitment-view="${value}"]`);
+  let needs = { items: [] };
+  const current = value => value === editor && sheet.open && body.querySelector('[data-recruitment-view], [data-mission-resolution]');
+  const view = value => body.querySelector('[data-recruitment-view="' + value + '"]');
   const matching = createRecruitmentMatching({
     body, showSheet, repository: matchingRepository, invitationRepository, current, back: renderReview,
     sent(value, count) {
@@ -87,26 +37,17 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   }
 
   function errorMessage(text, form = body) {
-    const target = form.querySelector('[data-recruitment-message]');
+    const target = form?.querySelector('[data-recruitment-message]');
     if (!target) return;
     target.textContent = text;
     target.scrollIntoView({ block: 'nearest' });
   }
 
-  function renderForm(value, { focus, feedback = '', scroll = 0 } = {}) {
-    showSheet(editorTitle, recruitmentForm(value.draft, value.metadata, { feedback }));
-    body.scrollTop = scroll;
-    if (focus) {
-      const field = view('edit').elements[focus];
-      field?.focus();
-    }
+  function renderReview(value) {
+    showSheet('Chi tiết yêu cầu', recruitmentReview(value.draft, value.metadata.catalogue, value.progress));
+    void refreshProgress(value);
   }
 
-  function renderReview(value) {
-    const title = value.draft.state === 'confirmed' ? 'Chi tiết yêu cầu' : reviewTitle;
-    showSheet(title, recruitmentReview(value.draft, value.metadata.catalogue, value.progress));
-    if (value.draft.state === 'confirmed') void refreshProgress(value);
-  }
 
   async function refreshProgress(value) {
     if (!invitationRepository || value.progressLoading) return;
@@ -200,130 +141,362 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     if (message) errorMessage(message);
   }
 
-  async function open(owner, { id, description = '', voice = false } = {}) {
+  function renderFlow(value) {
+    if (value.step === 'summary') {
+      showSheet(assistantTitle, renderAssistantSummary(value), 'recruitment-assistant');
+    } else {
+      showSheet(assistantTitle, renderAssistant(value), 'recruitment-assistant');
+    }
+    body.querySelector('[data-assistant-question]')?.focus({ preventScroll: true });
+  }
+
+  function setStep(value, step, remember = false) {
+    if (remember && value.step !== step) value.back.push(value.step);
+    value.step = step;
+    renderFlow(value);
+  }
+
+  function advance(value, remember = true) {
+    const step = assistantStep(value.draft, value.metadata.catalogue, {
+      template: value.templateOnly, requirementsAnswered: value.requirementsAnswered,
+    });
+    if (step === 'summary' || value.editing && step !== value.step) value.editing = false;
+    setStep(value, step, remember);
+  }
+
+  async function interpret(value, text, activityOnly = false) {
+    const query = text.trim();
+    if (!query || value.busy) return;
+    const ticket = Symbol();
+    value.analysis = ticket;
+    value.busy = true;
+    value.notice = '';
+    renderFlow(value);
+    try {
+      const { suggestion } = await repository().parse(value.owner, query, value.transcribed && !activityOnly ? 'voice' : 'text');
+      if (!current(value) || value.analysis !== ticket) return;
+      if (activityOnly) {
+        const activity = value.metadata.catalogue.find(item => item.code === suggestion?.activity_code);
+        if (activity) value.draft.activity_code = activity.code;
+        value.notice = activity ? 'Hãy kiểm tra hoạt động được đề xuất.' : 'Hãy chọn một hoạt động trong danh mục.';
+      } else {
+        value.draft = mergeRecruitmentSuggestion(value.draft, suggestion, value.metadata);
+      }
+    } catch (error) {
+      if (current(value) && value.analysis === ticket) {
+        value.notice = error?.context?.status === 429 ? 'Đã hết lượt hỗ trợ hôm nay. Bạn vẫn có thể tiếp tục.'
+          : 'Chưa thể đọc mô tả. Bạn có thể trả lời từng câu hỏi.';
+      }
+    } finally {
+      if (current(value) && value.analysis === ticket) {
+        value.busy = false;
+        value.analysis = null;
+        if (activityOnly) renderFlow(value);
+        else advance(value, false);
+      }
+    }
+  }
+
+  async function open(owner, options = {}) {
     if (!owner) return;
     reset();
-    const value = { owner, id, description, voice };
+    const { id, description = '', voice = false, need, templateOnly = false, reuse = false } = options;
+    const value = { owner, options, back: [], step: 'intro', template: need, templateOnly };
     editor = value;
-    showSheet(voice ? voiceTitle : editorTitle, '<p role="status">Đang tải yêu cầu…</p>');
+    showSheet(assistantTitle, '<p data-recruitment-view="load" role="status">Đang tải yêu cầu…</p>', 'recruitment-assistant');
     try {
       if (!await ensureProfile() || !current(value)) throw new Error('PROFILE_UNAVAILABLE');
       const api = repository();
-      const [metadata, draft] = await Promise.all([
-        api.catalogue(owner),
-        id ? api.load(owner, id) : newRecruitment(description),
+      const [metadata, original] = await Promise.all([
+        api.catalogue(owner), id ? api.load(owner, id) : null, loadNeeds(owner),
       ]);
       if (!current(value)) return;
       if (!Array.isArray(metadata.catalogue) || !Array.isArray(metadata.locations)) throw new Error('CATALOGUE_UNAVAILABLE');
-      value.metadata = metadata;
-      value.draft = draft;
-      if (draft.state === 'confirmed') renderReview(value);
-      else if (voice) renderVoice(value, 'idle');
-      else renderForm(value);
+      const knownLocations = [...metadata.locations];
+      for (const item of needs.items) {
+        const { address, address_alias: alias, area, position } = item.template;
+        if (!knownLocations.some(location => location.address === address && location.position)) {
+          const equivalent = knownLocations.findIndex(location => location.address === address);
+          if (equivalent < 0) knownLocations.push({ address, alias: alias || item.name, area, position });
+          else if (position) knownLocations[equivalent] = { ...knownLocations[equivalent], position };
+        }
+      }
+      value.metadata = { ...metadata, locations: knownLocations };
+      value.radius = String(need?.template.radius_m ?? metadata.default_radius_m ?? 5000);
+      if (need) {
+        const proposed = need.template;
+        const label = metadata.catalogue.find(item => item.code === proposed.activity_code)?.label;
+        value.draft = draftFromNeed(proposed, { edit: templateOnly, description: label || '' });
+        value.position = proposed.position ?? null;
+        value.positionAddress = proposed.address;
+        value.pattern = proposed.pattern;
+        value.requirementsAnswered = true;
+      } else if (reuse && original) {
+        const copy = copyRecruitment(original);
+        value.draft = copy.draft;
+        value.pattern = copy.pattern;
+        value.requirementsAnswered = true;
+      } else {
+        value.draft = original || newRecruitment(description);
+        value.original = description.trim();
+      }
+      if (value.draft.state === 'confirmed') renderReview(value);
+      else if (voice) {
+        value.voiceReturn = 'intro';
+        renderVoice(value, 'idle');
+      } else if (!original && !need && description.trim()) {
+        void interpret(value, description);
+      } else advance(value, false);
     } catch (error) {
       if (!current(value)) return;
-      showSheet(editorTitle, '<p class="form-error" data-recruitment-message role="alert"></p><button class="button outline" type="button" data-recruitment-action="retry">Thử lại</button>');
+      showSheet(assistantTitle, '<p class="form-error" data-recruitment-view="load" data-recruitment-message role="alert"></p>'
+        + '<button class="button outline" type="button" data-recruitment-action="retry">Thử lại</button>', 'recruitment-assistant');
       errorMessage(connectionMessage(error, 'Không thể tải yêu cầu. Vui lòng thử lại.'));
     }
   }
 
-  function readForm(value) {
-    const form = view('edit');
-    if (form) value.draft = snapshot(value.draft, form);
-    const mode = view('review')?.elements.selection_mode;
-    if (mode) value.draft.selection_mode = mode.value;
-    return value.draft;
+  const field = (form, name) => form.elements.namedItem(name)?.value ?? '';
+  const assignedFields = {
+    intro: ['description'], activity: ['activity_code'], people: ['headcount'], pay: ['pay_type', 'pay_vnd_per_person'],
+    place: ['address', 'area', 'address_alias'], requirements: ['requirements', 'notes'], preferences: ['selection_mode'],
+  };
+
+  function readAnswer(value, form) {
+    if (!form) return;
+    const { step, draft } = value;
+    for (const name of assignedFields[step] ?? []) draft[name] = field(form, name).trim();
+    if (step === 'place') {
+      if (value.positionAddress && draft.address !== value.positionAddress) value.position = null;
+      value.positionAddress = draft.address;
+    }
+    if (step === 'preferences') {
+      value.radius = field(form, 'radius_m');
+      if (value.templateOnly) draft.timing = field(form, 'timing');
+    }
+    if (step === 'dates') {
+      const proposedDay = field(form, 'first_day');
+      if (isDay(proposedDay)) {
+        draft.slots = datesForPattern(value.pattern, proposedDay);
+        value.anchor = proposedDay;
+        if (!draft.timing || proposedDay !== todayInVietnam()) draft.timing = 'planned';
+      } else if (!form.elements.first_day) {
+        draft.slots = draft.slots.map((slot, index) => ({ ...slot, day: field(form, 'day-' + index) }));
+        draft.timing = field(form, 'timing');
+      }
+    }
+    if (step === 'hours') draft.slots = draft.slots.map((slot, index) => {
+      const day = field(form, 'day-' + index);
+      const offset = Number(day) - 1;
+      return {
+        day: value.templateOnly ? day && Number.isInteger(offset) && offset >= 0 && offset < 2921940
+          ? shiftDays(templateDay, offset) : '' : day,
+        start: field(form, 'start-' + index), end: field(form, 'end-' + index),
+      };
+    });
   }
 
-  function showErrors(errors, form) {
-    if (!Object.keys(errors).length) return false;
-    form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
-    for (const name of Object.keys(errors)) form.elements[name]?.setAttribute('aria-invalid', 'true');
-    errorMessage(Object.values(errors)[0], form);
-    form.elements[Object.keys(errors)[0]]?.focus();
-    return true;
+  function answerError(value) {
+    const { draft, step, templateOnly } = value;
+    const now = templateOnly ? Date.parse(templateDay) - 86400000 : Date.now();
+    const errors = validateRecruitment(draft, { confirm: true, now });
+    if (step === 'activity') return errors.activity_code;
+    if (step === 'people') return errors.headcount;
+    if (step === 'dates') {
+      if (draft.slots.some(slot => !isDay(slot.day) || slot.day < todayInVietnam())) return 'Hãy chọn ngày làm hợp lệ.';
+      return errors.timing;
+    }
+    if (step === 'hours') return errors.slots || (!templateOnly && errors.timing);
+    if (step === 'pay') return errors.pay_type || errors.pay_vnd_per_person;
+    if (step === 'place') return errors.address;
+    return '';
   }
 
-  async function save(value, confirm) {
-    const form = view(confirm ? 'review' : 'edit');
+  function acceptAnswer(value, form) {
+    readAnswer(value, form);
+    const error = answerError(value);
+    if (error) return errorMessage(error, form);
+    value.notice = '';
+    if (value.step === 'intro' && value.draft.description) {
+      value.original = value.draft.description;
+      return void interpret(value, value.draft.description);
+    }
+    if (value.step === 'requirements') value.requirementsAnswered = true;
+    advance(value);
+  }
+
+  function editAnswer(value, fieldName) {
+    const form = view('assistant');
+    readAnswer(value, form);
+    value.notice = '';
+    value.editing = true;
+    setStep(value, fieldName, true);
+  }
+
+  async function saveRequest(value, confirm) {
+    const form = view(confirm ? 'assistant-summary' : 'assistant');
     if (!form || value.busy) return;
-    const draft = readForm(value);
-    if (showErrors(validateRecruitment(draft, { confirm }), form)) return;
+    readAnswer(value, confirm ? null : form);
+    const draft = value.draft;
+    if (!draft.description.trim()) {
+      draft.description = value.metadata.catalogue.find(item => item.code === draft.activity_code)?.label || '';
+    }
+    if (confirm) draft.selection_mode ||= 'manual';
+    const errors = validateRecruitment(draft, { confirm });
+    if (Object.keys(errors).length) {
+      if (confirm) advance(value, false);
+      return errorMessage(Object.values(errors)[0]);
+    }
     const fingerprint = JSON.stringify([draft.id, draft.revision, confirm, recruitmentPayload(draft)]);
     if (value.pending?.fingerprint !== fingerprint) value.pending = { fingerprint, key: crypto.randomUUID() };
-    value.busy = true;
-    const controls = [...form.querySelectorAll('button, input, textarea, select')].filter(element => !element.disabled);
-    controls.forEach(element => { element.disabled = true; });
-    form.setAttribute('aria-busy', 'true');
-    try {
+    await operation(value, form, async () => {
       value.draft = await repository().save(value.owner, draft, value.pending.key, confirm);
       if (!current(value)) return;
       value.pending = null;
-      if (confirm) renderReview(value);
-      else renderForm(value, { feedback: 'Đã lưu bản nháp.' });
       onSaved(confirm);
+      if (confirm) matching.open(value, { search: true });
+      else {
+        value.notice = 'Đã lưu bản nháp.';
+        renderFlow(value);
+      }
+    }, 'Không thể lưu yêu cầu. Vui lòng thử lại.');
+  }
+
+  async function operation(value, form, run, fallback) {
+    if (value.busy || !current(value)) return;
+    value.busy = true;
+    const controls = [...form.querySelectorAll('button, input, textarea, select')].filter(control => !control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    form.setAttribute('aria-busy', 'true');
+    try {
+      await run();
     } catch (error) {
       if (!current(value)) return;
-      const fallback = error?.code === '40001'
-        ? 'Yêu cầu đã thay đổi ở nơi khác. Hãy mở lại trong mục Đã đăng.'
-        : error?.code === '22023'
-          ? 'Không thể lưu. Hãy kiểm tra lại hoạt động, ngày giờ và tiền công.'
-          : 'Không thể lưu yêu cầu. Vui lòng thử lại.';
-      const message = error?.message === 'LAMTHEM_RECRUITMENT_INSTANT_DATE'
-        ? 'Cần người ngay yêu cầu khung giờ đầu tiên bắt đầu hôm nay theo giờ Việt Nam.'
-        : fallback;
+      const message = error?.code === '40001' ? 'Dữ liệu đã thay đổi ở nơi khác. Hãy đóng và mở lại.'
+        : error?.code === '23505' ? 'Tên nhu cầu này đã được dùng.' : fallback;
       errorMessage(connectionMessage(error, message), form);
     } finally {
       value.busy = false;
-      controls.forEach(element => { element.disabled = false; });
+      controls.forEach(control => { control.disabled = false; });
       form.removeAttribute('aria-busy');
     }
   }
 
-  async function analyse(value, button) {
-    if (value.assistancePending) return;
-    const draft = readForm(value);
-    const form = view('edit');
-    if (!draft.description.trim()) {
-      showErrors({ description: 'Hãy nhập nội dung để nhận gợi ý.' }, form);
-      return;
-    }
-    const note = form.querySelector('[data-recruitment-status]');
-    note.textContent = 'Đang đọc nội dung…';
-    value.assistancePending = true;
-    button.disabled = true;
-    try {
-      const { suggestion } = await repository().parse(value.owner, draft.description, value.transcribed ? 'voice' : 'text');
-      if (!current(value) || view('edit') !== form) return;
-      const now = readForm(value);
-      if (now.description !== draft.description) {
-        note.textContent = 'Nội dung đã thay đổi. Hãy lấy gợi ý mới.';
-        return;
+  async function loadNeeds(owner, { more = false, force = false } = {}) {
+    if (!owner) return;
+    if (needs.owner !== owner) needs = { owner, items: [] };
+    const state = needs;
+    if (state.loading) return state.loading;
+    if (state.ready && !force && !more) return;
+    state.loading = (async () => {
+      try {
+        const { items } = await needsRepository().list(owner, more ? state.items.at(-1) : null);
+        if (!Array.isArray(items) || needs !== state) return;
+        const known = new Set(more ? state.items.map(item => item.id) : []);
+        state.items = more ? [...state.items, ...items.filter(item => !known.has(item.id))] : items;
+        state.more = items.length === 20;
+        state.ready = true;
+        state.error = false;
+      } catch {
+        state.error = true;
+      } finally {
+        state.loading = null;
+        if (needs === state) onNeedsChanged();
       }
-      const updated = suggestedFields(now, suggestion, value.metadata);
-      const changed = JSON.stringify(updated) !== JSON.stringify(now);
-      value.draft = updated;
-      renderForm(value, { feedback: changed
-        ? 'Đã điền gợi ý. Hãy kiểm tra và bổ sung các mục còn thiếu.'
-        : 'Chưa có gợi ý mới. Bạn có thể nhập hoặc sửa các mục bên dưới.' });
-    } catch (error) {
-      if (current(value) && view('edit') === form) {
-        note.textContent = error?.context?.status === 429
-          ? 'Đã hết lượt hỗ trợ hôm nay. Bạn vẫn có thể nhập bằng tay.'
-          : 'Chưa thể nhận gợi ý. Bạn vẫn có thể nhập bằng tay.';
-      }
-    } finally {
-      value.assistancePending = false;
-      button.disabled = false;
+    })();
+    return state.loading;
+  }
+
+  function renderNeeds(value) {
+    if (!current(value)) return;
+    showSheet('Nhu cầu đã lưu', renderSavedNeeds(needs.items, { more: needs.more, error: needs.error }), 'recruitment-assistant');
+    if (needs.error) {
+      errorMessage('Không thể tải nhu cầu đã lưu.');
+      const retry = document.createElement('button');
+      retry.className = 'button outline';
+      retry.type = 'button';
+      retry.dataset.recruitmentAction = 'need-retry';
+      retry.textContent = 'Thử lại';
+      view('needs').append(retry);
     }
   }
 
-  function backToText(value, feedback = '') {
+  async function openNeeds(owner) {
+    if (!owner) return;
+    reset();
+    const value = { owner };
+    editor = value;
+    showSheet('Nhu cầu đã lưu', '<p data-recruitment-view="load" role="status">Đang tải nhu cầu…</p>', 'recruitment-assistant');
+    await loadNeeds(owner, { force: true });
+    renderNeeds(value);
+  }
+
+  function openNeed(owner, id, templateOnly = false) {
+    const need = needs.owner === owner && needs.items.find(item => item.id === id);
+    if (need) void open(owner, { need, templateOnly });
+  }
+
+  function updateNeeds(value, item, deletedId) {
+    // Invalidate an in-flight home refresh before replacing the local snapshot.
+    needs = { ...needs, owner: value.owner, loading: false, items: needs.items.filter(row => row.id !== (item?.id ?? deletedId)) };
+    if (item) needs.items.unshift(item);
+    onNeedsChanged();
+  }
+
+  function nameNeed(value, action, item) {
+    value.named = { action, item, id: item?.id ?? value.named?.id ?? crypto.randomUUID() };
+    showSheet(action === 'rename' ? 'Đổi tên nhu cầu' : 'Lưu nhu cầu', renderNeedName(item?.name || '', action === 'rename'), 'recruitment-assistant');
+    view('need-name').elements.name.focus();
+  }
+
+  async function persistNeed(value, form, action) {
+    const target = action === 'update' ? value.template : value.named?.item;
+    const name = action === 'update' ? target?.name : field(form, 'name').trim();
+    if (!name) return errorMessage('Hãy đặt tên cho nhu cầu.', form);
+    const template = action === 'rename' ? target.template
+      : needFromDraft(value.draft, value.radius, value.position);
+    const id = target?.id ?? value.named?.id;
+    if (!id) return;
+    await operation(value, form, async () => {
+      const reply = await needsRepository().save(value.owner, { id, revision: target?.revision ?? 0, name, template });
+      if (!current(value)) return;
+      updateNeeds(value, reply.item);
+      if (action === 'rename') renderNeeds(value);
+      else {
+        value.named = null;
+        if (action === 'update') value.template = reply.item;
+        if (value.draft.state === 'confirmed') renderReview(value);
+        else renderFlow(value);
+      }
+      announce(action === 'rename' ? 'Đã đổi tên nhu cầu.' : 'Đã lưu nhu cầu.');
+    }, 'Không thể lưu nhu cầu. Hãy kiểm tra dữ liệu và thử lại.');
+  }
+
+  function confirmRemove(value, item) {
+    value.removing = item;
+    showSheet('Xóa nhu cầu đã lưu', '<section class="sheet-form assistant-flow" data-recruitment-view="need-remove"><p>Xóa « '
+      + escapeHtml(item.name) + ' »? Các công việc đã tạo vẫn có trong lịch sử.</p>'
+      + '<p class="form-error" data-recruitment-message role="alert"></p><div class="assistant-actions">'
+      + '<button class="button outline" type="button" data-recruitment-action="need-back">Quay lại</button>'
+      + '<button class="button primary" type="button" data-recruitment-action="need-delete">Xóa nhu cầu</button></div></section>', 'recruitment-assistant');
+  }
+
+  async function removeNeed(value) {
+    const item = value.removing;
+    await operation(value, view('need-remove'), async () => {
+      await needsRepository().remove(value.owner, item);
+      if (!current(value)) return;
+      updateNeeds(value, null, item.id);
+      renderNeeds(value);
+      announce('Đã xóa nhu cầu.');
+    }, 'Không thể xóa nhu cầu. Vui lòng thử lại.');
+  }
+
+  function backToText(value) {
     value.recording?.cancel();
     value.recording = null;
     value.audio = null;
     value.voiceState = null;
-    renderForm(value, { focus: 'description', feedback });
+    setStep(value, value.voiceReturn);
   }
 
   async function startVoice(value) {
@@ -334,10 +507,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
         listening,
         finished(audio) {
           value.recording = null;
-          if (!audio?.size) {
-            renderVoice(value, 'idle', 'Không thu được âm thanh. Vui lòng thử lại hoặc nhập bằng chữ.');
-            return;
-          }
+          if (!audio?.size) return renderVoice(value, 'idle', 'Không thu được âm thanh. Hãy thử lại hoặc nhập bằng chữ.');
           value.audio = audio;
           renderVoice(value, 'recorded');
         },
@@ -354,123 +524,188 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       const result = await repository().transcribe(value.owner, value.audio);
       if (!current(value) || value.voiceState !== 'sending') return;
       if (typeof result.text !== 'string' || !result.text.trim()) throw new Error('INVALID_TRANSCRIPTION');
-      const original = value.draft.description.trim();
-      const text = [original, result.text].filter(Boolean).join('\n');
-      value.draft.description = text.slice(0, 450);
-      value.transcribed = true;
-      backToText(value, text.length > 450
-        ? 'Văn bản vượt quá 450 ký tự. Hãy kiểm tra và rút gọn nội dung.'
-        : 'Đã chép lời. Hãy kiểm tra nội dung trước khi dùng.');
+      const target = value.voiceReturn === 'requirements' ? 'requirements' : 'description';
+      const text = [value.draft[target].trim(), result.text.trim()].filter(Boolean).join('\n');
+      const limit = target === 'description' ? 450 : 1000;
+      value.draft[target] = text.slice(0, limit);
+      if (target === 'description') value.transcribed = true;
+      value.notice = text.length > limit ? 'Bản chép lời đã được rút gọn. Hãy kiểm tra trước khi tiếp tục.'
+        : 'Hãy kiểm tra bản chép lời trước khi tiếp tục.';
+      backToText(value);
     } catch (error) {
       if (current(value) && value.voiceState === 'sending') {
-        const message = error?.context?.status === 429
-          ? 'Đã hết lượt hỗ trợ hôm nay. Bạn vẫn có thể nhập bằng tay.'
-          : 'Không thể chép lời lúc này. Bạn vẫn có thể nhập bằng chữ.';
-        renderVoice(value, 'recorded', message);
+        renderVoice(value, 'recorded', error?.context?.status === 429 ? 'Đã hết lượt hỗ trợ hôm nay.'
+          : 'Không thể chép lời lúc này. Bạn vẫn có thể nhập bằng chữ.');
       }
     }
   }
 
+  async function locate(value, button) {
+    const form = view('assistant');
+    const feedback = form.querySelector('[data-assistant-gps-feedback]');
+    button.disabled = true;
+    feedback.textContent = 'Đang lấy vị trí…';
+    try {
+      const position = await currentPosition(navigator.geolocation);
+      if (!current(value) || view('assistant') !== form) return;
+      value.position = position;
+      value.positionAddress = form.elements.address.value.trim();
+      feedback.textContent = 'Đã lấy vị trí. Hãy kiểm tra địa chỉ làm việc.';
+    } catch {
+      if (form.isConnected) feedback.textContent = 'Không lấy được vị trí. Bạn vẫn có thể nhập địa chỉ.';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   const actions = {
-    retry: value => void open(value.owner, value),
-    'add-slot'(value) {
-      const draft = readForm(value);
-      const index = draft.slots.length;
-      draft.slots.push({ ...EMPTY_REQUEST_SLOT });
-      renderForm(value, { focus: 'day-' + index, scroll: body.scrollTop });
+    retry: value => void open(value.owner, value.options),
+    'assistant-skip'(value) {
+      value.analysis = null;
+      value.busy = false;
+      value.notice = '';
+      value.draft = mergeRecruitmentSuggestion(value.draft, null, value.metadata);
+      advance(value, false);
     },
-    'remove-slot'(value, button) {
-      const draft = readForm(value);
-      if (draft.slots.length < 2) return;
-      const removed = Number(button.dataset.index);
-      draft.slots.splice(removed, 1);
-      renderForm(value, { focus: 'day-' + Math.min(removed, draft.slots.length - 1), scroll: body.scrollTop });
+    'assistant-back'(value) {
+      value.editing = false;
+      value.notice = '';
+      setStep(value, value.back.pop() ?? 'summary');
     },
-    edit(value, button) {
-      readForm(value);
-      renderForm(value, { focus: button.dataset.field });
+    'assistant-edit': (value, button) => editAnswer(value, button.dataset.field),
+    'assistant-quick'(value, button) {
+      const form = view('assistant');
+      const input = form.elements.namedItem(button.dataset.field);
+      input.value = button.dataset.value;
+      if (['dates', 'people'].includes(value.step)) form.requestSubmit();
     },
-    draft: value => void save(value, false),
-    analyse: (value, button) => void analyse(value, button),
+    'assistant-add-slot'(value) {
+      readAnswer(value, view('assistant'));
+      value.draft.slots.push({ ...EMPTY_REQUEST_SLOT, day: value.draft.slots.at(-1).day });
+      renderFlow(value);
+      view('assistant').elements['day-' + (value.draft.slots.length - 1)]?.focus();
+    },
+    'assistant-remove-slot'(value, button) {
+      readAnswer(value, view('assistant'));
+      if (value.draft.slots.length > 1) value.draft.slots.splice(Number(button.dataset.index), 1);
+      renderFlow(value);
+    },
+    'assistant-no-requirements'(value) {
+      const form = view('assistant');
+      form.elements.requirements.value = '';
+      acceptAnswer(value, form);
+    },
+    'assistant-interpret'(value) {
+      const form = view('assistant');
+      if (!form.elements.query.value.trim()) return;
+      void interpret(value, form.elements.query.value.slice(0, 450), true);
+    },
+    'assistant-gps': (value, button) => void locate(value, button),
+    'assistant-draft': value => void saveRequest(value, false),
     voice(value) {
-      readForm(value);
+      readAnswer(value, view('assistant'));
+      value.voiceReturn = value.step;
       renderVoice(value, 'idle');
     },
-    'back-text': value => backToText(value),
+    'back-text': backToText,
     'voice-idle': value => void startVoice(value),
     'voice-recording': value => value.recording?.stop(),
     'voice-recorded': value => void sendVoice(value),
     done: () => sheet.close(),
-    matching: value => {
-      matching.open(value);
-    },
+    matching: value => matching.open(value),
     'refresh-progress': value => void refreshProgress(value),
     resolution: openResolution,
-    'resolution-back': value => {
+    'resolution-back'(value) {
       value.resolution = null;
       renderReview(value);
     },
     'stop-recruiting': renderStop,
     'stop-cancel': renderReview,
     'stop-confirm': (value, button) => void stopRecruitment(value, button),
-    duplicate(value) {
-      const newDraft = newRecruitment(value.draft.description);
-      const today = todayInVietnam();
-      const slots = value.draft.slots.map(slot => ({ ...slot, day: slot.day >= today ? slot.day : '' }));
-      value.draft = { ...value.draft, id: newDraft.id, state: newDraft.state, revision: newDraft.revision, slots };
-      value.progress = null;
-      value.draft.selection_mode = '';
-      renderForm(value, { feedback: 'Yêu cầu mới chưa được lưu. Hãy kiểm tra ngày giờ.' });
+    duplicate: value => void open(value.owner, { id: value.draft.id, reuse: true }),
+    'need-name': value => nameNeed(value, 'new'),
+    'need-update': value => void persistNeed(value, view('assistant-summary'), 'update'),
+    'need-back'(value) {
+      if (value.named?.action === 'rename' || value.removing) {
+        value.named = null;
+        value.removing = null;
+        renderNeeds(value);
+      } else if (value.draft.state === 'confirmed') renderReview(value);
+      else renderFlow(value);
     },
+    'need-more': async value => { await loadNeeds(value.owner, { more: true }); renderNeeds(value); },
+    'need-retry': async value => { await loadNeeds(value.owner, { force: true }); renderNeeds(value); },
+    'need-reuse': (value, button) => openNeed(value.owner, button.dataset.value),
+    'need-edit': (value, button) => openNeed(value.owner, button.dataset.value, true),
+    'need-rename'(value, button) {
+      const item = needs.items.find(row => row.id === button.dataset.value);
+      if (item) nameNeed(value, 'rename', item);
+    },
+    'need-remove'(value, button) {
+      const item = needs.items.find(row => row.id === button.dataset.value);
+      if (item) confirmRemove(value, item);
+    },
+    'need-delete': value => void removeNeed(value),
   };
 
   body.addEventListener('click', event => {
     const button = event.target.closest('[data-recruitment-action]');
-    if (button && editor && current(editor) && !editor.busy) actions[button.dataset.recruitmentAction]?.(editor, button);
+    if (button && editor && current(editor) && (!editor.busy || button.dataset.recruitmentAction === 'assistant-skip')) {
+      actions[button.dataset.recruitmentAction]?.(editor, button);
+    }
   });
   body.addEventListener('submit', event => {
     const form = event.target;
-    if (form.dataset.missionResolution === 'requester' && editor) {
+    if (!editor || !current(editor)) return;
+    if (form.dataset.missionResolution === 'requester') {
       event.preventDefault();
       void resolveMission(editor, form);
       return;
     }
     const step = form.dataset.recruitmentView;
-    if (!step || !editor) return;
+    if (!step) return;
     event.preventDefault();
-    if (step === 'review') {
-      if (editor.draft.state === 'draft') void save(editor, true);
-    } else if (step === 'edit' && !editor.busy) {
-      const request = readForm(editor);
-      if (!showErrors(validateRecruitment(request, { confirm: true }), form)) renderReview(editor);
-    }
+    if (editor.busy) return;
+    if (step === 'assistant') acceptAnswer(editor, form);
+    if (step === 'assistant-summary' && !editor.templateOnly) void saveRequest(editor, true);
+    if (step === 'need-name') void persistNeed(editor, form, editor.named.action);
   });
   body.addEventListener('input', event => {
-    const form = view('edit');
+    const form = view('assistant');
     if (!editor || !form?.contains(event.target)) return;
-    const draft = snapshot(editor.draft, form);
-    form.querySelector('[data-recruitment-budget]').innerHTML = recruitmentBudget(draft, { estimate: true });
-    form.querySelector('[data-recruitment-pay-label]').textContent = draft.pay_type === 'hourly'
-      ? 'Mức lương (₫/giờ)' : 'Mức lương mỗi người (₫)';
-    event.target.removeAttribute('aria-invalid');
+    if (editor.step === 'pay') {
+      const draft = { ...editor.draft, pay_type: field(form, 'pay_type'), pay_vnd_per_person: field(form, 'pay_vnd_per_person') };
+      form.querySelector('[data-recruitment-budget]').innerHTML = recruitmentBudget(draft, { estimate: true });
+    }
+    if (event.target.matches('[data-assistant-filter]')) {
+      const query = event.target.value;
+      const select = form.elements.activity_code;
+      select.innerHTML = assistantActivityOptions(editor.metadata.catalogue, query, select.value);
+      form.querySelector('[data-assistant-interpret]').hidden = select.options.length > 1 || !query.trim();
+    }
   });
   body.addEventListener('change', event => {
-    const field = event.target;
-    if (!editor || !field.matches('[data-recruitment-location]') || field.value === '') return;
-    const location = editor.metadata.locations[Number(field.value)];
+    if (!editor || !event.target.matches('[data-assistant-location]') || event.target.value === '') return;
+    const location = editor.metadata.locations[Number(event.target.value)];
     if (!location) return;
-    const form = view('edit');
+    const form = view('assistant');
     form.elements.address.value = location.address;
     form.elements.address_alias.value = location.alias;
     form.elements.area.value = location.area;
+    if (location.position || editor.positionAddress !== location.address) {
+      editor.position = location.position ?? null;
+      editor.positionAddress = location.address;
+      form.querySelector('[data-assistant-gps-feedback]').textContent = editor.position ? 'Đã có vị trí làm việc.' : '';
+    }
   });
   sheet.addEventListener('close', () => { if (!sheet.open) reset(); });
   window.addEventListener('pagehide', () => {
     editor?.recording?.cancel();
-    if (editor?.voiceState && sheet.open) backToText(editor);
+    if (editor?.voiceState && current(editor)) backToText(editor);
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && editor && current(editor) && view('review') && editor.draft.state === 'confirmed') void refreshProgress(editor);
   });
-  return { open, reset };
+  return { open, openNeeds, openNeed, loadNeeds, needs: () => needs.items, reset,
+    clearNeeds() { needs = { items: [] }; } };
 }
