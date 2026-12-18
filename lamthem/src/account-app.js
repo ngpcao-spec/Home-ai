@@ -15,7 +15,6 @@ import { renderMessageCenter } from './screens/messages.js';
 import { createReferenceLocationEditor } from './screens/match-reference.js';
 import { createRecruitmentEditor } from './screens/recruitment-editor.js';
 import { renderRecruitmentList } from './screens/recruitment.js';
-import { renderSavedNeeds } from './screens/recruitment-assistant.js';
 import { createSettlement } from './screens/settlement.js';
 import { createReviewRepository, createReviews } from './screens/reviews.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
@@ -28,7 +27,6 @@ import { createMatchingRepository } from './services/matching-repository.js';
 import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
 import { openGoogleWindow, returnGoogleToOpener, takeGoogleReturnWindow, takeGoogleWindowReturn } from './services/pwa-oauth.js';
 import { createRecruitmentRepository } from './services/recruitment-repository.js';
-import { createSavedNeedsRepository } from './services/saved-needs-repository.js';
 import { createSettlementRepository } from './services/settlement-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
 import { escapeHtml } from './utils/html.js';
@@ -80,7 +78,6 @@ let availabilityUntil = null;
 let availabilityTimer;
 let availabilityRequest = 0;
 let recruitment;
-let savedNeeds;
 let matching;
 let invitations;
 let chatRepository;
@@ -320,12 +317,6 @@ async function loadRequests(more = false) {
 const recruitmentEditor = createRecruitmentEditor({
   sheet, body: sheetBody, showSheet, connectionMessage,
   repository: () => recruitment,
-  needsRepository: () => savedNeeds,
-  announce,
-  onNeedsChanged() {
-    const entry = main.querySelector('[data-saved-needs-home]');
-    if (entry) entry.innerHTML = renderSavedNeeds(recruitmentEditor.needs(), { home: true });
-  },
   matchingRepository: () => matching,
   invitationRepository: () => invitations,
   onInvitationsSent: count => announce('Đã gửi ' + count + ' lời mời riêng.'),
@@ -336,7 +327,7 @@ const recruitmentEditor = createRecruitmentEditor({
     if (homeRequest) homeRequest.value = '';
     requestsList = newRequestsList();
     if (screen === 'jobs' && jobsTab === 'posted') void loadRequests();
-    announce(confirmed ? 'Đã xác nhận yêu cầu.' : 'Đã lưu bản nháp.');
+    announce(confirmed ? 'Đã lưu yêu cầu riêng tư. Chưa tìm người.' : 'Đã lưu bản nháp.');
   },
 });
 
@@ -489,7 +480,7 @@ function renderAccount() {
     upcoming,
   };
   document.title = `${screenLabel(screen)} · Làm Thêm`;
-  if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request, renderSavedNeeds(recruitmentEditor.needs(), { home: true }));
+  if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request);
   if (screen === 'jobs') {
     const content = jobsTab === 'posted' ? renderRecruitmentList(requestsList) : invitationInbox.render(jobsTab);
     main.innerHTML = renderJobs(data, jobsTab, content, invitationInbox.pending());
@@ -518,7 +509,7 @@ function setRoute(next, moveFocus = false) {
   if (userId && enteringHome) void loadAvailability();
   if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
   renderAccount();
-  if (userId && enteringHome) { void loadUpcoming(); void recruitmentEditor.loadNeeds(userId); if (!schedule) void loadSchedule(true); }
+  if (userId && enteringHome) { void loadUpcoming(); if (!schedule) void loadSchedule(true); }
   if (userId && screen === 'messages') { void invitationInbox.load('accepted'); privateChat.resume(); }
   if (moveFocus) focusScreen(main);
   if (userId && enteringProfile) refreshPushContext();
@@ -564,7 +555,6 @@ function showSheet(title, body, surface) {
     clearReviewRoute();
   }
   sheet.classList.toggle('chat-sheet', surface === 'chat');
-  sheet.classList.toggle('recruitment-assistant-sheet', surface === 'recruitment-assistant');
   sheetTitle.textContent = title;
   sheetBody.innerHTML = body;
   const usesScreenNavigation = Boolean(sheetBody.firstElementChild?.matches('.jade-mission, .jade-schedule-editor'));
@@ -616,7 +606,6 @@ async function applySession(session, returnedDraft = null) {
   availabilityStatus = 'loading';
   workerEditor.reset();
   recruitmentEditor.reset();
-  recruitmentEditor.clearNeeds();
   invitationInbox.reset();
   settlement.leave();
   reviews.leave();
@@ -650,7 +639,6 @@ async function applySession(session, returnedDraft = null) {
     void loadCalendarBookings();
   }
   if (id && screen === 'home') {
-    void recruitmentEditor.loadNeeds(id);
     void loadAvailability();
     void loadUpcoming();
     void loadSchedule(true);
@@ -905,7 +893,7 @@ const actions = {
     showSheet(PROFILE_SECTIONS.find(item => item.id === section).title, accountSection(section));
   },
   location: () => void editProfile('location'),
-  'focus-recruitment': () => void recruitmentEditor.open(userId, { description: request }),
+  'focus-recruitment': () => main.querySelector('#request')?.focus(),
   'messages-refresh': () => void invitationInbox.load('accepted'),
   'messages-more': () => void invitationInbox.load('accepted', true),
   'messages-posted': () => { jobsTab = 'posted'; setRoute('jobs', true); },
@@ -954,9 +942,6 @@ const actions = {
   microphone: button => void recruitmentEditor.open(userId, { description: button.form.elements.request.value, voice: true }),
   'recruitment-new': () => void recruitmentEditor.open(userId),
   'recruitment-open': button => void recruitmentEditor.open(userId, { id: button.dataset.value }),
-  'recruitment-reuse': button => void recruitmentEditor.open(userId, { id: button.dataset.value, reuse: true }),
-  'needs-open': () => void recruitmentEditor.openNeeds(userId),
-  'need-reuse': button => recruitmentEditor.openNeed(userId, button.dataset.value),
   'recruitment-retry': () => void loadRequests(),
   'recruitment-more': () => void loadRequests(true),
   'jobs-tab': button => chooseJobsTab(button.dataset.value),
@@ -1028,7 +1013,6 @@ async function startAccount() {
     profiles = createProfileRepository(services.client);
     workerActivities = createWorkerActivitiesRepository(services.client);
     recruitment = createRecruitmentRepository(services.client);
-    savedNeeds = createSavedNeedsRepository(services.client);
     matching = createMatchingRepository(services.client);
     invitations = createInvitationRepository(services.client);
     chatRepository = createChatRepository(services.client);

@@ -32,7 +32,7 @@ export function renderReadyCard(state) {
   </section>`;
 }
 
-export function renderHome(data, state, request, savedNeeds = '') {
+export function renderHome(data, state, request) {
   return `<div class="jade-home">
     <div class="jade-home-primary">
       <section class="jade-hero">
@@ -53,7 +53,6 @@ export function renderHome(data, state, request, savedNeeds = '') {
       <section class="jade-recruitment-entry" aria-labelledby="search-title">
         <div class="search-content">
           <h2 id="search-title">Bạn cần tìm ai?</h2>
-          <p class="assistant-note jade-recruitment-hint">Mô tả công việc, Làm Thêm sẽ giúp bạn tìm người phù hợp.</p>
           <form class="search-form" data-form="search" novalidate>
             <div class="request-field">
               <label class="sr-only" for="request">Mô tả công việc cần người</label>
@@ -65,7 +64,6 @@ export function renderHome(data, state, request, savedNeeds = '') {
           </form>
         </div>
       </section>
-      <div data-saved-needs-home>${savedNeeds}</div>
     </div>
   </div>`;
 }
