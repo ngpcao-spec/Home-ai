@@ -1,0 +1,171 @@
+{
+  "condition": "9 chargements par commit, Chromium Edge, 390×844, serveur local sans compression, fenêtre de connexion, sessions vierges",
+  "beforeSHA": "819a3df3ccfb509bd76f776e0535672484003197",
+  "afterSHA": "4e8f28338ca24906c6dfe78e82688cad633c3818",
+  "before": {
+    "fcp": 108,
+    "lcp": 328,
+    "load": 258,
+    "requests": 57,
+    "bytes": 741133,
+    "transfer": 758233
+  },
+  "after": {
+    "fcp": 112,
+    "lcp": 312,
+    "load": 277,
+    "requests": 57,
+    "bytes": 746769,
+    "transfer": 763869
+  },
+  "samples": {
+    "before": [
+      {
+        "fcp": 444,
+        "lcp": 444,
+        "load": 720,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 112,
+        "lcp": 360,
+        "load": 267,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 88,
+        "lcp": 356,
+        "load": 293,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 108,
+        "lcp": 308,
+        "load": 253,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 108,
+        "lcp": 308,
+        "load": 253,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 80,
+        "lcp": 328,
+        "load": 264,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 80,
+        "lcp": 328,
+        "load": 258,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 116,
+        "lcp": 332,
+        "load": 241,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      },
+      {
+        "fcp": 104,
+        "lcp": 304,
+        "load": 233,
+        "requests": 57,
+        "bytes": 741133,
+        "transfer": 758233
+      }
+    ],
+    "after": [
+      {
+        "fcp": 284,
+        "lcp": 448,
+        "load": 367,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 112,
+        "lcp": 328,
+        "load": 311,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 128,
+        "lcp": 312,
+        "load": 251,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 104,
+        "lcp": 304,
+        "load": 234,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 112,
+        "lcp": 292,
+        "load": 277,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 84,
+        "lcp": 320,
+        "load": 297,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 112,
+        "lcp": 312,
+        "load": 239,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 104,
+        "lcp": 304,
+        "load": 245,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      },
+      {
+        "fcp": 116,
+        "lcp": 332,
+        "load": 305,
+        "requests": 57,
+        "bytes": 746769,
+        "transfer": 763869
+      }
+    ]
+  }
+}

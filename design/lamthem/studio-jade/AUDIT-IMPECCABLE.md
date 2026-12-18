@@ -1,5 +1,7 @@
 # Studio Jade · Revue Impeccable
 
+[Revue de finition et comparatifs avant/après](FINITIONS.md)
+
 Impeccable **4.13.8** a servi à inventorier la présentation existante, mesurer 19 zones de la maquette, comparer les captures à la référence et analyser les fichiers HTML et CSS de la refonte. Le détecteur statique a retourné zéro signalement. Les captures ci-dessous montrent les composants réellement rendus avec les données fictives de la préproduction. [Zones de comparaison](regions.json) · [Maquette validée](jade_studio_three_screen_app_mockup.png)
 
 | Écran | iPhone émulé | iPad portrait émulé | iPad paysage émulé |

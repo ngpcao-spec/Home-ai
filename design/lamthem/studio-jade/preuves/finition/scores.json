@@ -1,0 +1,49 @@
+{
+  "tool": "Impeccable 4.13.8 comp-diff",
+  "threshold": 0.75,
+  "reference": "jade_studio_three_screen_app_mockup.png",
+  "screenshot": "WebKit iPhone 13 emulated, material and data decoded, same fixture Thursday in Vietnam",
+  "baselineSHA": "819a3df3ccfb509bd76f776e0535672484003197",
+  "servedSHA": "4e8f28338ca24906c6dfe78e82688cad633c3818",
+  "scores": {
+    "mission": {
+      "reference": "403x792",
+      "viewport": "390x844",
+      "before": {
+        "score": 0.5745,
+        "verdict": "contradicted"
+      },
+      "after": {
+        "score": 0.7543,
+        "verdict": "drift"
+      },
+      "align": "stretch"
+    },
+    "accueil": {
+      "reference": "400x792",
+      "viewport": "390x844",
+      "before": {
+        "score": 0.6547,
+        "verdict": "drift"
+      },
+      "after": {
+        "score": 0.7536,
+        "verdict": "drift"
+      },
+      "align": "stretch"
+    },
+    "disponibilites": {
+      "reference": "400x792",
+      "viewport": "390x844",
+      "before": {
+        "score": 0.7024,
+        "verdict": "drift"
+      },
+      "after": {
+        "score": 0.8285,
+        "verdict": "match"
+      },
+      "align": "stretch"
+    }
+  }
+}

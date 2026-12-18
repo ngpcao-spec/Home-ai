@@ -1,0 +1,242 @@
+[
+  {
+    "variant": "iphone",
+    "status": "OK",
+    "steps": {
+      "accueil": {
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "ouvertureFormulaireDemande": "OK",
+      "disponibilites": {
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "dialogWidth": 390,
+        "dialogClient": 390,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "horairePersonnalise": "OK",
+      "notificationInterne": "OK",
+      "acceptation": "OK",
+      "mission": {
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "dialogWidth": 390,
+        "dialogClient": 390,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "chat": {
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "dialogWidth": 388,
+        "dialogClient": 388,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "textePhotoReseau": "OK",
+      "profil": {
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      }
+    }
+  },
+  {
+    "variant": "ipad-portrait",
+    "status": "OK",
+    "steps": {
+      "accueil": {
+        "width": 834,
+        "height": 1194,
+        "documentWidth": 834,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "disponibilites": {
+        "width": 834,
+        "height": 1194,
+        "documentWidth": 834,
+        "dialogWidth": 558,
+        "dialogClient": 558,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "mission": {
+        "width": 834,
+        "height": 1194,
+        "documentWidth": 834,
+        "dialogWidth": 558,
+        "dialogClient": 558,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "chat": {
+        "width": 834,
+        "height": 1194,
+        "documentWidth": 834,
+        "dialogWidth": 618,
+        "dialogClient": 618,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "profil": {
+        "width": 834,
+        "height": 1194,
+        "documentWidth": 834,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      }
+    }
+  },
+  {
+    "variant": "ipad-paysage",
+    "status": "OK",
+    "steps": {
+      "accueil": {
+        "width": 1194,
+        "height": 834,
+        "documentWidth": 1194,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "disponibilites": {
+        "width": 1194,
+        "height": 834,
+        "documentWidth": 1194,
+        "dialogWidth": 558,
+        "dialogClient": 558,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "mission": {
+        "width": 1194,
+        "height": 834,
+        "documentWidth": 1194,
+        "dialogWidth": 558,
+        "dialogClient": 558,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "chat": {
+        "width": 1194,
+        "height": 834,
+        "documentWidth": 1194,
+        "dialogWidth": 618,
+        "dialogClient": 618,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      },
+      "profil": {
+        "width": 1194,
+        "height": 834,
+        "documentWidth": 1194,
+        "font": "Be Vietnam Pro, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+        "overflow": false
+      }
+    }
+  },
+  {
+    "variant": "android",
+    "status": "OK",
+    "steps": {
+      "accueil": {
+        "width": 412,
+        "height": 892,
+        "documentWidth": 412,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "disponibilites": {
+        "width": 412,
+        "height": 892,
+        "documentWidth": 412,
+        "dialogWidth": 412,
+        "dialogClient": 412,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "mission": {
+        "width": 412,
+        "height": 892,
+        "documentWidth": 412,
+        "dialogWidth": 412,
+        "dialogClient": 412,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "chat": {
+        "width": 412,
+        "height": 892,
+        "documentWidth": 412,
+        "dialogWidth": 410,
+        "dialogClient": 410,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "profil": {
+        "width": 412,
+        "height": 892,
+        "documentWidth": 412,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      }
+    }
+  },
+  {
+    "variant": "ordinateur",
+    "status": "OK",
+    "steps": {
+      "accueil": {
+        "width": 1440,
+        "height": 1000,
+        "documentWidth": 1440,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "disponibilites": {
+        "width": 1440,
+        "height": 1000,
+        "documentWidth": 1440,
+        "dialogWidth": 558,
+        "dialogClient": 558,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "mission": {
+        "width": 1440,
+        "height": 1000,
+        "documentWidth": 1440,
+        "dialogWidth": 558,
+        "dialogClient": 558,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "chat": {
+        "width": 1440,
+        "height": 1000,
+        "documentWidth": 1440,
+        "dialogWidth": 618,
+        "dialogClient": 618,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      },
+      "profil": {
+        "width": 1440,
+        "height": 1000,
+        "documentWidth": 1440,
+        "font": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "overflow": false
+      }
+    }
+  }
+]
