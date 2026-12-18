@@ -1,4 +1,4 @@
-import { isDay, isTime, minutesOf, shiftDays, todayInVietnam } from './calendar.js';
+import { isDay, isTime, minutesOf, shiftDays, todayInVietnam, vietnamInstant } from './calendar.js';
 import { civilSlot, EMPTY_REQUEST_SLOT, newRecruitment, recruitmentAmount, validateRecruitment } from './recruitment.js';
 
 export const templateDay = '2000-01-01';
@@ -38,6 +38,30 @@ export function quickActivities(catalogue, suggestions = {}) {
     }
   }
   return choices;
+}
+
+const standardHourBlocks = [
+  { period: 'morning', start: '07:00', end: '12:00' },
+  { period: 'afternoon', start: '12:00', end: '17:00' },
+  { period: 'evening', start: '17:00', end: '22:00' },
+];
+
+export function standardHoursForDay(day, now = Date.now()) {
+  return standardHourBlocks.map(block => {
+    if (!isDay(day)) return { ...block, state: 'undated', refreshAt: null };
+    const startsAt = vietnamInstant(day, block.start);
+    const endsAt = vietnamInstant(day, block.end);
+    if (endsAt <= now) return { ...block, state: 'past', refreshAt: null };
+    if (startsAt <= now) return { ...block, state: 'started', refreshAt: endsAt };
+    return { ...block, state: 'available', refreshAt: startsAt };
+  });
+}
+
+export function hourAnswerTarget(draft, { template = false, now = Date.now() } = {}) {
+  const at = template ? Date.parse(templateDay) - dayMilliseconds : now;
+  const pending = draft.slots.findIndex(slot =>
+    validateRecruitment({ ...draft, slots: [slot] }, { confirm: true, now: at }).slots);
+  return { index: Math.max(0, pending), now: at };
 }
 
 export function quickHours(draft, suggestions = {}, options = {}) {

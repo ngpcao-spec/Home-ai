@@ -21,6 +21,7 @@ const glyphs = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/>',
+  sunrise: '<path d="M3 19h18M7 16a5 5 0 0 1 10 0M12 4v4m-2-2 2-2 2 2M5 9l2 2m10 0 2-2"/>',
   sunset: '<path d="M3 17h18M5 21h14M7 15a5 5 0 0 1 10 0m-5-12v3M4.9 7l2 2m10.2 0 2-2"/>',
   moon: '<path d="M20.5 15.7A9 9 0 0 1 8.3 3.5 9 9 0 1 0 20.5 15.7Z"/>',
   list: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h.01M8 12h.01M8 16h.01M11 8h5m-5 4h5m-5 4h5"/>',

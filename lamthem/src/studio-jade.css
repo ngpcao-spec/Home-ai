@@ -724,6 +724,14 @@
 .assistant-option-glyph .icon { inline-size: 16px; block-size: 16px; }
 .assistant-option-label { min-inline-size: 0; overflow-wrap: anywhere; white-space: normal; }
 .assistant-option-label small { display: block; margin-block-start: 3px; color: var(--jade-secondary); font-weight: 500; }
+.assistant-standard-hours .assistant-option-label small { font-variant-numeric: tabular-nums; }
+.assistant-standard-hours .assistant-option.button:disabled {
+  opacity: 1;
+  color: var(--jade-secondary);
+  border-color: var(--jade-divider);
+  background: var(--jade-mineral);
+  cursor: default;
+}
 .assistant-options-excerpts .assistant-option-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .assistant-secondary.button { justify-self: stretch; justify-content: center; border-color: var(--jade-divider); box-shadow: none; }
 .assistant-flow [data-suggested-activity] .assistant-option { inline-size: 100%; }

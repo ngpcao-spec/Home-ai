@@ -1,6 +1,7 @@
 import { isDay, shiftDays, todayInVietnam } from '../domain/calendar.js';
 import { EMPTY_REQUEST_SLOT, newRecruitment, recruitmentAmount, recruitmentPayload, validateRecruitment } from '../domain/recruitment.js';
-import { assistantStep, copyRecruitment, datesForPattern, draftFromNeed, mergeRecruitmentSuggestion, needFromDraft, recruitmentPattern, templateDay } from '../domain/recruitment-assistant.js';
+import { assistantStep, copyRecruitment, datesForPattern, draftFromNeed, hourAnswerTarget, mergeRecruitmentSuggestion,
+  needFromDraft, recruitmentPattern, standardHoursForDay, templateDay } from '../domain/recruitment-assistant.js';
 import { currentPosition } from '../services/live-availability.js';
 import { canRecordRecruitmentVoice, recordRecruitmentVoice } from '../services/recruitment-voice.js';
 import { escapeHtml } from '../utils/html.js';
@@ -19,6 +20,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   let editor = null;
   let needs = { items: [] };
   let quickAnswers = {};
+  let hourRefresh;
   const current = value => value === editor && sheet.open && body.querySelector('[data-recruitment-view], [data-mission-resolution]');
   const view = value => body.querySelector('[data-recruitment-view="' + value + '"]');
   const matching = createRecruitmentMatching({
@@ -31,6 +33,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   });
 
   function reset() {
+    clearTimeout(hourRefresh);
     const previous = editor;
     editor = null;
     matching.reset();
@@ -144,12 +147,20 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   }
 
   function renderFlow(value) {
+    clearTimeout(hourRefresh);
     if (value.step === 'summary') {
       showSheet(assistantTitle, renderAssistantSummary(value), 'recruitment-assistant');
     } else {
       showSheet(assistantTitle, renderAssistant(value), 'recruitment-assistant');
     }
     body.querySelector('[data-assistant-question]')?.focus({ preventScroll: true });
+    const hourCards = view('assistant')?.querySelector('[data-hour-refresh]');
+    if (hourCards) {
+      const remaining = Number(hourCards.dataset.hourRefresh) - Date.now();
+      hourRefresh = setTimeout(() => {
+        if (current(value) && hourCards.isConnected && !value.busy) renderFlow(value);
+      }, Math.min(2_147_483_647, Math.max(0, remaining)));
+    }
   }
 
   function setStep(value, step, remember = false) {
@@ -629,6 +640,38 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     }
   }
 
+  function selectQuickHours(value, button, form) {
+    const { draft, templateOnly } = value;
+    const index = Number(button.dataset.hourIndex);
+    const slot = draft.slots[index];
+    if (!slot) return;
+    const [start, end] = button.dataset.value.split('/');
+    const { now } = hourAnswerTarget(draft, { template: templateOnly });
+    if (button.dataset.field === 'standard-hours') {
+      const stillAvailable = standardHoursForDay(slot.day, now).some(item =>
+        item.start === start && item.end === end && item.state === 'available');
+      if (!stillAvailable) {
+        renderFlow(value);
+        return;
+      }
+    }
+
+    const chosen = { ...slot, start, end };
+    const slotError = validateRecruitment({ ...draft, slots: [chosen] }, { confirm: true, now }).slots;
+    if (slotError) return errorMessage(slotError, form);
+    const slots = draft.slots.map((item, i) => i === index ? chosen : item);
+    const error = validateRecruitment({ ...draft, slots }, { now }).slots;
+    if (error) return errorMessage(error, form);
+
+    draft.slots = slots;
+    draft.duration_hint_minutes = null;
+    if (validateRecruitment(draft, { confirm: true, now }).slots) {
+      renderFlow(value);
+      return;
+    }
+    acceptAnswer(value, form, false);
+  }
+
   function selectQuickAnswer(value, button) {
     const form = view('assistant');
     const { field: name, value: selected } = button.dataset;
@@ -656,11 +699,9 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       case 'rate':
         [draft.pay_type, draft.pay_vnd_per_person] = selected.split('/');
         break;
-      case 'hours': {
-        const [start, end] = selected.split('/');
-        draft.slots = [{ ...draft.slots[0], start, end }];
-        break;
-      }
+      case 'standard-hours':
+      case 'hours':
+        return selectQuickHours(value, button, form);
       case 'location': {
         const location = value.metadata.locations[Number(selected)];
         if (!location) return;
@@ -839,6 +880,9 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && editor && current(editor) && view('review') && editor.draft.state === 'confirmed') void refreshProgress(editor);
+    const hourCards = view('assistant')?.querySelector('[data-hour-refresh]');
+    if (!document.hidden && hourCards && editor && current(editor) && !editor.busy
+        && Number(hourCards.dataset.hourRefresh) <= Date.now()) renderFlow(editor);
   });
   return { open, openNeeds, openNeed, loadNeeds, needs: () => needs.items, reset,
     clearNeeds() {

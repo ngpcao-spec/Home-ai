@@ -1,7 +1,7 @@
 import { icon } from '../components/icons.js';
 import { jadeThumbnail } from '../components/jade-illustrations.js';
-import { longDate, shiftDays, todayInVietnam } from '../domain/calendar.js';
-import { activitySuggestions, quickActivities, quickHours, templateDay } from '../domain/recruitment-assistant.js';
+import { isDay, longDate, shiftDays, todayInVietnam } from '../domain/calendar.js';
+import { activitySuggestions, hourAnswerTarget, quickActivities, quickHours, standardHoursForDay, templateDay } from '../domain/recruitment-assistant.js';
 import { recruitmentAmount, recruitmentVnd } from '../domain/recruitment.js';
 import { RADIUS_OPTIONS } from '../services/profile-repository.js';
 import { escapeHtml as html } from '../utils/html.js';
@@ -46,10 +46,10 @@ const activitySources = { habit: 'Bạn thường tuyển', popular: 'Được t
 const hourSources = { habit: 'Giờ bạn đã dùng', popular: 'Giờ thường được chọn' };
 const glyphFor = item => activityIcons[item.code] ?? categoryIcons[item.category] ?? 'briefcase';
 
-function quickChoice(field, value, label, glyph, caption = '') {
+function quickChoice(field, value, label, glyph, caption = '', attributes = '') {
   return control('assistant-pick', '<span class="assistant-option-glyph">' + icon(glyph) + '</span>'
     + '<span class="assistant-option-label">' + safe(label) + (caption ? '<small>' + safe(caption) + '</small>' : '') + '</span>',
-  'data-field="' + field + '" data-value="' + safe(value) + '"', 'outline assistant-option');
+  'data-field="' + field + '" data-value="' + safe(value) + '" ' + attributes, 'outline assistant-option');
 }
 
 const quickGrid = (choices, label, extra = '') => '<div class="assistant-options ' + extra + '" role="group" aria-label="' + label + '">'
@@ -131,14 +131,42 @@ function hourFields(value, today) {
     + control('assistant-add-slot', icon('plus') + ' Thêm khung giờ');
 }
 
+const hourPeriods = {
+  morning: ['Buổi sáng', 'sunrise'],
+  afternoon: ['Buổi chiều', 'sun'],
+  evening: ['Buổi tối', 'moon'],
+};
+const hourStatus = { undated: 'Cần chọn ngày', started: 'Đã bắt đầu', past: 'Đã qua' };
+
 function hourAnswer(value, today) {
-  const now = value.templateOnly ? Date.parse(templateDay) - 86_400_000 : Date.now();
-  const choices = quickHours(value.draft, value.suggestions, { editing: value.editing, now });
-  if (value.detail || !choices.length) return answer(hourFields(value, today) + (choices.length ? quickBack() : ''), true);
-  const glyph = time => Number(time.slice(0, 2)) < 12 ? 'sun' : Number(time.slice(0, 2)) < 18 ? 'sunset' : 'moon';
-  const day = value.templateOnly ? '' : '<p class="assistant-option-heading">' + safe(longDate(value.draft.slots[0].day)) + '</p>';
-  return answer(day + quickGrid(choices.map(({ start, end, source }) =>
-    quickChoice('hours', start + '/' + end, start + ' – ' + end, glyph(start), hourSources[source])), 'Chọn khung giờ')
+  const { draft, templateOnly } = value;
+  const { index, now } = hourAnswerTarget(draft, { template: templateOnly });
+  const slot = draft.slots[index] ?? {};
+  const indexAttribute = 'data-hour-index="' + index + '"';
+  const dateLabel = isDay(slot.day) ? slotDay(slot.day, templateOnly) : 'Chưa chọn ngày';
+  const heading = (draft.slots.length > 1 ? 'Khung giờ ' + (index + 1) + ' · ' : '') + dateLabel;
+  if (value.detail) {
+    const history = quickHours({ ...draft, slots: [slot] }, value.suggestions, { editing: true, now });
+    const glyph = time => time < '12:00' ? 'sunrise' : time < '17:00' ? 'sun' : 'moon';
+    const related = history.length ? '<p class="assistant-option-heading">' + safe(heading) + '</p>'
+      + quickGrid(history.map(({ start, end, source }) => quickChoice('hours', start + '/' + end, start + ' – ' + end,
+        glyph(start), hourSources[source], indexAttribute)), 'Gợi ý giờ làm') : '';
+    return answer(related + hourFields(value, today) + quickBack(), true);
+  }
+
+  const options = standardHoursForDay(slot.day, now);
+  const refreshAt = templateOnly ? Infinity : Math.min(...options.map(item => item.refreshAt ?? Infinity));
+  const cards = options.map(({ period, start, end, state }) => {
+    const [label, glyph] = hourPeriods[period];
+    const status = hourStatus[state];
+    return quickChoice('standard-hours', start + '/' + end, label, glyph, start + ' – ' + end + (status ? ' · ' + status : ''),
+      indexAttribute + (status ? ' disabled' : ''));
+  });
+  const entered = slot.start || slot.end ? '<p class="assistant-note">Giờ đã nhập <strong>'
+    + safe(slot.start || '…') + ' – ' + safe(slot.end || '…') + '</strong></p>' : '';
+  return answer('<p class="assistant-option-heading">' + safe(heading) + '</p>' + entered
+    + '<div class="assistant-options assistant-options-stack assistant-standard-hours" role="group" aria-label="Khung giờ tiêu chuẩn"'
+    + (Number.isFinite(refreshAt) ? ' data-hour-refresh="' + refreshAt + '"' : '') + '>' + cards.join('') + '</div>'
     + detailsButton('Chọn giờ khác hoặc thêm ngày', 'clock'));
 }
 

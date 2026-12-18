@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activitySuggestions, assistantStep, copyRecruitment, datesForPattern, draftFromNeed,
-  mergeRecruitmentSuggestion, needFromDraft, quickActivities, quickHours } from '../lamthem/src/domain/recruitment-assistant.js';
+  hourAnswerTarget, mergeRecruitmentSuggestion, needFromDraft, quickActivities, quickHours, standardHoursForDay } from '../lamthem/src/domain/recruitment-assistant.js';
 import { newRecruitment, recruitmentTotals, validateRecruitment } from '../lamthem/src/domain/recruitment.js';
 import { renderAssistant } from '../lamthem/src/screens/recruitment-assistant.js';
 import { createSavedNeedsRepository } from '../lamthem/src/services/saved-needs-repository.js';
@@ -100,7 +100,7 @@ test('saved needs use a dedicated repository and reject responses from another a
 test('saving a draft keeps the current answer visible and reserves the spinner for analysis', () => {
   const draft = parseAt('Tôi cần 2 bạn phục vụ tối nay.');
   draft.slots[0].start = '18:00';
-  const value = { step: 'hours', draft, metadata, busy: true, analysis: null, notice: 'Đã lưu bản nháp.', back: [] };
+  const value = { step: 'hours', draft, metadata, detail: true, busy: true, analysis: null, notice: 'Đã lưu bản nháp.', back: [] };
   assert.match(renderAssistant(value, day), /name="start-0" value="18:00"/);
   assert.match(renderAssistant(value, day), /Đã lưu bản nháp\./);
   assert.doesNotMatch(renderAssistant(value, day), /Đang đọc mô tả/);
@@ -157,4 +157,65 @@ test('payment choices use prior rates and keep a known payment unit when asking 
   assert.match(manual, /Số tiền mỗi giờ/);
   assert.match(manual, /Đổi cách tính/);
   assert.match(manual, /name="pay_type" value="hourly"/);
+});
+
+test('the three standard hours always cover five paid hours at either pay mode', () => {
+  const choices = standardHoursForDay('2026-12-19', now);
+  assert.deepEqual(choices.map(({ period, start, end, state }) => [period, start, end, state]), [
+    ['morning', '07:00', '12:00', 'available'],
+    ['afternoon', '12:00', '17:00', 'available'],
+    ['evening', '17:00', '22:00', 'available'],
+  ]);
+  for (const { start, end } of choices) {
+    const slots = [{ day: '2026-12-19', start, end }];
+    const draft = { ...newRecruitment(), headcount: '2', pay_type: 'hourly', pay_vnd_per_person: '35000', slots };
+    assert.deepEqual(recruitmentTotals(draft),
+      { minutes: 300, perPerson: 175000n, total: 350000n, hourlyEquivalent: 35000n });
+    const fixed = recruitmentTotals({ ...draft, pay_type: 'fixed', pay_vnd_per_person: '140000' });
+    assert.equal(fixed.total, 280000n);
+  }
+});
+
+test('standard hours disable immediately at their Vietnamese start time, then show as past', () => {
+  const states = time => standardHoursForDay(day, Date.parse(day + 'T' + time + '+07:00')).map(item => item.state);
+  assert.deepEqual(states('06:59:59'), ['available', 'available', 'available']);
+  assert.deepEqual(states('07:00:00'), ['started', 'available', 'available']);
+  assert.deepEqual(states('12:00:00'), ['past', 'started', 'available']);
+  assert.deepEqual(states('17:00:00'), ['past', 'past', 'started']);
+  assert.deepEqual(states('22:00:00'), ['past', 'past', 'past']);
+  assert.equal(standardHoursForDay(day, now)[0].refreshAt, Date.parse(day + 'T12:00:00+07:00'));
+});
+
+test('the hour step always shows the fixed cards and moves history under custom hours', () => {
+  const draft = { ...newRecruitment(), activity_code: 'restaurant_service',
+    slots: [{ day: '2099-12-19', start: '', end: '' }] };
+  const value = { step: 'hours', draft, metadata, back: [], suggestions:
+    { usual_hours: { restaurant_service: [{ start: '18:30', end: '21:00' }] } } };
+  const plain = renderAssistant({ ...value, suggestions: {} }, day);
+  assert.equal(renderAssistant(value, day), plain);
+  for (const label of ['Buổi sáng', 'Buổi chiều', 'Buổi tối', 'Chọn giờ khác hoặc thêm ngày']) assert.ok(plain.includes(label));
+  assert.equal((plain.match(/data-field="standard-hours"/g) ?? []).length, 3);
+  assert.doesNotMatch(plain, /name="start-0"|type="submit"/);
+  const custom = renderAssistant({ ...value, detail: true }, day);
+  assert.match(custom, /18:30 – 21:00/);
+  assert.match(custom, /name="start-0"/);
+  assert.match(custom, /Thêm khung giờ/);
+});
+
+test('quick selection targets the incomplete slot and accepts relative template dates', () => {
+  const draft = { ...newRecruitment(), slots: [
+    { day: '2026-12-19', start: '18:15', end: '22:15' },
+    { day: '2026-12-21', start: '', end: '' },
+  ] };
+  const target = hourAnswerTarget(draft, { now });
+  assert.equal(target.index, 1);
+  assert.equal(draft.slots[target.index].day, '2026-12-21');
+  const editor = { step: 'hours', draft, metadata, back: [] };
+  assert.match(renderAssistant(editor, day), /Khung giờ 2/);
+  assert.equal((renderAssistant(editor, day).match(/data-hour-index="1"/g) ?? []).length, 3);
+
+  const template = draftFromNeed({ ...needFromDraft(parseAt(complete, { ...model, pay_type: 'hourly', pay_vnd_per_person: 35000 }),
+    5000, null) }, { edit: true });
+  const relative = hourAnswerTarget(template, { template: true, now });
+  assert.ok(standardHoursForDay(template.slots[relative.index].day, relative.now).every(block => block.state === 'available'));
 });
