@@ -1,9 +1,13 @@
 const glyphs = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/>',
+  homeFilled: '<path fill="currentColor" stroke="none" d="M3 10a2 2 0 0 1 .8-1.6l7-5.4a2 2 0 0 1 2.4 0l7 5.4A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-4v-5a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v5H5a2 2 0 0 1-2-2z"/>',
   briefcase: '<rect x="3" y="7" width="18" height="14" rx="2.6"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m-13 5a15 15 0 0 0 18 0"/>',
+  briefcaseFilled: '<path d="M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><rect fill="currentColor" stroke="none" x="2.5" y="7" width="19" height="14" rx="3"/><path stroke="var(--jade-surface)" d="M8 13h8"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18"/>',
   person: '<circle cx="12" cy="7" r="4"/><path d="M3.5 21a8.5 7 0 0 1 17 0z"/>',
+  personFilled: '<circle fill="currentColor" stroke="none" cx="12" cy="7" r="4.4"/><path fill="currentColor" stroke="none" d="M3.2 20a8.8 7 0 0 1 17.6 0c0 .6-.4 1-1 1H4.2c-.6 0-1-.4-1-1Z"/>',
   chat: '<path d="M21 11.5a8.5 8.5 0 0 1-8.7 8.5 10 10 0 0 1-3.8-.7L3 21l1.7-4.8A8.1 8.1 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/>',
+  chatFilled: '<path fill="currentColor" stroke="none" d="M21.5 11.5a9 9 0 0 1-9.2 9 10 10 0 0 1-3.8-.7l-4.7 1.4a.8.8 0 0 1-1-1l1.4-4A8.5 8.5 0 0 1 2.5 11.5 9 9 0 0 1 12 2.5a9 9 0 0 1 9.5 9Z"/><path stroke="var(--jade-surface)" d="M8 10h8m-8 4h5"/>',
   photo: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 4.5-4.5 3.5 3.5 4-4 6 6"/>',
   send: '<path d="m21 3-7 18-4-7-7-4 18-7ZM10 14l5-5"/>',
   bell: '<path d="M18.6 8.8c0-3.8-2.5-6.3-6.6-6.3S5.4 5 5.4 8.8c0 5.3-2.1 6.5-2.5 8.4h18.2c-.4-1.9-2.5-3.1-2.5-8.4zM9 18a3 3 0 0 0 6 0"/>',

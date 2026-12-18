@@ -23,9 +23,9 @@ Les échelles d’espacement partent de 4 px, avec des arrondis de 11, 16 et 24 
 
 ## Composition
 
-- **Trang chủ.** Logo et ville issue du profil dans l’en-tête. Un visuel de calendrier jade encadre le titre HTML « Việc làm theo lịch của bạn ». Les accès **Tìm việc**, **Tìm người** et **Lịch rảnh của bạn** mènent aux parcours existants. La carte des prochaines missions est alimentée par les réservations du compte.
-- **Disponibilités.** Le planning journalier et hebdomadaire reste disponible depuis l’accueil et le profil. L’éditeur regroupe des raccourcis sous **Sáng**, **Chiều** et **Tối**. La saisie libre, la gestion des chevauchements, les exceptions et le passage de minuit restent pris en charge.
-- **Công việc.** Le détail hiérarchise le titre, le statut, la rémunération, le lieu et les horaires. Les renseignements complets et les actions dépendent des données et droits déjà disponibles. Les images de catégorie sont identifiées comme illustrations dans le détail.
+- **Trang chủ.** Logo et ville issue du profil dans l’en-tête. Un visuel de calendrier jade encadre le titre HTML « Việc làm theo lịch của bạn ». La plaque du calendrier affiche l’horaire si le profil dispose d’une seule plage libre aujourd’hui. Les accès **Tìm việc**, **Tìm người** et **Lịch rảnh của bạn** mènent aux parcours existants. Les données de mission viennent des réservations du compte.
+- **Disponibilités.** Le planning journalier et hebdomadaire reste disponible depuis l’accueil et le profil. L’éditeur regroupe des raccourcis sous **Sáng**, **Chiều** et **Tối**. Le récapitulatif ouvre la saisie libre sous **Giờ tùy chỉnh**. Les exceptions et le passage de minuit restent pris en charge.
+- **Công việc.** Le détail présente l’illustration de bord à bord sur téléphone, suivie du titre, du statut, du tarif, du lieu et des horaires. Pour les missions acceptées avec consignes, le contact suit les consignes et précède les conditions complètes. Une invitation ouverte présente les conditions avant la réponse. Les photos illustratives sont légendées.
 - **Tin nhắn.** Les discussions avec messages non lus et les missions reçues donnent accès à la conversation correspondante. Le demandeur retrouve ses autres conversations depuis ses demandes publiées. Texte, photos et état de connexion suivent la présentation Studio Jade.
 - **Cá nhân.** Profil, notes, revenus, activités, disponibilités et notifications utilisent les mêmes composants et repères. L’administration garde son entrée distincte et adopte les mêmes couleurs et la même police.
 
@@ -35,7 +35,7 @@ Sur téléphone, ces blocs s’empilent. À partir de 680 px, l’accueil utilis
 
 Le logo SVG original associe deux éléments inspirés de la lettre L. Les icônes locales à 180, 192 et 512 px en dérivent. Le favicon réutilise le logo vectoriel.
 
-Le calendrier, les 13 natures mortes de catégories et la photographie illustrative du café ont été générés pour cette direction graphique. La scène de café représente un lieu fictif. L’équipe de production et les établissements réels ne sont pas représentés par ces fichiers. Chaque asset est statique dans `lamthem/assets/studio-jade/`. Le bandeau existe en 820 et 1 330 px. Les miniatures de catégorie sont différées. [Illustrations](../../../lamthem/assets/studio-jade/) · [Logo](../../../lamthem/icons/studio-jade-mark.svg)
+Le calendrier, les 13 natures mortes de catégories et les scènes illustratives du café ont été générés pour cette direction graphique. Les scènes de café représentent des lieux et des personnes fictifs. Chaque asset est statique dans `lamthem/assets/studio-jade/`. Le bandeau mobile existe en 780 px, la version large en 1 330 px et la version de connexion en 820 px. Les miniatures de catégorie et la vignette de disponibilité immédiate sont différées. [Illustrations](../../../lamthem/assets/studio-jade/) · [Logo](../../../lamthem/icons/studio-jade-mark.svg)
 
 Les catégories sont associées par leurs codes existants. Une correspondance d’illustration à partir d’un intitulé connu sert uniquement à choisir le visuel lorsque le serveur ne fournit pas de code. Une icône fonctionnelle reste disponible pour les autres activités.
 

@@ -62,7 +62,7 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
     clearTimeout(expiry);
     state.value = result.invitation;
     state.uncertain = Boolean(options.uncertain);
-    showSheet(state.value.state === 'accepted' || state.value.mission ? 'Công việc đã nhận' : detailTitle,
+    showSheet(state.value.activity || detailTitle,
       invitationDetail(state.value, { confirmCancel: state.confirmCancel, ...options,
         estimating: state.estimating, estimateConsent: state.estimateConsent }));
     if (state.value.state === 'open' && !state.uncertain && !state.busy) {

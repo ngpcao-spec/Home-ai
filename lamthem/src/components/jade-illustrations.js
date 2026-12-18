@@ -21,16 +21,21 @@ export function jadeCategory(category, label = '') {
   return categories.has(category) ? category : examples.find(([, pattern]) => pattern.test(label))?.[0];
 }
 
+function cafeWork(category, label) {
+  return category === 'food' && /cà phê|pha chế/iu.test(label);
+}
+
 export function jadeThumbnail(category, label) {
   const id = jadeCategory(category, label);
-  return id ? '<img class="jade-thumbnail" src="./assets/studio-jade/' + id
+  const file = cafeWork(id, label) ? 'cafe-card' : id;
+  return file ? '<img class="jade-thumbnail" src="./assets/studio-jade/' + file
     + '.webp" loading="lazy" decoding="async" alt="" width="72" height="72">' : '';
 }
 
 export function jadeMissionCover(category, label) {
   const id = jadeCategory(category, label);
   if (!id) return '';
-  const file = id === 'food' ? 'cafe-cover' : id;
-  return '<figure class="jade-mission-cover"><img src="./assets/studio-jade/' + file
-    + '.webp" alt="" decoding="async" width="760" height="390"><figcaption>Hình minh họa</figcaption></figure>';
+  const file = cafeWork(id, label) ? 'mission-cafe' : id === 'food' ? 'cafe-cover' : id;
+  return '<figure class="jade-mission-cover"><figcaption>Hình minh họa</figcaption><img src="./assets/studio-jade/' + file
+    + '.webp" alt="" width="820" height="500"></figure>';
 }

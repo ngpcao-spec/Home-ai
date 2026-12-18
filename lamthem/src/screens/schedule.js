@@ -21,7 +21,8 @@ function slotChoices() {
       <span><strong>${label}</strong><small>${start} – ${end}</small></span>
     </div>
     <div class="jade-slot-options">${ranges.map(([from, to]) =>
-      `<button type="button" class="jade-slot-preset" data-start="${from}" data-end="${to}" aria-pressed="false">${from} – ${to}</button>`).join('')}</div>
+      `<button type="button" class="jade-slot-preset" data-start="${from}" data-end="${to}" aria-pressed="false">
+        ${icon('check')}<span>${from} – ${to}</span></button>`).join('')}</div>
   </fieldset>`).join('');
 }
 
@@ -66,12 +67,16 @@ export function editDay({showSheet, body, key, schedule, save, reload}) {
     ${dated ? '' : '<section class="jade-weekly"><h3>Chọn ngày trong tuần</h3>' + weekdays(index) + '</section>'}
     <section class="jade-schedule-options"><h3>Chọn khung giờ rảnh${dated ? '' : ' (' + weekdayLabels[index] + ')'}</h3>${slotChoices()}</section>
     <details class="jade-custom-slots" ${custom ? 'open' : ''}>
-      <summary>Giờ tùy chỉnh</summary>
-    <p>${dated ? 'Chỉ thay đổi ngày này. Lịch các tuần khác vẫn giữ nguyên.' : 'Lặp lại mỗi tuần, trừ những ngày có lịch riêng.'} Giờ Việt Nam. Chọn 00:00 ở ô Đến để kết thúc lúc nửa đêm.</p>
-    <div class="lt-rows"></div>
-    <button class="button outline" type="button" name="add">${icon('plus')} Thêm khung giờ</button>
+      <summary class="jade-slot-summary">
+        ${icon('calendar')}<span><span>Khung giờ đã chọn</span><strong data-slot-summary aria-live="polite"></strong></span>
+        <span class="jade-slot-edit">Giờ tùy chỉnh ${icon('chevronDown')}</span>
+      </summary>
+      <div class="jade-custom-fields">
+        <p>${dated ? 'Chỉ thay đổi ngày này. Lịch các tuần khác vẫn giữ nguyên.' : 'Lặp lại mỗi tuần, trừ những ngày có lịch riêng.'} Giờ Việt Nam. Chọn 00:00 ở ô Đến để kết thúc lúc nửa đêm.</p>
+        <div class="lt-rows"></div>
+        <button class="button outline" type="button" name="add">${icon('plus')} Thêm khung giờ</button>
+      </div>
     </details>
-    <div class="jade-slot-summary">${icon('calendar')}<div><span>Khung giờ đã chọn</span><strong data-slot-summary aria-live="polite"></strong></div></div>
     <p role="alert" class="form-error"></p>
     <button class="button primary" type="submit">Lưu lịch</button>
     ${dated ? '<button type="button" class="text-button" name="block">Bận cả ngày</button>' : ''}

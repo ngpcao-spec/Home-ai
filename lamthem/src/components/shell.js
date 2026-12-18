@@ -25,7 +25,7 @@ export function tabFromHash(hash) {
 export function renderNavigation(element) {
   element.innerHTML = `<div class="nav-inner">
     ${NAV_TABS.map(({ id, label, glyph }) => `<a href="#/${id}" data-screen="${id}">
-      <span class="nav-icon">${icon(glyph)}${id === 'messages' ? '<small class="jade-nav-unread" hidden aria-hidden="true"></small>' : ''}</span><span>${label}</span>
+      <span class="nav-icon">${icon(glyph)}<span class="jade-nav-active">${icon(glyph + 'Filled')}</span>${id === 'messages' ? '<small class="jade-nav-unread" hidden aria-hidden="true"></small>' : ''}</span><span>${label}</span>
     </a>`).join('')}
   </div>`;
 }

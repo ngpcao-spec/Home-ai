@@ -7,7 +7,7 @@ import { notificationLink, notificationRoute } from './domain/notification-links
 import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
 import { createChat } from './screens/chat.js';
-import { renderHome, renderReadyCard, renderScheduleShortcut, renderUpcoming } from './screens/home.js';
+import { renderHeroHours, renderHome, renderReadyCard, renderScheduleShortcut, renderUpcoming } from './screens/home.js';
 import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
@@ -198,8 +198,11 @@ async function loadSchedule(background = false) {
   }
   if (screen === 'calendar') renderAccount();
   else if (screen === 'home') {
+    const data = { ...schedule, today: todayInVietnam() };
     const shortcut = main.querySelector('.jade-schedule-link');
-    if (shortcut) shortcut.outerHTML = renderScheduleShortcut({ ...schedule, today: todayInVietnam() });
+    const hours = main.querySelector('.jade-hero-hours');
+    if (shortcut) shortcut.outerHTML = renderScheduleShortcut(data);
+    if (hours) hours.outerHTML = renderHeroHours(data);
   }
 }
 
@@ -561,7 +564,7 @@ function showSheet(title, body, surface) {
   if (!usesScreenNavigation && navigation.parentElement === sheet) sheet.before(navigation);
   sheetBody.scrollTop = 0;
   if (!sheet.open) sheet.showModal();
-  closeButton.focus({ preventScroll: true });
+  (usesScreenNavigation ? sheetTitle : closeButton).focus({ preventScroll: true });
 }
 
 function announce(message) {

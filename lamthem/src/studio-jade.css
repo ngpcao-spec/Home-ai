@@ -5,9 +5,9 @@
 
 .brand {
   gap: var(--jade-2);
-  font-size: clamp(21px, 5.6vw, 28px);
+  font-size: clamp(21px, 6.1vw, 28px);
   font-weight: 800;
-  letter-spacing: -.055em;
+  letter-spacing: -.04em;
   white-space: nowrap;
 }
 
@@ -72,7 +72,10 @@
 }
 .nav-inner [aria-current] { color: var(--jade-dark); font-weight: 800; }
 .nav-icon { position: relative; inline-size: 52px; border-radius: var(--jade-radius-small); }
-[aria-current] .nav-icon { background: var(--jade-pale); }
+.jade-nav-active,
+[aria-current] .nav-icon > .icon { display: none; }
+[aria-current] .nav-icon { background: transparent; color: var(--jade); }
+[aria-current] .jade-nav-active { display: block; }
 .jade-nav-unread {
   position: absolute;
   inset: 2px 11px auto auto;
@@ -127,8 +130,21 @@
   font-size: clamp(23px, 6.05vw, 34px);
   font-weight: 800;
   line-height: 1.13;
-  letter-spacing: -.06em;
+  letter-spacing: -.04em;
   text-wrap: balance;
+}
+.jade-hero-hours {
+  position: absolute;
+  inset-block-start: 67%;
+  inset-inline: 61% 11%;
+  color: var(--jade-white);
+  font-size: clamp(10px, 3.35vw, 16px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px var(--jade-dark), 0 0 2px var(--jade-dark);
+  transform: rotate(-4deg);
 }
 
 .jade-home-actions {
@@ -182,6 +198,7 @@
 .upcoming h2 { margin: var(--jade-2) 0 var(--jade-3); font-size: clamp(21px, 5.6vw, 26px); }
 .jade-home .ready-card { min-block-size: 70px; }
 .jade-home .ready-card h2 { font-size: 17px; }
+.jade-ready-art { display: none; }
 .jade-home .upcoming .account-empty { box-shadow: none; }
 .jade-upcoming-job {
   border-color: var(--line);
@@ -197,8 +214,10 @@
   background: var(--jade-pale);
   color: var(--jade-dark);
 }
-.jade-upcoming-job .compact-copy { overflow-wrap: anywhere; }
-.jade-upcoming-job .price { font-size: 15px; }
+.jade-upcoming-job .compact-copy { gap: 3px; overflow-wrap: anywhere; }
+.jade-upcoming-job .meta { color: var(--ink); font-size: 13px; line-height: 1.3; }
+.jade-upcoming-job .meta .icon { inline-size: 15px; block-size: 15px; }
+.jade-upcoming-job .price { color: var(--jade-dark); font-size: 15px; }
 .jade-upcoming-next { color: var(--jade-dark); font-size: 13px; font-weight: 600; }
 .jade-recruitment-entry {
   border: 1px solid var(--line);
@@ -244,22 +263,22 @@
   text-align: center;
 }
 .jade-screen-dialog .sheet-heading h2 { grid-area: 1 / 2; }
+.jade-screen-dialog .sheet-heading h2:focus { outline: none; }
 .jade-screen-dialog .sheet-heading button { grid-area: 1 / 1; }
 
 .jade-weekly,
-.jade-schedule-options,
-.jade-custom-slots {
+.jade-schedule-options {
   display: grid;
   min-inline-size: 0;
   gap: var(--jade-2);
   padding: var(--jade-3);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--jade-white);
+  background: var(--jade-surface);
 }
 
 .jade-weekly h3,
-.jade-schedule-options h3 { font-size: 16px; }
+.jade-schedule-options h3 { font-size: 17px; font-weight: 800; }
 .jade-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -281,8 +300,8 @@
 
 :is(.jade-weekdays button, .jade-slot-preset):active { transform: scale(.964); }
 :is(.jade-weekdays button, .jade-slot-preset)[aria-pressed="true"] {
-  border-color: var(--jade-dark);
-  background: var(--jade-dark);
+  border-color: var(--jade);
+  background: var(--jade);
   color: var(--jade-white);
 }
 .jade-weekdays button[aria-pressed="true"] { font-weight: 800; }
@@ -296,48 +315,63 @@
   padding: var(--jade-2);
   border: 0;
   border-radius: var(--jade-radius-small);
-  background: var(--jade-mineral);
+  background: color-mix(in srgb, var(--jade-pale) 48%, var(--jade-surface));
 }
 
 .jade-slot-heading { display: flex; align-items: center; gap: var(--jade-2); }
 .jade-slot-heading .icon { color: var(--jade-dark); }
 .jade-slot-heading span { display: grid; }
-.jade-slot-heading strong { font-size: 15px; }
-.jade-slot-heading small { color: var(--muted); font-size: 11px; }
+.jade-slot-heading strong { font-size: 16px; font-weight: 800; }
+.jade-slot-heading small { color: var(--jade-dark); font-size: 12px; }
 
 .jade-slot-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--jade-1); }
 .jade-slot-preset {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--jade-1);
   border-color: var(--line);
   background: var(--jade-surface);
   font-size: clamp(10px, 3vw, 13px);
   font-variant-numeric: tabular-nums;
 }
 
-.jade-custom-slots:not([open]) { padding-block: 0; }
-.jade-custom-slots > summary {
-  min-block-size: var(--jade-touch);
-  padding-block: 11px;
-  color: var(--jade-dark);
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
+.jade-slot-preset .icon { display: none; inline-size: 13px; block-size: 13px; }
+.jade-slot-preset[aria-pressed="true"] .icon { display: block; }
+
+.jade-custom-slots {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--jade-surface);
+  min-inline-size: 0;
 }
-.jade-custom-slots[open] > summary { margin-block-end: var(--jade-2); }
-.jade-custom-slots .button:not(:first-child) { margin-block-start: var(--jade-2); }
+.jade-custom-fields {
+  display: grid;
+  gap: var(--jade-3);
+  padding: var(--jade-3);
+  border-block-start: 1px solid var(--line);
+  color: var(--jade-dark);
+  font-size: 14px;
+}
 .jade-custom-slots .lt-range input { border-color: var(--jade-outline); color: var(--jade-ink); }
 .jade-slot-summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--jade-3);
-  min-block-size: 58px;
+  gap: var(--jade-2);
+  min-block-size: 60px;
   padding: var(--jade-2) var(--jade-3);
-  border-radius: var(--radius);
-  background: var(--jade-pale);
+  border-radius: inherit;
   color: var(--jade-dark);
+  cursor: pointer;
+  list-style: none;
 }
-.jade-slot-summary div { display: grid; gap: 2px; }
-.jade-slot-summary span { font-size: 12px; }
-.jade-slot-summary strong { color: var(--ink); overflow-wrap: anywhere; }
+.jade-slot-summary::-webkit-details-marker { display: none; }
+.jade-slot-summary > span:nth-child(2) { display: grid; gap: 2px; font-size: 12px; font-weight: 600; }
+.jade-slot-summary strong { color: var(--ink); overflow-wrap: anywhere; font-size: 17px; }
+.jade-slot-edit { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; }
+.jade-slot-edit .icon { inline-size: 15px; block-size: 15px; }
+.jade-custom-slots[open] .jade-slot-edit .icon { transform: rotate(180deg); }
 
 .jade-thumbnail { inline-size: 100%; block-size: 100%; border-radius: inherit; object-fit: cover; }
 .jade-category-heading { display: flex; align-items: center; gap: var(--jade-2); }
@@ -346,38 +380,56 @@
 .invitation-card:has(.jade-thumbnail) .invitation-card-heading { align-items: center; }
 
 .jade-mission { min-inline-size: 0; gap: var(--jade-3); }
-.jade-mission-cover {
-  position: relative;
-  overflow: hidden;
-  margin: 0;
-  border-radius: var(--radius);
-  background: var(--mint);
-}
+.jade-mission-cover { margin: 0; }
 .jade-mission-cover img {
+  display: block;
   inline-size: 100%;
   block-size: auto;
-  aspect-ratio: 1.78;
+  aspect-ratio: 1.7;
+  border-radius: var(--radius);
+  background: var(--mint);
   object-fit: cover;
 }
 .jade-mission-cover figcaption {
-  position: absolute;
-  inset: auto var(--jade-2) var(--jade-2) auto;
-  padding: var(--jade-1) var(--jade-2);
-  border-radius: 7px;
-  background: var(--jade-surface);
-  color: var(--jade-dark);
-  font-size: 11px;
+  display: grid;
+  place-content: center;
+  min-block-size: 26px;
+  padding-block-end: var(--jade-1);
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 600;
 }
-.jade-mission-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--jade-1) var(--jade-2); }
+.jade-mission-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jade-1) var(--jade-3);
+}
 .jade-mission-heading h3 {
   flex: 1 0 100%;
-  font-size: clamp(25px, 6.8vw, 33px);
+  font-size: clamp(24px, 7.3vw, 33px);
   font-weight: 800;
   overflow-wrap: anywhere;
 }
 .jade-mission-heading p { color: var(--muted); font-size: 13px; }
-.jade-mission .invitation-status[data-state="accepted"] { color: var(--jade-success); }
+.jade-mission-confirmed {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--jade-success);
+  font-size: 14px;
+  font-weight: 800;
+}
+.jade-mission-confirmed > span {
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: var(--jade-success);
+  color: var(--jade-white);
+}
+.jade-mission-confirmed .icon { inline-size: 13px; block-size: 13px; stroke-width: 2.2; }
 .jade-mission .invitation-status[data-state="open"] { color: var(--jade-warning); }
 .jade-mission-meta {
   display: flex;
@@ -385,26 +437,40 @@
   align-items: center;
   gap: var(--jade-2) var(--jade-3);
   font-size: 13px;
+  font-weight: 600;
 }
-.jade-mission-meta > * { display: inline-flex; align-items: center; gap: var(--jade-1); }
+.jade-mission-meta > * { display: inline-flex; align-items: center; gap: var(--jade-1); min-inline-size: 0; }
+.jade-mission-meta > * + * { border-inline-start: 1px solid var(--line); padding-inline-start: var(--jade-2); }
 .jade-mission-meta strong { color: var(--jade-dark); }
 .jade-mission-meta .icon { inline-size: 16px; block-size: 16px; }
-.jade-mission-facts { gap: var(--jade-2); background: var(--jade-mineral); box-shadow: none; }
-.jade-mission-facts h4 {
+.jade-mission-facts,
+.jade-mission-terms { gap: var(--jade-2); background: var(--jade-surface); box-shadow: none; }
+.jade-mission :is(.jade-mission-facts, .jade-mission-terms) h4 {
   display: flex;
   align-items: center;
   gap: var(--jade-2);
   margin: 0 0 var(--jade-1);
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 800;
   letter-spacing: -.025em;
 }
 .jade-mission-facts h4 .icon { inline-size: 20px; block-size: 20px; }
-.jade-mission-facts .invitation-info > div > span { margin-block-end: 1px; }
-.jade-mission-facts .invitation-info > div > div { font-size: 14px; }
-.jade-mission-facts .invite-price { font-size: 16px; }
+.jade-mission .invitation-info > div > span { margin-block-end: 1px; }
+.jade-mission .invitation-info > div > div { font-size: 14px; }
+.jade-mission .invite-price { font-size: 16px; }
+.jade-mission-notes {
+  display: grid;
+  row-gap: var(--jade-2);
+  margin: 0;
+  padding-inline-start: var(--jade-5);
+}
+.jade-mission-notes li strong { display: block; margin-block-end: 2px; font-size: 12px; color: var(--jade-dark); }
+.jade-mission-notes li p { color: var(--ink); font-size: 15px; line-height: 1.4; white-space: pre-line; }
 .jade-mission .mission-card { background: var(--jade-white); }
-.jade-mission-contact { margin-block-start: var(--jade-1); }
-.jade-mission-contact .button { min-block-size: 48px; }
+.jade-mission-contact { margin-block-start: var(--jade-4); }
+.jade-mission-contact .button { min-block-size: 50px; font-size: 18px; }
+.jade-mission-contact .icon { inline-size: 25px; block-size: 25px; }
+.jade-mission-terms { margin-block-start: var(--jade-5); }
 
 .jade-message-center { max-inline-size: 720px; }
 .jade-message-center > * + * { margin-block-start: var(--jade-3); }
@@ -450,6 +516,61 @@
 }
 
 @media (max-width: 679px) {
+  .app-header { padding-block: calc(14px + env(safe-area-inset-top, 0px)) var(--jade-3); }
+  .screen:has(.jade-home) { --gutter: clamp(12px, 3.6vw, 16px); }
+  .jade-hero {
+    inline-size: calc(100% + var(--gutter) * 2);
+    margin-inline: calc(0px - var(--gutter));
+    min-block-size: 0;
+    aspect-ratio: 1.8;
+    border-radius: 0;
+  }
+  .jade-hero::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: -22px -4% auto -6%;
+    block-size: 36px;
+    border-end-start-radius: 38% 55%;
+    border-end-end-radius: 66% 65%;
+    background: var(--jade-mineral);
+    transform: rotate(-2.5deg);
+    pointer-events: none;
+  }
+  .jade-hero img { object-position: center; }
+  .jade-hero h1 { padding-block-start: var(--jade-2); font-size: clamp(21px, 6.6vw, 29px); }
+  .jade-hero-hours { inset-block-start: 63.5%; inset-inline: 56% 14%; }
+  .jade-home-actions { margin-block-end: var(--jade-1); }
+  .jade-home-actions .button { min-block-size: 52px; font-size: clamp(14px, 4.5vw, 18px); }
+  .jade-home-actions .icon { inline-size: 24px; block-size: 24px; }
+  .jade-home-actions .jade-action-secondary { color: var(--ink); }
+  .jade-home { row-gap: 10px; }
+  .jade-home .jade-schedule-link {
+    min-block-size: 68px;
+    background: color-mix(in srgb, var(--jade-pale) 61%, var(--jade-surface));
+  }
+  .jade-home .jade-schedule-icon { background: transparent; }
+  .jade-upcoming-job { padding-block: var(--jade-2); box-shadow: none; }
+  .jade-upcoming-job .compact-copy { gap: 2px; }
+  .jade-home .ready-card {
+    display: grid;
+    grid-template-columns: clamp(58px, 22vw, 86px) minmax(0, 1fr) auto;
+    min-block-size: 100px;
+    gap: var(--jade-3);
+    padding: var(--jade-2);
+    box-shadow: none;
+  }
+  .jade-ready-art {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--jade-radius-small);
+  }
+  .jade-home .ready-card > div { align-self: start; padding-block-start: var(--jade-1); }
+  .jade-home .ready-card .button { grid-column: 2 / -1; }
+  .jade-home .ready-card:has(.button) .jade-ready-art { grid-row: span 2; }
+  .jade-home-tools { gap: var(--jade-6); }
+
   .sheet.jade-screen-dialog {
     inset: auto 0 var(--viewport-bottom);
     max-inline-size: none;
@@ -466,6 +587,26 @@
   }
   .jade-screen-dialog .sheet-body { flex: 1; }
   .jade-screen-dialog .app-nav:not([hidden]) { display: block; }
+  .jade-screen-dialog .sheet-heading { border-block-end: 0; }
+  .sheet:has(.jade-schedule-editor) .sheet-heading { padding-block: 14px 11px; }
+  .sheet:has(.jade-schedule-editor) .sheet-body { padding-block-start: 18px; }
+  .jade-schedule-editor .jade-weekly { gap: var(--jade-3); padding-block: 14px; }
+  .jade-weekdays button { min-block-size: 48px; }
+  .jade-schedule-editor button[type="submit"] { min-block-size: 48px; font-size: 17px; }
+
+  .sheet:has(.jade-mission) .sheet-heading { padding-block: var(--jade-2); }
+  .sheet:has(.jade-mission) .sheet-body { padding-block-start: 0; }
+  .jade-mission-cover { margin-inline: calc(0px - var(--jade-3)); }
+  .jade-mission-cover img { aspect-ratio: 1.53; }
+  .jade-mission-cover + .jade-mission-heading { padding-block-start: var(--jade-1); }
+  .jade-mission-facts { margin-block-start: var(--jade-3); }
+  .jade-mission-contact { margin-block-start: var(--jade-5); }
+}
+
+@media (max-width: 679px) and (min-height: 680px) {
+  :root { --nav-height: 84px; }
+  .app-nav { border-start-start-radius: var(--radius); border-start-end-radius: var(--radius); }
+  .nav-inner a { justify-content: flex-start; padding-block-start: var(--jade-3); }
 }
 
 @media (min-width: 680px) {
