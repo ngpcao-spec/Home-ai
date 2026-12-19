@@ -30,14 +30,5 @@ export function createRecruitmentRepository(client) {
       p_job_id: request.id, p_revision: request.revision, p_key: key,
       p_input: recruitmentPayload(request), p_confirm: confirm,
     }),
-    parse: (owner, text, source) => owned(client.functions.invoke('lamthem-parse-request', {
-      body: { owner, text, ...(source && { source }) }, timeout: 33000,
-    }), owner),
-    transcribe(owner, audio) {
-      const body = new FormData();
-      body.set('file', audio, 'lamthem-audio');
-      body.set('owner', owner);
-      return owned(client.functions.invoke('lamthem-parse-request', { body, timeout: 33000 }), owner);
-    },
   };
 }

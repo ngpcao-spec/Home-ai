@@ -14,7 +14,6 @@ const glyphs = {
   send: '<path d="m21 3-7 18-4-7-7-4 18-7ZM10 14l5-5"/>',
   bell: '<path d="M18.6 8.8c0-3.8-2.5-6.3-6.6-6.3S5.4 5 5.4 8.8c0 5.3-2.1 6.5-2.5 8.4h18.2c-.4-1.9-2.5-3.1-2.5-8.4zM9 18a3 3 0 0 0 6 0"/>',
   pin: '<path d="M20 10c0 5.6-8 11-8 11S4 15.6 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>',
-  mic: '<rect x="9" y="2.5" width="6" height="13" rx="3"/><path d="M5 10.5v2a7 7 0 0 0 14 0v-2M12 19.5v3m-3 0h6"/>',
   chevronRight: '<path d="m9 5 7 7-7 7"/>',
   chevronLeft: '<path d="m15 5-7 7 7 7"/>',
   chevronDown: '<path d="m5 9 7 7 7-7"/>',

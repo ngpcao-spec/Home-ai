@@ -123,23 +123,6 @@ function saveFixtureRecruitment({ p_job_id, p_input, p_key, p_revision, p_confir
   return result;
 }
 
-function fixtureSuggestion(text) {
-  const current = todayInVietnam();
-  const hasDate = /(?:tối nay|hôm nay|ngày mai)/iu.test(text);
-  const day = /ngày mai/iu.test(text) ? shiftDays(current, 1) : current;
-  const hasHours = /18\s*h/iu.test(text) && /22\s*h/iu.test(text);
-  const count = /\b(\d+)\s+(?:bạn|người)/iu.exec(text)?.[1];
-  const pay = /35[. ]?000/iu.test(text);
-  return {
-    activity_code: /phục vụ|cà phê/iu.test(text) ? 'cafe_service' : /sự kiện/iu.test(text) ? 'event_support' : null,
-    headcount: /\d+\s+(?:hay|hoặc)\s+\d+/iu.test(text) ? null : Number(count) || null,
-    timing: hasDate ? 'planned' : null, slots: hasDate && hasHours ? [slot(day, '18:00', '22:00')] : [],
-    slot_hints: hasDate || hasHours ? [{ day: hasDate ? day : '', start: hasHours ? '18:00' : '', end: hasHours ? '22:00' : '' }] : [],
-    pay_type: pay ? 'hourly' : null, pay_vnd_per_person: pay ? 35000 : null,
-    address_alias: /quán mẫu/iu.test(text) ? 'Quán mẫu' : null, requirements: [], notes: [],
-  };
-}
-
 const routes = {
   lamthem_get_profile: () => ({ user_id: account.id, display_name: account.name, city: 'Nha Trang', area: 'Lộc Thọ', radius_m: 5000 }),
   lamthem_get_live_availability: () => ({ until: state.until ?? null }),
@@ -218,15 +201,6 @@ globalThis.fetch = async (input, init) => {
     const data = Object.hasOwn(routes, name) ? routes[name](args) : {};
     if (data.fixtureError) return payload({ code: data.fixtureError, message: 'Recette locale' }, 409);
     return payload({ ...ready(), ...data });
-  }
-  if (resource === 'functions/v1/lamthem-parse-request') {
-    const voice = request.headers.get('content-type')?.startsWith('multipart/form-data');
-    const body = voice ? await request.formData() : await request.json();
-    if ((voice ? body.get('owner') : body.owner) !== account.id) return payload({}, 403);
-    recruitmentTrace.push(voice ? 'transcribe' : 'parse');
-    if (search.get('assist') === 'down') return payload({ error: 'ASSIST_UNAVAILABLE' }, 503);
-    if (voice) return payload({ ...ready(), text: 'Tôi cần 2 bạn phục vụ ngày mai.' });
-    return payload({ ...ready(), suggestion: fixtureSuggestion(body.text) });
   }
   if (resource === 'functions/v1/lamthem-match-workers') {
     const body = await request.json();

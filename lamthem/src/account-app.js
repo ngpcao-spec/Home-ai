@@ -988,7 +988,7 @@ const actions = {
   location: () => void editProfile('location'),
   'home-invitations': () => { jobsTab = 'invitations'; setRoute('jobs', true); },
   'home-accepted': () => { jobsTab = 'accepted'; setRoute('jobs', true); },
-  'focus-recruitment': () => void recruitmentEditor.open(userId, { description: request, startWithDescription: true }),
+  'focus-recruitment': () => void recruitmentEditor.open(userId, { description: request }),
   'messages-refresh': () => void invitationInbox.load('accepted'),
   'messages-more': () => void invitationInbox.load('accepted', true),
   'messages-posted': () => { jobsTab = 'posted'; setRoute('jobs', true); },

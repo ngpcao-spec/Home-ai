@@ -145,7 +145,7 @@ function openDemoRecruitment() {
     <div class="request-field">
       <label class="sr-only" for="request">Mô tả công việc cần người</label>
       <textarea id="request" name="request" rows="2" maxlength="450" placeholder="Ví dụ: Tôi cần 2 bạn phục vụ tối nay" aria-describedby="request-error">${escapeHtml(request)}</textarea>
-      <button class="icon-button microphone" type="button" data-action="microphone" aria-label="Nhập bằng giọng nói">${icon('mic')}</button>
+
     </div>
     <p class="form-error" id="request-error" role="alert"></p>
     <button class="button primary" type="submit">Tìm người ${icon('arrow')}</button>
@@ -168,14 +168,6 @@ const actions = {
     store.update({ notificationsRead: true });
     refreshNotifications();
     showSheet('Thông báo', notificationsSheet(data));
-  },
-  microphone() {
-    showSheet('Nhập bằng giọng nói', `<p>Bản dùng thử hỗ trợ nhập bằng bàn phím.</p>
-      <button class="button primary" type="button" data-action="type-request">Nhập yêu cầu</button>`);
-  },
-  'type-request'() {
-    openDemoRecruitment();
-    sheetBody.querySelector('#request').focus();
   },
   availability() {
     if (store.read().availabilityUntil > Date.now()) {

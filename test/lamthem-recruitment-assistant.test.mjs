@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activitySuggestions, assistantStep, copyRecruitment, datesForPattern, draftFromNeed,
-  hourAnswerTarget, mergeRecruitmentSuggestion, needFromDraft, quickActivities, quickHours, standardHoursForDay } from '../lamthem/src/domain/recruitment-assistant.js';
+  hourAnswerTarget, needFromDraft, quickActivities, quickHours, standardHoursForDay } from '../lamthem/src/domain/recruitment-assistant.js';
 import { newRecruitment, recruitmentTotals, validateRecruitment } from '../lamthem/src/domain/recruitment.js';
-import { assistantActivityResults, renderAssistant } from '../lamthem/src/screens/recruitment-assistant.js';
+import { assistantActivityResults, renderAssistant, renderAssistantSummary } from '../lamthem/src/screens/recruitment-assistant.js';
 import { createSavedNeedsRepository } from '../lamthem/src/services/saved-needs-repository.js';
-import { validatedSuggestion } from '../supabase/functions/lamthem-parse-request/contract.js';
+import { createRecruitmentRepository } from '../lamthem/src/services/recruitment-repository.js';
 
 const day = '2026-12-18';
 const now = Date.parse(day + 'T10:00:00+07:00');
 const catalogue = [{ code: 'restaurant_service', label: 'Phục vụ nhà hàng', category: 'Ăn uống', synonyms: ['Bưng bê'] }];
 const metadata = { catalogue, locations: [{ alias: 'Quán của tôi', address: '12 Đường Thử', area: 'Nha Trang' }] };
-const model = { activity_code: 'restaurant_service', headcount: 2, timing: null, slots: [],
-  pay_type: null, pay_vnd_per_person: null, area: null, requirements: [], notes: [], missing: [] };
-const complete = 'Tôi cần 2 bạn phục vụ tối nay từ 18h đến 22h, trả 35.000 đồng một giờ, địa chỉ: 12 Đường Thử, không có yêu cầu.';
-const parseAt = (text, response = model) => mergeRecruitmentSuggestion(newRecruitment(text),
-  validatedSuggestion(response, text, catalogue, metadata.locations, day), metadata, day);
+const datedDraft = () => ({
+  ...newRecruitment(), activity_code: 'restaurant_service', headcount: '2', timing: 'planned', slots: [{ day, start: '', end: '' }],
+});
+const completeDraft = () => ({
+  ...datedDraft(), description: 'Phục vụ tối nay, không có yêu cầu.',
+  slots: [{ day, start: '18:00', end: '22:00' }], pay_type: 'hourly', pay_vnd_per_person: '35000',
+  address: '12 Đường Thử', area: 'Nha Trang', address_alias: 'Quán của tôi',
+});
 const next = (draft, options) => assistantStep(draft, catalogue, { now, ...options });
 
-test('an incomplete Vietnamese request keeps its known date and asks for the hours first', () => {
-  const draft = parseAt('Tôi cần 2 bạn phục vụ tối nay.');
+test('an incomplete draft keeps its selected date and asks for the hours first', () => {
+  const draft = datedDraft();
   assert.equal(draft.activity_code, 'restaurant_service');
   assert.equal(draft.headcount, '2');
   assert.equal(draft.slots[0].day, day);
@@ -28,24 +31,26 @@ test('an incomplete Vietnamese request keeps its known date and asks for the hou
 });
 
 test('a complete request goes straight to its recap and calculates the budget locally', () => {
-  const draft = parseAt(complete, { ...model, pay_type: 'hourly', pay_vnd_per_person: 35000 });
+  const draft = completeDraft();
   assert.equal(next(draft), 'summary');
   assert.equal(draft.address, '12 Đường Thử');
   assert.equal(draft.timing, 'planned');
   assert.deepEqual(recruitmentTotals(draft), { minutes: 240, perPerson: 140000n, total: 280000n, hourlyEquivalent: 35000n });
 });
 
-test('ambiguous alternatives and unsupported activities remain questions', () => {
+test('a description stays editable text while selecting an activity, headcount and date', () => {
   const text = 'Cần 2 hoặc 3 người phục vụ cuối tuần, trả 35.000 đồng một giờ.';
-  const draft = parseAt(text, { ...model, pay_type: 'hourly', pay_vnd_per_person: 35000 });
-  assert.equal(next(draft), 'people');
-  assert.equal(next({ ...draft, headcount: '3' }), 'dates');
+  const draft = newRecruitment(text);
+  assert.equal(next(draft), 'activity');
+  assert.equal(next({ ...draft, activity_code: 'restaurant_service' }), 'people');
+  assert.equal(next({ ...draft, activity_code: 'restaurant_service', headcount: '3' }), 'dates');
+  assert.equal(draft.description, text);
   assert.deepEqual(activitySuggestions(catalogue, 'bung be'), catalogue);
   assert.equal(next({ ...draft, activity_code: 'removed' }), 'activity');
 });
 
 test('structured corrections retain the previously entered location, times and work details', () => {
-  const accepted = parseAt(complete, { ...model, pay_type: 'hourly', pay_vnd_per_person: 35000 });
+  const accepted = completeDraft();
   const changed = { ...accepted, headcount: '3', pay_type: 'fixed', pay_vnd_per_person: '150000' };
   assert.equal(next(changed), 'summary');
   assert.equal(changed.address, accepted.address);
@@ -55,7 +60,7 @@ test('structured corrections retain the previously entered location, times and w
 });
 
 test('saved patterns preserve same-day slots, gaps and midnight without storing the old calendar', () => {
-  const draft = parseAt(complete, { ...model, pay_type: 'hourly', pay_vnd_per_person: 35000 });
+  const draft = completeDraft();
   draft.slots.push({ day, start: '23:00', end: '00:00' }, { day: '2026-12-20', start: '07:00', end: '09:00' });
   const template = needFromDraft(draft, 3000, null);
   assert.deepEqual(template.pattern.map(slot => slot.day_offset), [0, 0, 2]);
@@ -71,7 +76,7 @@ test('saved patterns preserve same-day slots, gaps and midnight without storing 
 });
 
 test('recruiting again preserves business inputs but starts without dates or old references', () => {
-  const job = { ...parseAt(complete, { ...model, pay_type: 'hourly', pay_vnd_per_person: 35000 }),
+  const job = { ...completeDraft(),
     state: 'confirmed', revision: 8, invitations: ['secret'], notes: 'Đến cửa chính' };
   const { draft, pattern } = copyRecruitment(job);
   assert.notEqual(draft.id, job.id);
@@ -97,14 +102,53 @@ test('saved needs use a dedicated repository and reject responses from another a
   assert.equal(calls[1].body.p_id, 'retry-id');
 });
 
-test('saving a draft keeps the current answer visible and reserves the spinner for analysis', () => {
-  const draft = parseAt('Tôi cần 2 bạn phục vụ tối nay.');
+test('saving a draft keeps the current answer visible', () => {
+  const draft = datedDraft();
   draft.slots[0].start = '18:00';
-  const value = { step: 'hours', draft, metadata, detail: true, busy: true, analysis: null, notice: 'Đã lưu bản nháp.', back: [] };
+  const value = { step: 'hours', draft, metadata, detail: true, notice: 'Đã lưu bản nháp.', back: [] };
   assert.match(renderAssistant(value, day), /name="start-0" value="18:00"/);
   assert.match(renderAssistant(value, day), /Đã lưu bản nháp\./);
-  assert.doesNotMatch(renderAssistant(value, day), /Đang đọc mô tả/);
-  assert.match(renderAssistant({ ...value, analysis: Symbol() }, day), /Đang đọc mô tả/);
+});
+
+test('the guided recruitment uses the catalogue and permits optional plain-text descriptions', () => {
+  const value = { step: 'activity', draft: newRecruitment(), metadata, back: [] };
+  const entry = renderAssistant(value, day);
+  assert.match(entry, /Bạn cần người làm công việc gì\?/);
+  assert.match(entry, /Tìm công việc khác/);
+  assert.doesNotMatch(entry, /textarea|giọng nói|assistant-interpret/);
+  const search = renderAssistant({ ...value, detail: true, activityQuery: 'bung be' }, day);
+  assert.match(search, /Tìm trong danh mục/);
+  assert.match(search, /data-value="restaurant_service"/);
+  assert.doesNotMatch(search, /assistant-interpret|data-recruitment-action="voice"/);
+  const requirements = renderAssistant({ ...value, step: 'requirements', detail: true }, day);
+  assert.match(requirements, /name="requirements"/);
+  assert.match(requirements, /name="notes"/);
+  assert.doesNotMatch(requirements, /data-recruitment-action="voice"/);
+  const draft = { ...completeDraft(), description: '<b>Vui lòng đến sớm</b>' };
+  const summary = renderAssistantSummary({ ...value, draft, radius: 5000 });
+  assert.match(summary, /data-field="description"/);
+  assert.match(summary, /&lt;b&gt;Vui lòng đến sớm&lt;\/b&gt;/);
+  assert.doesNotMatch(summary, /<b>Vui lòng/);
+  const description = renderAssistant({ ...value, draft, step: 'description', editing: true }, day);
+  assert.match(description, /name="description"/);
+  assert.match(description, /type="submit">Cập nhật/);
+});
+
+test('the recruitment repository exposes structured Supabase operations only', async () => {
+  const calls = [];
+  const owner = 'requester-a';
+  const repo = createRecruitmentRepository({
+    rpc(name, fields) {
+      calls.push({ name, fields });
+      return { data: { owner } };
+    },
+  });
+  assert.equal(repo.parse, undefined);
+  assert.equal(repo.transcribe, undefined);
+  await repo.catalogue(owner);
+  await repo.save(owner, completeDraft(), 'request-key', true);
+  assert.deepEqual(calls.map(call => call.name), ['lamthem_recruitment_catalogue', 'lamthem_save_recruitment']);
+  assert.equal(calls[1].fields.p_input.description, completeDraft().description);
 });
 
 test('six curated catalogue choices distinguish real popularity, habits and defaults', () => {
@@ -151,8 +195,7 @@ test('catalogue search groups whole categories in their original order and keeps
   assert.match(filtered, /data-value="reception"/);
   assert.doesNotMatch(filtered, /Nhà hàng|assistant-more-activities/);
   assert.match(render({ activityQuery: 'bung be' }), /data-value="restaurant_service"/);
-  assert.match(render({ activityQuery: 'khong co viec nay' }), /Không tìm thấy hoạt động phù hợp/);
-  assert.doesNotMatch(render({ activityQuery: 'bung be', suggestedActivity: catalogue[0] }), /data-value="restaurant_service"/);
+  assert.match(render({ activityQuery: 'khong co viec nay' }), /role="status">Không tìm thấy hoạt động\. Hãy thử từ khóa ngắn hơn\./);
 });
 
 test('quick hours keep a recognized start, avoid past options and preserve multi-day schedules', () => {
@@ -231,7 +274,8 @@ test('the hour step always shows the fixed cards and moves history under custom 
   assert.match(custom, /Thêm khung giờ/);
 });
 
-test('quick selection targets the incomplete slot and accepts relative template dates', () => {
+test('quick selection targets the incomplete slot and accepts relative template dates', t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
   const draft = { ...newRecruitment(), slots: [
     { day: '2026-12-19', start: '18:15', end: '22:15' },
     { day: '2026-12-21', start: '', end: '' },
@@ -243,8 +287,7 @@ test('quick selection targets the incomplete slot and accepts relative template 
   assert.match(renderAssistant(editor, day), /Khung giờ 2/);
   assert.equal((renderAssistant(editor, day).match(/data-hour-index="1"/g) ?? []).length, 3);
 
-  const template = draftFromNeed({ ...needFromDraft(parseAt(complete, { ...model, pay_type: 'hourly', pay_vnd_per_person: 35000 }),
-    5000, null) }, { edit: true });
+  const template = draftFromNeed(needFromDraft(completeDraft(), 5000, null), { edit: true });
   const relative = hourAnswerTarget(template, { template: true, now });
   assert.ok(standardHoursForDay(template.slots[relative.index].day, relative.now).every(block => block.state === 'available'));
 });

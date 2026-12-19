@@ -1,5 +1,5 @@
-import { isDay, isTime, minutesOf, shiftDays, todayInVietnam, vietnamInstant } from './calendar.js';
-import { civilSlot, EMPTY_REQUEST_SLOT, newRecruitment, recruitmentAmount, validateRecruitment } from './recruitment.js';
+import { isDay, minutesOf, shiftDays, vietnamInstant } from './calendar.js';
+import { EMPTY_REQUEST_SLOT, newRecruitment, recruitmentAmount, validateRecruitment } from './recruitment.js';
 
 export const templateDay = '2000-01-01';
 const dayMilliseconds = 86_400_000;
@@ -89,54 +89,6 @@ export function quickHours(draft, suggestions = {}, options = {}) {
     }
   }
   return choices;
-}
-
-function statedAddress(text) {
-  const match = /(?<!\p{L})địa chỉ\s*[:：]\s*([^\n;,]+)|(?:^|\s)tại\s+((?:số\s+)?\d+[a-z]?(?:\/\d+)*\s+\p{L}[^\n;,]*)/iu.exec(text);
-  const address = (match?.[1] || match?.[2] || '').split(/\s+(?:trả|lương|yêu cầu|không yêu cầu|cần)\s+/iu)[0].trim();
-  return address.length <= 240 ? address : '';
-}
-
-export function mergeRecruitmentSuggestion(draft, suggestion, metadata, today = todayInVietnam()) {
-  const next = { ...draft };
-  const activity = metadata.catalogue.find(item => item.code === suggestion?.activity_code);
-  if (!next.activity_code && activity) next.activity_code = activity.code;
-  const choiceOfCounts = /\d+\s*(?:hay|hoặc|[-–])\s*\d+\s*(?:người|bạn|nhân viên)/iu.test(draft.description);
-  if (!next.headcount && !choiceOfCounts && Number.isInteger(suggestion?.headcount) && suggestion.headcount > 0) {
-    next.headcount = String(suggestion.headcount);
-  }
-  if (!next.pay_type && ['hourly', 'fixed'].includes(suggestion?.pay_type)) next.pay_type = suggestion.pay_type;
-  if (!next.pay_vnd_per_person && next.pay_type === suggestion?.pay_type && recruitmentAmount(suggestion?.pay_vnd_per_person)) {
-    next.pay_vnd_per_person = String(suggestion.pay_vnd_per_person);
-  }
-  const complete = (suggestion?.slots ?? []).map(({ start, end }) => civilSlot(start, end)).filter(Boolean);
-  const hints = suggestion?.slot_hints ?? [];
-  if (!next.slots.some(slot => slot.day || slot.start || slot.end)) {
-    const supplied = hints.length > complete.length ? hints : complete.length ? complete : hints;
-    if (supplied.length) next.slots = supplied.map(({ day, start, end }) => ({
-      day: isDay(day) && day >= today ? day : '', start: isTime(start) ? start : '', end: isTime(end) ? end : '',
-    }));
-    if (suggestion?.duration_hint_minutes) next.duration_hint_minutes = suggestion.duration_hint_minutes;
-  }
-  if (!next.timing) {
-    if (next.slots.some(slot => slot.day > today)) next.timing = 'planned';
-    else if (suggestion?.timing === 'instant') {
-      next.timing = 'instant';
-      if (next.slots.length === 1) next.slots = next.slots.map(slot => ({ ...slot, day: slot.day || today }));
-    } else if (suggestion?.timing === 'planned' || next.slots[0].day) next.timing = 'planned';
-  }
-  if (!next.address) {
-    const known = metadata.locations.find(location => location.alias === suggestion?.address_alias);
-    next.address = known?.address || statedAddress(next.description);
-    if (known) {
-      next.address_alias = known.alias;
-      next.area ||= known.area;
-    }
-  }
-  next.area ||= suggestion?.area ?? '';
-  next.requirements ||= (suggestion?.requirements ?? []).join('\n').slice(0, 1000);
-  next.notes ||= (suggestion?.notes ?? []).join('\n').slice(0, 1000);
-  return next;
 }
 
 export function requirementsSupplied(request) {

@@ -1,19 +1,16 @@
 import { isDay, shiftDays, todayInVietnam } from '../domain/calendar.js';
 import { EMPTY_REQUEST_SLOT, newRecruitment, recruitmentAmount, recruitmentPayload, validateRecruitment } from '../domain/recruitment.js';
-import { assistantStep, copyRecruitment, datesForPattern, draftFromNeed, hourAnswerTarget, mergeRecruitmentSuggestion,
+import { assistantStep, copyRecruitment, datesForPattern, draftFromNeed, hourAnswerTarget,
   needFromDraft, recruitmentPattern, standardHoursForDay, templateDay } from '../domain/recruitment-assistant.js';
 import { currentPosition } from '../services/live-availability.js';
-import { canRecordRecruitmentVoice, recordRecruitmentVoice } from '../services/recruitment-voice.js';
 import { escapeHtml } from '../utils/html.js';
-import { recruitmentBudget, recruitmentReview, recruitmentVoice } from './recruitment.js';
-import { assistantActivityResults, renderAssistant, renderAssistantSummary, renderNeedName, renderSavedNeeds,
-  shouldInterpretActivity } from './recruitment-assistant.js';
+import { recruitmentBudget, recruitmentReview } from './recruitment.js';
+import { assistantActivityResults, renderAssistant, renderAssistantSummary, renderNeedName, renderSavedNeeds } from './recruitment-assistant.js';
 import { createRecruitmentMatching } from './recruitment-matching.js';
 import { invitationProgress } from './invitations.js';
 import { resolutionForm, resolutionReason } from './mission-resolution.js';
 
 const assistantTitle = 'Trợ lý tuyển dụng';
-const voiceTitle = 'Nhập bằng giọng nói';
 
 export function createRecruitmentEditor({ sheet, body, showSheet, repository, matchingRepository, invitationRepository,
   needsRepository, ensureProfile, connectionMessage, announce, onSaved, onInvitationsSent, onNeedsChanged }) {
@@ -37,7 +34,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const previous = editor;
     editor = null;
     matching.reset();
-    previous?.recording?.cancel();
     if (previous && body.querySelector('[data-recruitment-view]')) body.replaceChildren();
   }
 
@@ -150,12 +146,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     }
   }
 
-  function renderVoice(value, status, message = '') {
-    value.voiceState = status;
-    showSheet(voiceTitle, recruitmentVoice(status, canRecordRecruitmentVoice()));
-    if (message) errorMessage(message);
-  }
-
   function renderFlow(value) {
     clearTimeout(hourRefresh);
     if (value.step === 'summary') {
@@ -178,7 +168,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       if (remember) value.back.push(value.step);
       value.detail = false;
       value.activityQuery = '';
-      value.suggestedActivity = null;
       value.activityPages = 1;
       value.payChoosingMode = false;
     }
@@ -192,41 +181,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     });
     if (step === 'summary' || value.editing && step !== value.step) value.editing = false;
     setStep(value, step, remember);
-  }
-
-  async function interpret(value, text, activityOnly = false) {
-    const query = text.trim();
-    if (!query || value.busy) return;
-    const ticket = Symbol();
-    value.analysis = ticket;
-    value.activityAnalysis = activityOnly;
-    value.busy = true;
-    value.notice = '';
-    renderFlow(value);
-    try {
-      const { suggestion } = await repository().parse(value.owner, query, value.transcribed && !activityOnly ? 'voice' : 'text');
-      if (!current(value) || value.analysis !== ticket) return;
-      if (activityOnly) {
-        const activity = value.metadata.catalogue.find(item => item.code === suggestion?.activity_code);
-        value.suggestedActivity = activity;
-        value.notice = activity ? '' : 'Hãy chọn một hoạt động trong danh mục.';
-      } else {
-        value.draft = mergeRecruitmentSuggestion(value.draft, suggestion, value.metadata);
-      }
-    } catch (error) {
-      if (current(value) && value.analysis === ticket) {
-        value.notice = error?.context?.status === 429 ? 'Đã hết lượt hỗ trợ hôm nay. Bạn vẫn có thể tiếp tục.'
-          : 'Chưa thể đọc mô tả. Bạn có thể trả lời từng câu hỏi.';
-      }
-    } finally {
-      if (current(value) && value.analysis === ticket) {
-        value.busy = false;
-        value.analysis = null;
-        value.activityAnalysis = false;
-        if (activityOnly) renderFlow(value);
-        else advance(value, false);
-      }
-    }
   }
 
   function loadQuickAnswers(api, owner) {
@@ -244,8 +198,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   async function open(owner, options = {}) {
     if (!owner) return;
     reset();
-    const { id, description = '', voice = false, need, templateOnly = false, reuse = false } = options;
-    const value = { owner, options, back: [], step: 'intro', template: need, templateOnly };
+    const { id, description = '', need, templateOnly = false, reuse = false } = options;
+    const value = { owner, options, back: [], step: 'activity', template: need, templateOnly };
     editor = value;
     showSheet(assistantTitle, '<p data-recruitment-view="load" role="status">Đang tải yêu cầu…</p>', 'recruitment-assistant');
     try {
@@ -287,15 +241,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       } else {
         value.draft = original || newRecruitment(description);
         if (original?.state === 'draft') value.savedDraft = JSON.stringify(recruitmentPayload(original));
-        value.original = description.trim();
       }
       if (value.draft.state === 'confirmed') renderReview(value);
-      else if (voice) {
-        value.voiceReturn = 'intro';
-        renderVoice(value, 'idle');
-      } else if (!original && !need && description.trim()) {
-        void interpret(value, description);
-      } else if (options.startWithDescription && !original && !need) renderFlow(value);
       else advance(value, false);
     } catch (error) {
       if (!current(value)) return;
@@ -307,7 +254,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
 
   const field = (form, name) => form.elements.namedItem(name)?.value ?? '';
   const assignedFields = {
-    intro: ['description'], activity: ['activity_code'], people: ['headcount'], pay: ['pay_type', 'pay_vnd_per_person'],
+    description: ['description'], activity: ['activity_code'], people: ['headcount'], pay: ['pay_type', 'pay_vnd_per_person'],
     place: ['address', 'area', 'address_alias'], requirements: ['requirements', 'notes'], preferences: ['selection_mode'],
   };
 
@@ -376,10 +323,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const error = answerError(value);
     if (error) return errorMessage(error, form);
     value.notice = '';
-    if (value.step === 'intro' && value.draft.description) {
-      value.original = value.draft.description;
-      return void interpret(value, value.draft.description);
-    }
     if (value.step === 'hours') value.draft.duration_hint_minutes = null;
     if (value.step === 'requirements') value.requirementsAnswered = true;
     advance(value);
@@ -562,55 +505,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     }, 'Không thể xóa nhu cầu. Vui lòng thử lại.');
   }
 
-  function backToText(value) {
-    value.recording?.cancel();
-    value.recording = null;
-    value.audio = null;
-    value.voiceState = null;
-    setStep(value, value.voiceReturn);
-  }
-
-  async function startVoice(value) {
-    renderVoice(value, 'requesting');
-    const listening = () => current(value) && ['requesting', 'recording'].includes(value.voiceState) && view('voice');
-    try {
-      value.recording = await recordRecruitmentVoice({
-        listening,
-        finished(audio) {
-          value.recording = null;
-          if (!audio?.size) return renderVoice(value, 'idle', 'Không thu được âm thanh. Hãy thử lại hoặc nhập bằng chữ.');
-          value.audio = audio;
-          renderVoice(value, 'recorded');
-        },
-      });
-      if (listening() && value.recording) renderVoice(value, 'recording');
-    } catch {
-      if (listening()) renderVoice(value, 'idle', 'Không thể dùng micrô. Hãy kiểm tra quyền hoặc nhập bằng chữ.');
-    }
-  }
-
-  async function sendVoice(value) {
-    renderVoice(value, 'sending');
-    try {
-      const result = await repository().transcribe(value.owner, value.audio);
-      if (!current(value) || value.voiceState !== 'sending') return;
-      if (typeof result.text !== 'string' || !result.text.trim()) throw new Error('INVALID_TRANSCRIPTION');
-      const target = value.voiceReturn === 'requirements' ? 'requirements' : 'description';
-      const text = [value.draft[target].trim(), result.text.trim()].filter(Boolean).join('\n');
-      const limit = target === 'description' ? 450 : 1000;
-      value.draft[target] = text.slice(0, limit);
-      if (target === 'description') value.transcribed = true;
-      value.notice = text.length > limit ? 'Bản chép lời đã được rút gọn. Hãy kiểm tra trước khi tiếp tục.'
-        : 'Hãy kiểm tra bản chép lời trước khi tiếp tục.';
-      backToText(value);
-    } catch (error) {
-      if (current(value) && value.voiceState === 'sending') {
-        renderVoice(value, 'recorded', error?.context?.status === 429 ? 'Đã hết lượt hỗ trợ hôm nay.'
-          : 'Không thể chép lời lúc này. Bạn vẫn có thể nhập bằng chữ.');
-      }
-    }
-  }
-
   function showAnswerDetails(value, detail, focus = true) {
     readAnswer(value, view('assistant'));
     value.detail = detail;
@@ -621,7 +515,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
 
   function updateActivityResults(value, form) {
     form.querySelector('[data-assistant-activity-results]').innerHTML = assistantActivityResults(value);
-    form.querySelector('[data-assistant-interpret]').hidden = !shouldInterpretActivity(value);
   }
 
   async function locate(value) {
@@ -746,18 +639,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
 
   const actions = {
     retry: value => void open(value.owner, value.options),
-    'assistant-skip'(value) {
-      const activityAnalysis = value.activityAnalysis;
-      value.analysis = null;
-      value.activityAnalysis = false;
-      value.busy = false;
-      value.notice = '';
-      if (activityAnalysis) renderFlow(value);
-      else {
-        value.draft = mergeRecruitmentSuggestion(value.draft, null, value.metadata);
-        advance(value, false);
-      }
-    },
     'assistant-back'(value) {
       readAnswer(value, view('assistant'));
       value.editing = false;
@@ -793,20 +674,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
       if (value.draft.slots.length > 1) value.draft.slots.splice(Number(button.dataset.index), 1);
       renderFlow(value);
     },
-    'assistant-interpret'(value) {
-      if (shouldInterpretActivity(value)) void interpret(value, value.activityQuery, true);
-    },
     'assistant-gps': value => void locate(value),
     'assistant-draft': value => void saveRequest(value, false),
-    voice(value) {
-      readAnswer(value, view('assistant'));
-      value.voiceReturn = value.step;
-      renderVoice(value, 'idle');
-    },
-    'back-text': backToText,
-    'voice-idle': value => void startVoice(value),
-    'voice-recording': value => value.recording?.stop(),
-    'voice-recorded': value => void sendVoice(value),
     done: () => sheet.close(),
     matching: value => matching.open(value),
     'refresh-progress': value => void refreshProgress(value),
@@ -846,7 +715,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
 
   body.addEventListener('click', event => {
     const button = event.target.closest('[data-recruitment-action]');
-    if (button && editor && current(editor) && (!editor.busy || button.dataset.recruitmentAction === 'assistant-skip')) {
+    if (button && editor && current(editor) && !editor.busy) {
       actions[button.dataset.recruitmentAction]?.(editor, button);
     }
   });
@@ -877,18 +746,10 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     if (event.target.matches('[data-assistant-filter]')) {
       editor.activityQuery = event.target.value;
       editor.activityPages = 1;
-      if (editor.suggestedActivity) {
-        editor.suggestedActivity = null;
-        form.querySelector('[data-suggested-activity]')?.remove();
-      }
       updateActivityResults(editor, form);
     }
   });
   sheet.addEventListener('close', () => { if (!sheet.open) reset(); });
-  window.addEventListener('pagehide', () => {
-    editor?.recording?.cancel();
-    if (editor?.voiceState && current(editor)) backToText(editor);
-  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && editor && current(editor) && view('review') && editor.draft.state === 'confirmed') void refreshProgress(editor);
     const hourCards = view('assistant')?.querySelector('[data-hour-refresh]');

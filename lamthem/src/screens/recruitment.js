@@ -79,25 +79,6 @@ export function recruitmentReview(request, catalogue, progress) {
   </form>`;
 }
 
-export function recruitmentVoice(status, supported) {
-  const labels = {
-    idle: 'Bắt đầu ghi âm',
-    requesting: 'Đang chờ quyền mic…',
-    recording: 'Dừng ghi âm',
-    recorded: 'Gửi để chép lời',
-    sending: 'Đang chép lời…',
-  };
-  return `<section class="sheet-form recruitment-voice" data-recruitment-view="voice">
-    <div class="sheet-callout">${icon('mic')} Ghi tối đa 30 giây</div>
-    <p class="recruitment-note">${supported ? 'Bản ghi chỉ được gửi đến OpenAI khi bạn chọn gửi. Hãy đọc nội dung công việc, tránh đọc địa chỉ hay thông tin riêng.' : 'Thiết bị này chưa hỗ trợ ghi âm. Bạn vẫn có thể nhập bằng chữ.'}</p>
-    ${message('alert')}
-    <div class="recruitment-pair">
-      <button class="button outline" type="button" data-recruitment-action="back-text">Nhập bằng chữ</button>
-      ${supported ? `<button class="button primary" type="button" data-recruitment-action="voice-${status}" ${['requesting', 'sending'].includes(status) ? 'disabled' : ''}>${labels[status]}</button>` : ''}
-    </div>
-  </section>`;
-}
-
 export function renderRecruitmentList(state) {
   const when = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
   let content = '<p class="card account-empty">Bạn chưa lưu yêu cầu tuyển người.</p>';

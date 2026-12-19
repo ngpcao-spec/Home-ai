@@ -365,7 +365,7 @@ img { display: block; max-inline-size: 100%; }
   display: block;
   inline-size: 100%;
   min-block-size: 82px;
-  padding: 12px 49px 11px 12px;
+  padding: 12px;
   border: 1px solid #BDD9CD;
   border-radius: 14px;
   background: #fff;
@@ -375,8 +375,7 @@ img { display: block; max-inline-size: 100%; }
   resize: vertical;
 }
 .request-field textarea::placeholder { color: #62736D; opacity: 1; }
-.microphone { position: absolute; inset: auto 3px 3px auto; color: var(--green-dark); }
-.microphone .icon { inline-size: 22px; block-size: 22px; }
+
 .search-form .button { min-block-size: 48px; font-size: 17px; }
 .form-error { color: var(--jade-danger); font-size: 14px; font-weight: 650; line-height: 1.4; }
 .form-error:empty { display: none; }

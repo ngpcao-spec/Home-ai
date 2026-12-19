@@ -890,8 +890,7 @@
 }
 .assistant-options-excerpts .assistant-option-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .assistant-secondary.button { justify-self: stretch; justify-content: center; border-color: var(--jade-divider); box-shadow: none; }
-.assistant-flow [data-suggested-activity] .assistant-option { inline-size: 100%; }
-.assistant-flow [data-assistant-interpret][hidden] { display: none; }
+
 @media (max-width: 360px) {
   .assistant-option.button { padding-inline: var(--jade-2); }
 }

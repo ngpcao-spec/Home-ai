@@ -8,7 +8,7 @@ import { escapeHtml as html } from '../utils/html.js';
 import { recruitmentBudget } from './recruitment.js';
 
 const fields = {
-  intro: ['Bạn cần tìm ai?', 'briefcase'],
+  description: ['Mô tả công việc', 'list'],
   activity: ['Bạn cần người làm công việc gì?', 'briefcase'],
   people: ['Bạn cần tuyển bao nhiêu người?', 'people'],
   dates: ['Bạn cần người vào ngày nào?', 'calendar'],
@@ -63,7 +63,6 @@ export function assistantActivityResults(value) {
   const catalogue = activitySuggestions(value.metadata.catalogue, value.activityQuery ?? '');
   const groups = new Map();
   for (const item of catalogue) {
-    if (item.code === value.suggestedActivity?.code) continue;
     const label = item.category || 'Hoạt động khác';
     const key = item.category_code || label;
     if (!groups.has(key)) groups.set(key, { label, items: [] });
@@ -76,25 +75,15 @@ export function assistantActivityResults(value) {
     + group.items.map(item => quickChoice('activity_code', item.code, item.label, glyphFor(item))).join('')
     + '</div></section>').join('');
   return '<div class="assistant-search-list">'
-    + (sections || '<p class="assistant-note">Không tìm thấy hoạt động phù hợp.</p>')
+    + (sections || '<p class="assistant-note" role="status">Không tìm thấy hoạt động. Hãy thử từ khóa ngắn hơn.</p>')
     + (groups.size > visible ? control('assistant-more-activities', 'Xem thêm', '', 'outline assistant-secondary') : '')
     + '</div>';
-}
-
-export function shouldInterpretActivity(value) {
-  return Boolean(value.activityQuery?.trim() && !value.suggestedActivity &&
-    !activitySuggestions(value.metadata.catalogue, value.activityQuery).length);
 }
 
 function activityAnswer(value) {
   if (value.detail) {
     return answer(input('Tìm trong danh mục', 'query', value.activityQuery, 'type="search" data-assistant-filter maxlength="450" autocomplete="off"')
-      + (value.suggestedActivity ? '<div data-suggested-activity>' + quickChoice('activity_code', value.suggestedActivity.code,
-        value.suggestedActivity.label, glyphFor(value.suggestedActivity), 'Gợi ý từ mô tả') + '</div>' : '')
-      + '<div data-assistant-activity-results>' + assistantActivityResults(value) + '</div>'
-      + control('assistant-interpret', icon('sparkles') + ' Phân tích mô tả',
-        'data-assistant-interpret' + (shouldInterpretActivity(value) ? '' : ' hidden'))
-      + quickBack());
+      + '<div data-assistant-activity-results>' + assistantActivityResults(value) + '</div>' + quickBack());
   }
   const choices = quickActivities(value.metadata.catalogue, value.suggestions);
   const sources = new Set(choices.map(item => item.source));
@@ -222,8 +211,7 @@ function placeAnswer(value) {
 function requirementAnswer(value) {
   const { draft } = value;
   if (value.detail) return answer(textarea('Yêu cầu bắt buộc', 'requirements', draft.requirements, 1000)
-    + textarea('Hướng dẫn thêm', 'notes', draft.notes, 1000)
-    + control('voice', icon('mic') + ' Đọc yêu cầu') + quickBack(), true);
+    + textarea('Hướng dẫn thêm', 'notes', draft.notes, 1000) + quickBack(), true);
   const previous = (value.suggestions?.criteria ?? []).slice(0, 2);
   return answer(quickGrid([quickChoice('no-requirements', '', 'Không có yêu cầu đặc biệt', 'check')], 'Yêu cầu công việc',
     'assistant-options-stack') + (previous.length ? '<p class="assistant-option-heading">Yêu cầu bạn đã dùng</p>'
@@ -233,8 +221,7 @@ function requirementAnswer(value) {
 
 function answerFields(value, step, today) {
   const { draft } = value;
-  if (step === 'intro') return answer(textarea('Mô tả công việc', 'description', draft.description, 450,
-    'placeholder="Ví dụ: Tôi cần 2 bạn phục vụ tối nay"') + control('voice', icon('mic') + ' Nhập bằng giọng nói'), true);
+  if (step === 'description') return answer(textarea('Nội dung mô tả (không bắt buộc)', 'description', draft.description, 450), true);
   if (step === 'activity') return activityAnswer(value);
   if (step === 'people') return value.detail
     ? answer(input('Số người', 'headcount', draft.headcount, 'inputmode="numeric" maxlength="10" autocomplete="off"') + quickBack(), true)
@@ -265,33 +252,27 @@ function answerSummary(value) {
 }
 
 export function renderAssistant(value, today = todayInVietnam()) {
-  const { step, notice, original } = value;
-  const analysing = Boolean(value.analysis);
-  const response = analysing ? null : answerFields(value, step, today);
+  const { step, notice } = value;
+  const response = answerFields(value, step, today);
   const [question, glyph] = fields[step];
   const previous = answerSummary(value).filter(([field]) => field !== step);
   const canGoBack = value.back.length || value.editing;
   const back = style => control('assistant-back', icon('chevronLeft') + ' Quay lại', '', style);
   const save = value.templateOnly ? '' : control('assistant-draft', 'Lưu bản nháp', '', 'assistant-text-button');
-  const descriptionHint = step === 'intro'
-    ? '<p class="assistant-note">Bạn có thể bỏ qua và trả lời từng câu hỏi. Nhập địa chỉ ở phần nơi làm việc.</p>' : '';
   return '<form class="sheet-form assistant-flow" data-recruitment-view="assistant" novalidate>'
-    + '<div class="assistant-question' + (analysing ? ' is-waiting' : '') + '"><span class="assistant-glyph">' + icon(glyph) + '</span><div>'
+    + '<div class="assistant-question"><span class="assistant-glyph">' + icon(glyph) + '</span><div>'
     + '<h3 tabindex="-1" data-assistant-question>' + question + '</h3>'
     + (notice ? '<p class="assistant-note" role="status">' + safe(notice) + '</p>' : '') + '</div></div>'
-    + (analysing ? '<p class="assistant-note" role="status" aria-live="polite">Đang đọc mô tả công việc…</p>'
-      + control('assistant-skip', value.activityAnalysis ? 'Quay lại danh mục' : 'Trả lời từng câu hỏi') : response.content + descriptionHint + alert
-      + (response.confirm ? '<div class="assistant-actions">' + (canGoBack ? back('outline') : '')
-        + '<button class="button primary" type="submit">'
-        + (step === 'intro' ? 'Tiếp tục với trợ lý' : value.editing ? 'Cập nhật' : 'Tiếp tục') + ' ' + icon('arrow') + '</button>'
-        + '</div>' : '')
-      + (save || canGoBack && !response.confirm ? '<div class="assistant-utilities">'
-        + (!response.confirm && canGoBack ? back('assistant-text-button') : '') + save + '</div>' : ''))
-    + (!analysing && previous.length ? '<details class="assistant-details assistant-answers"><summary>Thông tin đã có (' + previous.length
+    + response.content + alert
+    + (response.confirm ? '<div class="assistant-actions">' + (canGoBack ? back('outline') : '')
+      + '<button class="button primary" type="submit">'
+      + (value.editing ? 'Cập nhật' : 'Tiếp tục') + ' ' + icon('arrow') + '</button></div>' : '')
+    + (save || canGoBack && !response.confirm ? '<div class="assistant-utilities">'
+      + (!response.confirm && canGoBack ? back('assistant-text-button') : '') + save + '</div>' : '')
+    + (previous.length ? '<details class="assistant-details assistant-answers"><summary>Thông tin đã có (' + previous.length
       + ')</summary><ul>' + previous.map(([key, title, answer]) => '<li><span>' + safe(title) + '<strong>' + safe(answer)
         + '</strong></span>' + control('assistant-edit', 'Sửa', 'data-field="' + key + '" aria-label="Sửa ' + safe(title.toLocaleLowerCase('vi-VN'))
           + '"', 'assistant-text-button') + '</li>').join('') + '</ul></details>' : '')
-    + (original ? '<details class="assistant-details"><summary>Mô tả ban đầu</summary><p>' + safe(original) + '</p></details>' : '')
     + '</form>';
 }
 
@@ -314,6 +295,7 @@ export function renderAssistantSummary(value) {
     ['requirements', 'Yêu cầu và hướng dẫn', 'info',
       (draft.requirements ? '<span>' + safe(draft.requirements) + '</span>' : '<span>Không có yêu cầu bắt buộc</span>') +
       (draft.notes ? '<small>' + safe(draft.notes) + '</small>' : '')],
+    ...(!templateOnly ? [['description', 'Mô tả công việc', 'list', safe(draft.description || 'Chưa thêm')]] : []),
     ['preferences', 'Cách tuyển và bán kính', 'search', safe(modeLabels[draft.selection_mode] || modeLabels.manual)
       + ' · ' + safe(Number(radius) / 1000) + ' km'],
   ];
