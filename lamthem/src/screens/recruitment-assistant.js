@@ -58,16 +58,27 @@ const detailsButton = (title, glyph) => control('assistant-detail', icon(glyph) 
 const quickBack = () => control('assistant-main', 'Quay về gợi ý', '', 'assistant-text-button');
 const answer = (content, confirm = false) => ({ content, confirm });
 
-const resultPageSize = 10;
+const groupsPerPage = 4;
 export function assistantActivityResults(value) {
-  const query = value.activityQuery ?? '';
-  const results = activitySuggestions(value.metadata.catalogue, query)
-    .filter(item => item.code !== value.suggestedActivity?.code);
-  const visible = (value.activityPages ?? 1) * resultPageSize;
-  return '<div class="assistant-search-list">' + (results.length ? results.slice(0, visible).map(item =>
-    quickChoice('activity_code', item.code, item.label, glyphFor(item), item.category)).join('')
-    : '<p class="assistant-note">Không tìm thấy hoạt động phù hợp.</p>')
-    + (results.length > visible ? control('assistant-more-activities', 'Xem thêm', '', 'outline assistant-secondary') : '') + '</div>';
+  const catalogue = activitySuggestions(value.metadata.catalogue, value.activityQuery ?? '');
+  const groups = new Map();
+  for (const item of catalogue) {
+    if (item.code === value.suggestedActivity?.code) continue;
+    const label = item.category || 'Hoạt động khác';
+    const key = item.category_code || label;
+    if (!groups.has(key)) groups.set(key, { label, items: [] });
+    groups.get(key).items.push(item);
+  }
+
+  const visible = (value.activityPages ?? 1) * groupsPerPage;
+  const sections = [...groups.values()].slice(0, visible).map(group =>
+    '<section class="assistant-catalogue-group"><h4>' + safe(group.label) + '</h4><div class="assistant-catalogue-rows">'
+    + group.items.map(item => quickChoice('activity_code', item.code, item.label, glyphFor(item))).join('')
+    + '</div></section>').join('');
+  return '<div class="assistant-search-list">'
+    + (sections || '<p class="assistant-note">Không tìm thấy hoạt động phù hợp.</p>')
+    + (groups.size > visible ? control('assistant-more-activities', 'Xem thêm', '', 'outline assistant-secondary') : '')
+    + '</div>';
 }
 
 export function shouldInterpretActivity(value) {

@@ -692,7 +692,25 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--jade-2);
 }
-.assistant-options-stack, .assistant-search-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--jade-2); }
+.assistant-options-stack { grid-template-columns: minmax(0, 1fr); }
+.assistant-search-list { display: grid; gap: var(--jade-4); }
+.assistant-catalogue-group { display: grid; gap: var(--jade-2); min-inline-size: 0; }
+.assistant-catalogue-group h4 {
+  margin: 0;
+  color: var(--jade-dark);
+  font-size: .9375rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.assistant-catalogue-rows {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--jade-divider);
+  border-radius: var(--jade-radius-small);
+}
+.assistant-catalogue-rows .assistant-option.button { border: 0; border-radius: 0; }
+.assistant-catalogue-rows .assistant-option + .assistant-option { border-block-start: 1px solid var(--jade-divider); }
+.assistant-catalogue-rows .assistant-option:focus-visible { outline-offset: -3px; }
 .assistant-option.button {
   justify-content: flex-start;
   align-items: center;

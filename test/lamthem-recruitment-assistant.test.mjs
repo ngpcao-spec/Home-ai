@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { activitySuggestions, assistantStep, copyRecruitment, datesForPattern, draftFromNeed,
   hourAnswerTarget, mergeRecruitmentSuggestion, needFromDraft, quickActivities, quickHours, standardHoursForDay } from '../lamthem/src/domain/recruitment-assistant.js';
 import { newRecruitment, recruitmentTotals, validateRecruitment } from '../lamthem/src/domain/recruitment.js';
-import { renderAssistant } from '../lamthem/src/screens/recruitment-assistant.js';
+import { assistantActivityResults, renderAssistant } from '../lamthem/src/screens/recruitment-assistant.js';
 import { createSavedNeedsRepository } from '../lamthem/src/services/saved-needs-repository.js';
 import { validatedSuggestion } from '../supabase/functions/lamthem-parse-request/contract.js';
 
@@ -124,6 +124,35 @@ test('six curated catalogue choices distinguish real popularity, habits and defa
   assert.equal((screen.match(/data-field="activity_code"/g) ?? []).length, 6);
   assert.match(screen, /Tìm công việc khác/);
   assert.doesNotMatch(screen, /<select|type="submit"|type="search"|Phân tích mô tả/);
+});
+
+test('catalogue search groups whole categories in their original order and keeps the existing filter', () => {
+  const item = (code, label, category, category_code, synonyms) => ({ code, label, category, category_code, synonyms });
+  const catalogue = [
+    item('restaurant_service', 'Phục vụ nhà hàng', 'Nhà hàng', 'food', ['Bưng bê']),
+    item('reception', 'Lễ tân', 'Khách sạn', 'hotel'),
+    item('kitchen_help', 'Phụ bếp', 'Nhà hàng', 'food'),
+    item('home_cleaning', 'Dọn dẹp nhà cửa', 'Dịch vụ tại nhà', 'home'),
+    item('loading', 'Bốc xếp hàng hóa', 'Bốc xếp', 'handling'),
+    item('sales', 'Bán hàng', 'Bán hàng', 'shop'),
+  ];
+  const render = options => assistantActivityResults({ metadata: { catalogue }, ...options });
+  const first = render();
+  const headings = markup => Array.from(markup.matchAll(/<h4>([^<]+)<\/h4>/g), match => match[1]);
+  assert.deepEqual(headings(first), ['Nhà hàng', 'Khách sạn', 'Dịch vụ tại nhà', 'Bốc xếp']);
+  assert.match(first, /<h4>Nhà hàng<\/h4>.*data-value="restaurant_service".*data-value="kitchen_help".*<h4>Khách sạn<\/h4>/);
+  assert.match(first, /assistant-more-activities/);
+  const expanded = render({ activityPages: 2 });
+  assert.deepEqual(headings(expanded), [...headings(first), 'Bán hàng']);
+  assert.doesNotMatch(expanded, /assistant-more-activities/);
+
+  const filtered = render({ activityQuery: 'khach san' });
+  assert.deepEqual(headings(filtered), ['Khách sạn']);
+  assert.match(filtered, /data-value="reception"/);
+  assert.doesNotMatch(filtered, /Nhà hàng|assistant-more-activities/);
+  assert.match(render({ activityQuery: 'bung be' }), /data-value="restaurant_service"/);
+  assert.match(render({ activityQuery: 'khong co viec nay' }), /Không tìm thấy hoạt động phù hợp/);
+  assert.doesNotMatch(render({ activityQuery: 'bung be', suggestedActivity: catalogue[0] }), /data-value="restaurant_service"/);
 });
 
 test('quick hours keep a recognized start, avoid past options and preserve multi-day schedules', () => {
