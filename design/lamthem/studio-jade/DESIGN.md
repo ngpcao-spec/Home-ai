@@ -46,3 +46,9 @@ Les catégories sont associées par leurs codes existants. Une correspondance d�
 ## PWA
 
 La production conserve l’identifiant `/Home-ai/lamthem/`, `start_url`, `scope` et `display: standalone`. Les icônes et la couleur du manifeste changent. L’authentification et les mécanismes de reprise de session sont ceux de la version de référence. Le build versionne les feuilles de style et les modules pour que le navigateur charge une version cohérente. [Manifeste](../../../lamthem/manifest.webmanifest)
+
+## Inscription professionnelle
+
+La page d’accueil utilise le pictogramme de dossier et conserve la composition Studio Jade. Les cinq étapes réutilisent le panneau du recrutement. Le fond jade clair, la coche et l’état tactile indiquent les activités et créneaux choisis. La progression garde la même couleur dans WebKit et Chromium. Le bouton principal reste accessible lors du défilement de la liste.
+
+Les sept jours restent sélectionnables individuellement. Les groupes de jours préparent la sélection et le créneau choisi s’applique aux jours affichés. Le récapitulatif place les jours et leurs heures côte à côte. Les captures de recette emploient des profils fictifs. Aucun nouvel asset visuel.

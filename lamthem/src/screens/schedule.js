@@ -1,4 +1,4 @@
-import { WEEKDAYS, longDate, weekdayIndex, timeRange, isTime, isDay, todayInVietnam } from '../domain/calendar.js';
+import { WEEKDAYS, longDate, weekdayIndex, timeRange, isTime, isDay, todayInVietnam, sortedSlots } from '../domain/calendar.js';
 import { icon } from '../components/icons.js';
 
 const weekdayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -26,15 +26,7 @@ function slotChoices() {
   </fieldset>`).join('');
 }
 
-export function sortedSlots(slots) {
-  const ordered = slots.slice().sort((a,b) => a.start.localeCompare(b.start));
-  for (const [i, slot] of ordered.entries()) {
-    if (!isTime(slot.start) || !(isTime(slot.end) || slot.end === '24:00') || slot.start >= slot.end)
-      throw new Error('Giờ kết thúc phải sau giờ bắt đầu. Nếu qua đêm, hãy chia lịch tại 00:00.');
-    if (i && ordered[i-1].end > slot.start) throw new Error('Các khung giờ không được trùng nhau.');
-  }
-  return ordered;
-}
+export { sortedSlots };
 
 export function readRules(data, owner) {
   if (!owner || data?.owner !== owner || !data.rules || typeof data.rules !== 'object' || Array.isArray(data.rules))

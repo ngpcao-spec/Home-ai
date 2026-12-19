@@ -75,7 +75,7 @@ export function renderAccountProfile(profile, { error, loading, sandbox, signing
     detail: section.id === 'radius' ? `${profile.radius_m / 1000} km` : '',
     action: 'profile-section',
     value: section.id,
-  })).join('');
+  }) + (section.id === 'radius' ? rowButton({ glyph: 'pin', label: 'Địa chỉ tham chiếu', action: 'match-reference' }) : '')).join('');
 
   return `${heading}
     <div class="profile-layout">

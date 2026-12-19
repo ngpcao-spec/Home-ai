@@ -1058,3 +1058,88 @@
   .incoming-offer { inset: 0; border-radius: var(--jade-radius-large); max-height: calc(100dvh - 32px); }
 }
 @media (prefers-reduced-motion: reduce) { .incoming-offer[open] { animation: none; } }
+
+/* Worker registration uses the same sheet, palette and controls as recruitment. */
+.jade-home-action[data-action="worker-registration"] strong { text-wrap: balance; }
+.worker-registration-fields {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--jade-3);
+  border: 0;
+  padding: 0;
+}
+.worker-progress {
+  display: flex;
+  gap: var(--jade-3);
+  align-items: center;
+  color: var(--jade-dark);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.worker-progress progress {
+  appearance: none;
+  flex: 1;
+  block-size: 6px;
+  border: 0;
+  border-radius: var(--jade-radius-small);
+  overflow: hidden;
+  background: var(--jade-pale);
+  color: var(--jade);
+}
+.worker-progress progress::-webkit-progress-bar { background: var(--jade-pale); }
+.worker-progress progress::-webkit-progress-value { background: var(--jade); }
+.worker-progress progress::-moz-progress-bar { background: var(--jade); }
+.worker-count { font-weight: 600; color: var(--jade-dark); font-size: .875rem; }
+.worker-tags, .worker-rates, .worker-week-list, .worker-week-list ul { list-style: none; margin: 0; padding: 0; }
+.worker-tags { display: flex; flex-wrap: wrap; gap: var(--jade-1); }
+.worker-tags .button { background: var(--jade-pale); text-align: start; padding-inline: var(--jade-2); }
+.worker-tags .icon, .worker-remove .icon { inline-size: 15px; block-size: 15px; flex: none; }
+.worker-choice.button { grid-template-columns: 29px minmax(0, 1fr) auto; }
+.worker-choice-check { inline-size: 16px; color: var(--jade-dark); visibility: hidden; }
+.worker-choice-check .icon { inline-size: 100%; block-size: auto; }
+.worker-choice:is([aria-pressed="true"], [aria-pressed="mixed"]) { background: var(--jade-pale); border-color: var(--jade); }
+.worker-choice[aria-pressed="true"] .worker-choice-check { visibility: visible; }
+.worker-choice[aria-pressed="mixed"] .worker-choice-check { visibility: visible; opacity: .56; }
+.worker-rates, .worker-reference, .worker-custom-slot, .worker-week-list, .worker-week-list ul { display: grid; gap: var(--jade-2); }
+.worker-rate { display: grid; gap: 4px; padding-block: var(--jade-2); border-block-start: 1px solid var(--jade-divider); }
+.worker-rate h4, .worker-reference h4 { margin: 0; font-size: .9375rem; }
+.worker-rate .assistant-text-button { justify-self: start; text-align: start; }
+.worker-reference { background: var(--jade-mineral); border-radius: var(--jade-radius); padding: var(--jade-3); }
+.worker-reference p, .worker-success p { margin: 0; }
+.worker-positive { display: flex; align-items: center; gap: var(--jade-1); color: var(--jade-dark); font-size: .875rem; }
+.worker-positive .icon { inline-size: 16px; block-size: 16px; }
+.worker-days button.button { padding-inline: 0; min-inline-size: 0; }
+.worker-day-groups { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: var(--jade-1); }
+.worker-day-groups .button {
+  min-inline-size: 0;
+  padding-inline: var(--jade-1);
+  text-wrap: balance;
+  border-color: var(--jade-divider);
+  background: var(--jade-surface);
+}
+.worker-day-groups .button:hover { background: var(--jade-pale); }
+.worker-week-list strong { font-size: .875rem; color: var(--jade-dark); }
+.worker-week-list li li { display: flex; align-items: center; justify-content: space-between; gap: var(--jade-2); font-size: .875rem; }
+.worker-week-list .worker-remove { inline-size: var(--jade-touch); }
+.worker-summary .assistant-summary-value { font-size: .875rem; }
+.worker-summary .worker-week-list > li { display: grid; grid-template-columns: 5.25em minmax(0, 1fr); gap: var(--jade-2); }
+.worker-summary .worker-week-list ul { gap: 2px; font-variant-numeric: tabular-nums; }
+.worker-success { align-items: flex-start; }
+.sheet-panel:has(.worker-registration-fields) { overflow: hidden; }
+.sheet-body:has(.worker-registration-fields) {
+  --worker-footer-inset: max(16px, env(safe-area-inset-bottom, 0px));
+  padding-block-end: 0;
+}
+.worker-registration-actions {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--jade-2);
+  margin-block-start: calc(var(--jade-2) * -1);
+  padding-block: var(--jade-2) var(--worker-footer-inset);
+  background: var(--jade-surface);
+}
+.worker-registration-actions .button { min-block-size: 48px; min-inline-size: 0; }
+.worker-registration-actions .button:only-child { grid-column: 1 / -1; }

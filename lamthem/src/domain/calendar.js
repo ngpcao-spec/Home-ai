@@ -145,3 +145,13 @@ export function daySchedule(day, { accepted, weekly, available, exceptions }, ex
   const open = subtractBookings(free, booked).map(slot => ({ ...slot, type: 'available' }));
   return [...booked, ...open].sort((left, right) => left.start.localeCompare(right.start));
 }
+
+export function sortedSlots(slots) {
+  const ordered = slots.slice().sort((a,b) => a.start.localeCompare(b.start));
+  for (const [i, slot] of ordered.entries()) {
+    if (!isTime(slot.start) || !(isTime(slot.end) || slot.end === '24:00') || slot.start >= slot.end)
+      throw new Error('Giờ kết thúc phải sau giờ bắt đầu. Nếu qua đêm, hãy chia lịch tại 00:00.');
+    if (i && ordered[i-1].end > slot.start) throw new Error('Các khung giờ không được trùng nhau.');
+  }
+  return ordered;
+}

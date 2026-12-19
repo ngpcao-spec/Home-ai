@@ -40,7 +40,7 @@ export function quickActivities(catalogue, suggestions = {}) {
   return choices;
 }
 
-const standardHourBlocks = [
+export const standardHourBlocks = [
   { period: 'morning', start: '07:00', end: '12:00' },
   { period: 'afternoon', start: '12:00', end: '17:00' },
   { period: 'evening', start: '17:00', end: '22:00' },

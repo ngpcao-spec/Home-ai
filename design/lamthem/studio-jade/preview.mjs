@@ -123,16 +123,48 @@ function saveFixtureRecruitment({ p_job_id, p_input, p_key, p_revision, p_confir
   return result;
 }
 
+const workerProfiles = state.workerProfiles ??= {};
+const worker = workerProfiles[account.id] ??= { radius: 5000, label: null, revision: 1, activities: [], rules: structuredClone(state.rules) };
+const workerCatalogue = catalogue.map((item, index) => ({
+  ...item, id: '00000000-0000-4000-8000-' + String(700 + index).padStart(12, '0'),
+  available: true, name_vi: item.label, category_name_vi: item.category,
+}));
+const workerSelection = () => ({ user_id: account.id, catalogue: workerCatalogue, activities: worker.activities,
+  revision: worker.revision.toString(16).padStart(64, '0') });
+const workerProfile = () => ({ user_id: account.id, display_name: account.name, city: 'Nha Trang', area: 'Lộc Thọ',
+  version: worker.revision, radius_m: worker.radius });
+
 const routes = {
-  lamthem_get_profile: () => ({ user_id: account.id, display_name: account.name, city: 'Nha Trang', area: 'Lộc Thọ', radius_m: 5000 }),
+  lamthem_get_profile: workerProfile,
+  lamthem_update_profile: ({ p_radius_m }) => { worker.radius = p_radius_m; worker.revision++; remember(); return workerProfile(); },
+  lamthem_get_worker_activities: workerSelection,
+  lamthem_save_worker_activities: ({ p_activities }) => {
+    worker.activities = p_activities; worker.revision++; remember(); return workerSelection();
+  },
+  lamthem_match_reference: () => ({ label: worker.label }),
+  lamthem_set_match_reference: ({ p_label }) => { worker.label = p_label; remember(); return { label: worker.label }; },
+  lamthem_get_worker_registration: () => ({ ...workerSelection(), radius_m: worker.radius,
+    label: worker.label, rules: worker.rules, suggestions: suggestionsFixture }),
+  lamthem_save_worker_registration: ({ p_changes }) => {
+    if (p_changes.activities) worker.activities = p_changes.activities.values;
+    if (p_changes.radius) worker.radius = p_changes.radius.value;
+    if (p_changes.reference) worker.label = p_changes.reference.label;
+    for (const [day, { slots }] of Object.entries(p_changes.week ?? {})) {
+      if (slots.length) worker.rules[day] = slots;
+      else delete worker.rules[day];
+    }
+    worker.revision++;
+    remember();
+    return {};
+  },
   lamthem_get_live_availability: () => ({ until: state.until ?? null }),
   lamthem_set_live_availability: ({ p_until }) => { state.until = p_until; remember(); return { until: state.until }; },
-  lamthem_get_schedule: () => ({ rules: state.rules }),
+  lamthem_get_schedule: () => ({ rules: worker.rules }),
   lamthem_set_schedule: ({ p_day, p_slots }) => {
-    if (p_slots === null) delete state.rules[p_day];
-    else state.rules[p_day] = p_slots;
+    if (p_slots === null) delete worker.rules[p_day];
+    else worker.rules[p_day] = p_slots;
     remember();
-    return { rules: state.rules };
+    return { rules: worker.rules };
   },
   lamthem_invitation_calendar: () => ({ bookings: persona === 'worker' ? [{ ...firstSlot, invitation: acceptedId, activity }] : [] }),
   lamthem_mission_upcoming: () => ({ upcoming: persona === 'worker' ? { ...accepted(), next_slot: firstSlot } : null }),
@@ -195,7 +227,9 @@ globalThis.fetch = async (input, init) => {
   if (resource === 'auth/v1/logout') return new Response(null, { status: 204 });
   if (resource.startsWith('rest/v1/rpc/')) {
     const args = await request.json();
-    if (args.p_owner && args.p_owner !== account.id) return payload({}, 403);
+    if (args.p_owner && args.p_owner !== account.id || args.p_expected_user_id && args.p_expected_user_id !== account.id) {
+      return payload({}, 403);
+    }
     const name = resource.slice('rest/v1/rpc/'.length);
     if (/saved_need|save_need|remove_need|recruitment|match_job_location/.test(name)) recruitmentTrace.push(name);
     const data = Object.hasOwn(routes, name) ? routes[name](args) : {};

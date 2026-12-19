@@ -70,7 +70,7 @@ export function renderHome(data, state, savedNeeds = '') {
       ${statusLink('home-accepted', 'calendar', 'mission', data.homeMissions?.length, 'Công việc sắp tới')}
     </section>
     <div class="jade-home-actions">
-      ${homeAction('home-invitations', 'search', 'Tìm việc', 'Việc làm phù hợp với lịch của bạn', true)}
+      ${homeAction('worker-registration', 'registration', 'Đăng ký việc làm', 'Chọn công việc bạn muốn làm', true)}
       ${homeAction('focus-recruitment', 'people', 'Tìm người', 'Đăng việc và tìm người làm phù hợp')}
     </div>
     <section class="jade-home-upcoming" aria-labelledby="upcoming-title">

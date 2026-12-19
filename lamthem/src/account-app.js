@@ -20,6 +20,7 @@ import { createSettlement } from './screens/settlement.js';
 import { createReviewRepository, createReviews } from './screens/reviews.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
 import { createWorkerActivitiesEditor } from './screens/worker-activities.js';
+import { createWorkerRegistration } from './screens/worker-registration.js';
 import { makeAuthReturnStore, openLamThemAccount, readOAuthReturn } from './services/account-auth.js';
 import { createInvitationRepository } from './services/invitation-repository.js';
 import { createChatRepository } from './services/chat-repository.js';
@@ -31,6 +32,7 @@ import { createRecruitmentRepository } from './services/recruitment-repository.j
 import { createSavedNeedsRepository } from './services/saved-needs-repository.js';
 import { createSettlementRepository } from './services/settlement-repository.js';
 import { createWorkerActivitiesRepository } from './services/worker-activities-repository.js';
+import { createWorkerRegistrationRepository } from './services/worker-registration-repository.js';
 import { escapeHtml } from './utils/html.js';
 import { createLamThemPush } from './services/web-push.js';
 import { pushSettings } from './screens/push.js';
@@ -72,6 +74,7 @@ let auth;
 let googleWindow = null;
 let profiles;
 let workerActivities;
+let registrationRepository;
 let scheduleClient;
 let schedule;
 let scheduleRequest = 0;
@@ -318,6 +321,15 @@ const workerEditor = createWorkerActivitiesEditor({
   sheet, body: sheetBody, showSheet, connectionMessage,
   load: owner => workerActivities.load(owner),
   save: (owner, revision, entries) => workerActivities.save(owner, revision, entries),
+});
+
+const workerRegistration = createWorkerRegistration({
+  sheet, body: sheetBody, showSheet, owner: () => userId,
+  repository: () => registrationRepository, ensureProfile: loadProfile,
+  onSaved() {
+    void loadProfile(true);
+    void loadSchedule(true);
+  },
 });
 
 function updatePostedPanel() {
@@ -686,6 +698,7 @@ async function applySession(session, returnedDraft = null) {
   availabilityUntil = null;
   availabilityStatus = 'loading';
   workerEditor.reset();
+  workerRegistration.reset();
   recruitmentEditor.reset();
   recruitmentEditor.clearNeeds();
   invitationInbox.reset();
@@ -988,6 +1001,7 @@ const actions = {
   location: () => void editProfile('location'),
   'home-invitations': () => { jobsTab = 'invitations'; setRoute('jobs', true); },
   'home-accepted': () => { jobsTab = 'accepted'; setRoute('jobs', true); },
+  'worker-registration': () => void workerRegistration.open(),
   'focus-recruitment': () => void recruitmentEditor.open(userId, { description: request }),
   'messages-refresh': () => void invitationInbox.load('accepted'),
   'messages-more': () => void invitationInbox.load('accepted', true),
@@ -1111,6 +1125,7 @@ async function startAccount() {
     liveAvailability = createLiveAvailabilityRepository(services.client);
     profiles = createProfileRepository(services.client);
     workerActivities = createWorkerActivitiesRepository(services.client);
+    registrationRepository = createWorkerRegistrationRepository(services.client);
     recruitment = createRecruitmentRepository(services.client);
     savedNeeds = createSavedNeedsRepository(services.client);
     matching = createMatchingRepository(services.client);

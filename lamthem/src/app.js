@@ -1,7 +1,7 @@
 import { icon } from './components/icons.js';
 import { focusScreen, highlightNavigation, renderHeaderLocation, renderNavigation, screenLabel, tabFromHash, watchViewport } from './components/shell.js';
 import { availabilityEnd, daySchedule, isSlot, overlaps, shiftDays, shiftMonths, todayInVietnam, vietnamInstant } from './domain/calendar.js';
-import { getDemoData } from './mock/demo-data.js';
+import { activities, getDemoData } from './mock/demo-data.js';
 import { renderCalendar } from './screens/calendar.js';
 import { availabilityLabel, collectHomeMissions, renderHome } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
@@ -13,6 +13,7 @@ import {
 import { createDemoStore, STORAGE_KEY } from './services/demo-store.js';
 import { previewSearch } from './services/search-preview.js';
 import { escapeHtml } from './utils/html.js';
+import { createWorkerRegistration } from './screens/worker-registration.js';
 
 const store = createDemoStore();
 const main = document.querySelector('#screen');
@@ -95,7 +96,8 @@ function refreshNotifications() {
   notificationsButton.setAttribute('aria-label', unread ? 'Thông báo, có thông báo mới' : 'Thông báo');
 }
 
-function showSheet(title, content) {
+function showSheet(title, content, surface) {
+  sheet.classList.toggle('recruitment-assistant-sheet', surface === 'recruitment-assistant');
   sheetTitle.textContent = title;
   sheetBody.innerHTML = content;
   sheetBody.scrollTop = 0;
@@ -157,7 +159,33 @@ function openJobs(tab) {
   location.hash = '/jobs';
 }
 
+const demoRegistration = createWorkerRegistration({
+  sheet, body: sheetBody, showSheet, owner: () => 'studio-jade-demo', ensureProfile: () => data.profile,
+  repository: () => ({
+    load() {
+      return {
+        catalogue: Object.entries(activities).map(([id, label]) => ({ id, code: id, label, available: true })),
+        suggestions: {}, revision: 'demo', radius: data.profile.radius * 1000, address: data.profile.reference ?? '',
+        activities: data.profile.rates.map(rate => ({
+          activity_id: rate.activity, active: rate.active !== false, min_hourly_vnd: rate.minimum?.toString() ?? null,
+        })),
+        weekly: data.weekly,
+      };
+    },
+    save(_owner, changes) {
+      if (changes.activities) data.profile.rates = changes.activities.values.map(item => ({
+        activity: item.activity_id, active: item.active, minimum: item.min_hourly_vnd, icon: 'briefcase',
+      }));
+      if (changes.radius) data.profile.radius = changes.radius.value / 1000;
+      if (changes.reference) data.profile.reference = changes.reference.label;
+      data.weekly = data.weekly.map((slots, day) => changes.week?.[day + 1]?.slots ?? slots);
+    },
+  }),
+  onSaved: renderScreen,
+});
+
 const actions = {
+  'worker-registration': () => void demoRegistration.open(),
   'home-invitations': () => openJobs('invitations'),
   'home-accepted': () => openJobs('accepted'),
   'focus-recruitment': openDemoRecruitment,
