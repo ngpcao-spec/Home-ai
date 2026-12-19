@@ -1220,14 +1220,46 @@ img { display: block; max-inline-size: 100%; }
 .match-view .form-error:empty { display: none; }
 .match-address { overflow-wrap: anywhere; }
 .match-candidate {
+  position: relative;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 10px;
+  gap: var(--jade-2);
+  padding: var(--jade-2);
 }
-.match-candidate h3 { margin-block-end: 2px; overflow-wrap: anywhere; }
-.match-candidate p { color: var(--muted); font-size: 13px; margin-block: 2px; }
+.match-profile-link {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--jade-3);
+  min-width: 0;
+  padding: var(--jade-1);
+  border: 0;
+  border-radius: var(--jade-radius);
+  background: transparent;
+  text-align: start;
+}
+.match-profile-link::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+.match-profile-link:focus-visible { outline: none; }
+.match-profile-link:focus-visible::after { outline: 2px solid var(--jade-focus); outline-offset: 3px; }
+.match-profile-summary { display: grid; justify-items: start; gap: var(--jade-1); min-width: 0; }
+.match-name { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.match-secondary { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.match-profile-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jade-1);
+  color: var(--green-dark);
+  font-size: 13px;
+  font-weight: 800;
+}
+.match-profile-label .icon { width: 15px; height: 15px; }
+.match-profile-link:hover .match-profile-label { text-decoration: underline; text-underline-offset: .2em; }
 .match-photo {
   position: relative;
   display: grid;
@@ -1235,27 +1267,81 @@ img { display: block; max-inline-size: 100%; }
   width: 52px;
   height: 52px;
   overflow: hidden;
-  border-radius: 12px;
-  background: #DFF3EA;
+  border-radius: var(--jade-radius-small);
+  background: var(--mint);
   color: var(--green-dark);
 }
 .match-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .match-photo img[hidden] { display: none; }
 .match-view .icon { vertical-align: middle; }
 .match-rating .icon, .match-distance .icon { display: inline-block; width: 15px; height: 15px; }
+.match-rating { font-size: 13px; }
 .match-rating .star-shape { fill: #F3A410; stroke: #B66A00; }
-.match-candidate-actions { display: grid; justify-items: center; }
-.match-heart { color: var(--green); }
+.match-candidate-actions { position: relative; display: grid; justify-items: center; }
+.match-heart { color: var(--green-dark); }
 .match-heart[aria-pressed="true"] svg { fill: currentColor; }
 .match-favorites-list { list-style: none; padding: 0; margin: 0; }
 .match-favorite-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; overflow-wrap: anywhere; }
 .match-check { min-height: 44px; min-width: 44px; display: grid; place-items: center; cursor: pointer; }
 .match-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--green); cursor: pointer; }
+.match-check input:disabled { cursor: default; }
 .match-plan { margin-block-start: 4px; }
 .match-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.worker-profile { gap: var(--jade-4); overflow-wrap: anywhere; }
+.worker-profile-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--jade-3);
+  padding-block: var(--jade-1);
+}
+.worker-profile-identity .match-photo { width: 104px; height: 104px; border-radius: var(--jade-radius); }
+.worker-profile-identity .match-photo .icon { width: 40px; height: 40px; }
+.worker-profile-identity h3 { font-size: 22px; font-weight: 800; }
+.worker-profile-identity .match-heart { align-self: start; background: var(--mint); }
+.worker-profile-fit {
+  display: grid;
+  gap: var(--jade-2);
+  padding: var(--jade-3);
+  border-radius: var(--jade-radius-small);
+  background: var(--mint);
+  color: var(--green-dark);
+}
+.worker-profile-fit strong, .worker-profile-fit span, .worker-profile-note {
+  display: flex;
+  align-items: center;
+  gap: var(--jade-2);
+}
+.worker-profile-fit span { font-size: 13px; }
+.worker-profile-fit .icon, .worker-profile-note .icon, .worker-profile-activities .icon { width: 18px; height: 18px; }
+.worker-profile-note { color: var(--muted); }
+.worker-profile-reputation { display: flex; flex-wrap: wrap; gap: var(--jade-4) var(--jade-8); padding-block: var(--jade-1); }
+.worker-profile-reputation dt { color: var(--muted); font-size: 13px; }
+.worker-profile-reputation dd { margin-block-start: var(--jade-1); font-size: 16px; font-weight: 600; }
+.worker-profile-reputation .match-rating { font-size: 15px; }
+.worker-profile-activities h3 { font-size: 16px; }
+.worker-profile-activities ul { list-style: none; padding: 0; margin: var(--jade-2) 0 0; }
+.worker-profile-activities li {
+  display: flex;
+  align-items: start;
+  gap: var(--jade-2);
+  padding-block: var(--jade-2);
+  border-block-end: 1px solid var(--line);
+}
+.worker-profile-activities .icon { color: var(--green-dark); }
+.worker-profile-experience { display: block; margin-block-start: var(--jade-1); color: var(--muted); font-size: 13px; }
+.worker-profile-loading { display: flex; align-items: center; gap: var(--jade-3); color: var(--muted); }
+.worker-profile-loading span { inline-size: 104px; block-size: 104px; border-radius: var(--jade-radius); background: var(--mint); }
+.worker-profile-actions { display: grid; gap: var(--jade-2); }
+.worker-profile-actions .button { min-height: var(--jade-touch); }
+@media (min-width: 440px) {
+  .worker-profile-actions:has([data-match-action="select-profile"]) { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 350px) {
   .match-controls .recruitment-pair { grid-template-columns: 1fr; }
-  .match-candidate { gap: 8px; }
+  .match-profile-link { gap: var(--jade-2); }
+  .worker-profile-identity .match-photo { width: 80px; height: 80px; }
+  .worker-profile-identity h3 { font-size: 19px; }
 }
 
 .invitation-progress, .invitation-notifications { display: grid; gap: 12px; }

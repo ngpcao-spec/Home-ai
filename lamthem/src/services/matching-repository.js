@@ -19,6 +19,16 @@ export function createMatchingRepository(client) {
     setJobLocation: (owner, job, revision, position) => rpc('lamthem_set_match_job_location', owner, {
       p_job_id: job, p_revision: revision, ...coordinates(position),
     }),
+    async profile(owner, job, candidate, { mode, radius, expand }) {
+      const data = await rpc('lamthem_match_worker_profile', owner, {
+        p_job_id: job, p_candidate: candidate, p_mode: mode, p_radius: radius, p_expand: expand,
+      });
+      if (data.status === 'unavailable') return null;
+      if (data.status !== 'ok' || data.profile?.id !== candidate || !Array.isArray(data.profile.activities)) {
+        throw new Error('INVALID_MATCH_PROFILE');
+      }
+      return data.profile;
+    },
     reference: owner => rpc('lamthem_match_reference', owner),
     saveReference: (owner, label, position) => rpc('lamthem_set_match_reference', owner, {
       p_label: label, ...coordinates(position),

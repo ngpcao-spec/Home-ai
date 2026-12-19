@@ -31,6 +31,8 @@ Les échelles d’espacement partent de 4 px, avec des arrondis de 11, 16 et 24 
 
 **Trợ lý tuyển dụng.** Une grille de réponses à deux colonnes regroupe les choix brefs sur téléphone. Le libellé vietnamien et l’icône désignent l’action. Les activités initiales, les demandes fréquentes et les habitudes privées ont des libellés distincts. Les recherches et les champs personnalisés apparaissent à la demande. Les horaires affichent trois cartes fixes, avec les heures en chiffres tabulaires et un libellé pour chaque créneau déjà commencé ou dépassé. Les actions de retour et de brouillon gardent le même emplacement sous les réponses rapides.
 
+**Hồ sơ người làm.** La photo et le nom ouvrent la fiche depuis le résultat de matching. La compatibilité, la distance à vol d’oiseau et les avis publiés précèdent les activités déclarées. La sélection et les favoris gardent leurs propres contrôles. Le retour rétablit la position dans la liste.
+
 Sur téléphone, ces blocs s’empilent. À partir de 680 px, l’accueil utilise une colonne principale et une colonne latérale pour la disponibilité immédiate et le recrutement. Le calendrier et le profil utilisent deux colonnes. La navigation basse respecte la zone de sécurité et le clavier.
 
 ## Illustrations et identité

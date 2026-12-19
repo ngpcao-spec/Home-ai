@@ -3,12 +3,12 @@ import { currentPosition } from '../services/live-availability.js';
 import { RADIUS_OPTIONS } from '../services/profile-repository.js';
 import { escapeHtml as html } from '../utils/html.js';
 import { invitationConfirmation, invitationMessages } from './invitations.js';
+import { renderWorkerProfile, workerDistance, workerFavorite, workerName,
+  workerPhoto, workerProfileTitle, workerRating } from './matching-worker-profile.js';
 
 const title = 'Chọn người';
 const labels = { manual: 'Tự chọn', auto: 'Tự động', favorites: 'Người yêu thích' };
 const radii = Object.fromEntries([...RADIUS_OPTIONS.map(radius => [String(radius), String(radius / 1000) + ' km']), ['nha_trang', 'Cả Nha Trang']]);
-const formatRating = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
-const formatDistance = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const statusMessages = {
   unconfirmed: 'Bạn cần xác nhận yêu cầu trước khi tìm người.',
   incomplete: 'Yêu cầu còn thiếu thông tin. Hãy kiểm tra lại nội dung và khung giờ.',
@@ -22,30 +22,22 @@ const option = (key, label, current) => '<option value="' + html(key) + '"' + (k
 const action = (id, label, style = 'outline', extra = '') => '<button type="button" class="button ' + style
   + '" data-match-action="' + id + '" ' + extra + '>' + label + '</button>';
 
-const photos = /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/;
 function candidateCard(candidate, state, mode, activity) {
-  const name = html(candidate.name || 'Ứng viên Làm Thêm');
-  const avatar = photos.test(candidate.avatar ?? '') ? '<img src="' + html(candidate.avatar)
-    + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '';
-  const rating = candidate.rating === null ? '<span class="badge">Mới</span>'
-    : '<span class="match-rating">' + icon('star') + ' ' + formatRating.format(candidate.rating) + ' · '
-      + html(candidate.review_count) + ' đánh giá</span>';
-  const distance = candidate.distance_m === 0 ? 'Đường chim bay dưới 0,5 km'
-    : 'Đường chim bay khoảng ' + formatDistance.format(candidate.distance_m / 1000) + ' km';
+  const name = workerName(candidate);
   const invited = state.invited?.has(candidate.id);
-  const selectedLabel = invited ? '<span class="badge">Đã gửi lời mời</span>'
-    : candidate.planned_selection && !state.invited?.size ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';
+  const selectedLabel = candidate.unavailable ? '<span class="badge">Không còn phù hợp</span>'
+    : invited ? '<span class="badge">Đã gửi lời mời</span>'
+      : candidate.planned_selection && !state.invited?.size ? '<span class="badge match-plan">Trong lượt dự kiến</span>' : '';
   const checkout = mode === 'auto' || invited ? '' : '<label class="match-check"><input type="checkbox" data-match-candidate value="'
     + html(candidate.id) + '" aria-label="Chọn ' + name + '"' + (state.selected.has(candidate.id) ? ' checked' : '')
-    + (state.busy ? ' disabled' : '') + '></label>';
-  const favorite = '<button class="icon-button match-heart" type="button" data-match-action="favorite" value="'
-    + html(candidate.id) + '" aria-pressed="' + Boolean(candidate.favorite) + '" aria-label="'
-    + (candidate.favorite ? 'Bỏ yêu thích ' : 'Thêm vào yêu thích ') + name + '"' + (state.busy ? ' disabled' : '')
-    + '>' + icon('heart') + '</button>';
-  return '<article class="card match-candidate"><span class="match-photo">' + icon('person') + avatar + '</span>'
-    + '<div><h3>' + name + '</h3>'
-    + '<p>' + html(activity) + '</p><p>' + rating + '</p><p class="match-distance">' + icon('pin') + ' ' + distance + '</p>'
-    + selectedLabel + '</div><div class="match-candidate-actions">' + checkout + favorite + '</div></article>';
+    + (state.busy || candidate.unavailable || candidate.selectable === false ? ' disabled' : '') + '></label>';
+  return '<article class="card match-candidate"><button type="button" class="match-profile-link" data-match-action="profile" value="'
+    + html(candidate.id) + '" aria-label="Xem hồ sơ ' + name + '"' + (state.busy ? ' disabled' : '') + '>'
+    + workerPhoto(candidate) + '<span class="match-profile-summary"><strong class="match-name">' + name + '</strong>'
+    + '<span class="match-secondary">' + html(activity) + '</span>' + workerRating(candidate)
+    + '<span class="match-distance match-secondary">' + icon('pin') + ' ' + workerDistance(candidate) + '</span>'
+    + selectedLabel + '<span class="match-profile-label">Xem hồ sơ ' + icon('chevronRight') + '</span></span></button>'
+    + '<div class="match-candidate-actions">' + checkout + workerFavorite(candidate, state.busy) + '</div></article>';
 }
 
 function renderResults(result, state) {
@@ -61,12 +53,15 @@ function renderResults(result, state) {
   if (result.unverified.requirements) note.push('Cần xác nhận yêu cầu bắt buộc với ' + result.unverified.requirements + ' người.');
   const searched = state.expand ? '<p class="recruitment-note">Đang xem cả ứng viên ngoài danh sách yêu thích.</p>' : '';
   const notices = note.length ? '<div class="card match-notice" role="status"><p>' + note.join('</p><p>') + '</p></div>' : '';
-  const count = '<strong role="status">' + result.eligible_count + ' người phù hợp</strong>';
+  const candidates = state.mode === 'favorites' && !state.expand
+    ? result.candidates.filter(candidate => !candidate.removedFavorite) : result.candidates;
+  const unavailable = result.candidates.length - candidates.filter(candidate => !candidate.unavailable).length;
+  const eligibleCount = Math.max(0, result.eligible_count - unavailable);
+  const count = '<strong role="status">' + eligibleCount + ' người phù hợp</strong>';
   const emptyMessage = note.length ? 'Chưa xác nhận được người phù hợp với yêu cầu này.' : 'Chưa tìm được người phù hợp với yêu cầu này.';
-  const empty = !result.eligible_count
-    ? '<p class="card match-notice">' + emptyMessage + '</p>' : '';
-  const rated = result.candidates.filter(candidate => candidate.rating !== null);
-  const newcomers = result.candidates.filter(candidate => candidate.rating === null);
+  const empty = !eligibleCount && !candidates.length ? '<p class="card match-notice">' + emptyMessage + '</p>' : '';
+  const rated = candidates.filter(candidate => candidate.rating !== null);
+  const newcomers = candidates.filter(candidate => candidate.rating === null);
   const group = candidates => candidates.map(candidate => candidateCard(candidate, state, result.mode, result.activity)).join('');
   const plan = result.mode === 'auto'
     ? '<p class="recruitment-note">' + (state.invited?.size
@@ -79,8 +74,8 @@ function renderResults(result, state) {
     + action('next', 'Tiếp', 'outline', result.page === result.pages ? 'disabled' : '') + '</nav>' : '';
   const expand = result.needs_expansion
     ? '<div class="card match-notice"><p>Danh sách yêu thích chưa đủ người phù hợp.</p>' + action('expand', 'Tìm ngoài danh sách yêu thích') + '</div>' : '';
-  const distanceNote = result.eligible_count ? '<p class="recruitment-note">Khoảng cách đường chim bay chỉ để tham khảo. Giờ đến tùy hành trình thực tế.</p>' : '';
-  const preview = result.eligible_count && result.remaining > 0 && state.canInvite
+  const distanceNote = eligibleCount ? '<p class="recruitment-note">Khoảng cách đường chim bay chỉ để tham khảo. Giờ đến tùy hành trình thực tế.</p>' : '';
+  const preview = eligibleCount && result.remaining > 0 && state.canInvite
     ? action('preview-wave', 'Xem và gửi lời mời', 'primary', state.busy || (state.mode !== 'auto' && !state.selected.size) ? 'disabled' : '') : '';
   return count + searched + notices + empty + distanceNote + plan
     + (rated.length ? '<h3>Đã có đánh giá</h3>' + group(rated) : '')
@@ -89,6 +84,7 @@ function renderResults(result, state) {
 }
 
 export function renderMatching(state) {
+  if (state.profile) return renderWorkerProfile(state);
   if (state.confirmation) return invitationConfirmation(state);
   const result = state.result;
   const modeOptions = Object.entries(labels).map(([key, name]) => option(key, name, state.mode)).join('');
@@ -112,9 +108,75 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
   let active;
   const valid = () => active && current(active.editor) && body.querySelector('[data-recruitment-view="matching"]');
   const paint = (scroll = 0) => {
-    showSheet(active.confirmation ? 'Xác nhận gửi lời mời' : title, renderMatching(active));
+    const heading = active.profile ? workerProfileTitle : active.confirmation ? 'Xác nhận gửi lời mời' : title;
+    showSheet(heading, renderMatching(active));
     body.scrollTop = scroll;
   };
+  const focusAction = (name, value) => {
+    [...body.querySelectorAll('[data-match-action="' + name + '"]:not([disabled])')]
+      .find(button => value === undefined || button.value === value)?.focus({ preventScroll: true });
+  };
+  const findCandidate = (state, id) => state.result?.candidates.find(item => item.id === id);
+
+  function closeProfile(state) {
+    const { candidate, scroll } = state.profile;
+    state.profile = null;
+    state.error = '';
+    paint(scroll);
+    focusAction('profile', candidate.id);
+  }
+
+  async function loadProfile(state, profile, select = false) {
+    const { candidate } = profile;
+    profile.status = select ? 'checking' : 'loading';
+    state.busy = select;
+    state.error = '';
+    const scroll = select ? body.scrollTop : 0;
+    paint(scroll);
+    const showing = () => active === state && valid() && state.profile === profile;
+    let choose = false;
+    try {
+      const info = await repository().profile(state.editor.owner, state.request.id, candidate.id, state);
+      if (!showing()) return;
+      profile.info = info;
+      profile.status = info ? 'ready' : 'unavailable';
+      candidate.unavailable = !info;
+      candidate.selectable = info?.selectable === true;
+      if (info) candidate.favorite = info.favorite;
+      if (!candidate.selectable) state.selected.delete(candidate.id);
+      if (select && candidate.selectable) {
+        state.selected.add(candidate.id);
+        choose = true;
+      }
+    } catch {
+      profile.status = select ? 'ready' : 'error';
+      if (select) state.error = 'Chưa thể kiểm tra người này. Vui lòng thử lại.';
+    } finally {
+      if (showing()) {
+        state.busy = false;
+        if (choose) closeProfile(state);
+        else {
+          paint(scroll);
+          focusAction(select && candidate.selectable ? 'select-profile' : 'back-profile');
+        }
+      }
+    }
+  }
+
+  function openProfile(state, id) {
+    const candidate = findCandidate(state, id);
+    if (!candidate) return;
+    state.profile = { candidate, scroll: body.scrollTop };
+    void loadProfile(state, state.profile);
+  }
+
+  function selectProfile(state) {
+    const { candidate, info } = state.profile;
+    if (state.selected.delete(candidate.id)) closeProfile(state);
+    else if (info?.selectable && (state.mode !== 'favorites' || state.expand || candidate.favorite)) {
+      void loadProfile(state, state.profile, true);
+    }
+  }
 
   function open(editor, { search = false } = {}) {
     if (editor.draft.state !== 'confirmed') return;
@@ -155,7 +217,7 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
   }
 
   async function changeFavorite(state, id) {
-    const candidate = state.result?.candidates?.find(item => item.id === id);
+    const candidate = findCandidate(state, id);
     if (!candidate) return;
     const scroll = body.scrollTop;
     state.busy = true;
@@ -166,18 +228,19 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
       const saved = await repository().setFavorite(state.editor.owner, state.request.id, id, !candidate.favorite);
       candidate.favorite = saved.favorite;
       refresh = !saved.favorite && state.mode === 'favorites' && !state.expand;
+      candidate.removedFavorite = refresh;
       if (refresh) state.selected.delete(id);
     } catch {
       state.error = 'Chưa thể cập nhật danh sách yêu thích. Vui lòng thử lại.';
     } finally {
       state.busy = false;
       if (active === state && valid()) {
-        if (refresh) {
+        if (refresh && !state.profile) {
           state.result = null;
           void run(state, { page: state.page });
         } else {
           paint(scroll);
-          [...body.querySelectorAll('[data-match-action="favorite"]')].find(button => button.value === id)?.focus({ preventScroll: true });
+          focusAction('favorite', id);
         }
       }
     }
@@ -219,7 +282,13 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
     const button = event.target.closest('[data-match-action]');
     if (!button || !valid()) return;
     const actionName = button.dataset.matchAction;
-    if (actionName === 'back' && !active.busy) {
+    if (active.profile) {
+      if (active.busy) return;
+      if (actionName === 'back-profile') closeProfile(active);
+      if (actionName === 'retry-profile') void loadProfile(active, active.profile);
+      if (actionName === 'select-profile') selectProfile(active);
+      if (actionName === 'favorite') void changeFavorite(active, button.value);
+    } else if (actionName === 'back' && !active.busy) {
       const { editor } = active;
       active = null;
       back(editor);
@@ -232,6 +301,7 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
       if (actionName === 'locate') void run(active, { locate: true });
       if (actionName === 'previous') void run(active, { page: active.page - 1 });
       if (actionName === 'next') void run(active, { page: active.page + 1 });
+      if (actionName === 'profile') openProfile(active, button.value);
       if (actionName === 'favorite') void changeFavorite(active, button.value);
       if (actionName === 'preview-wave') void updateWave(active, false);
       if (actionName === 'send-wave') void updateWave(active, true);
