@@ -104,6 +104,7 @@ test('one private invitation channel is used and late events are dropped after l
   assert.equal(connected,1);
   listeners.get('offer')({payload:{id:'fixture'}});
   listeners.get('closed')({payload:{id:'fixture'}});
+  listeners.get('worker_refused')({payload:{id:'fixture',job:'fixture-job'}});
   stop();
   listeners.get('offer')({payload:{id:'late fixture'}});
   const stopBeforeConnect = repository.subscribe(worker, () => assert.fail('Dispatched after stop'));
@@ -111,5 +112,6 @@ test('one private invitation channel is used and late events are dropped after l
   await Promise.resolve();
   assert.equal(connected,1);
   assert.equal(removed,1);
-  assert.deepEqual(seen,[['offer',{id:'fixture'}],['closed',{id:'fixture'}]]);
+  assert.deepEqual(seen,[['offer',{id:'fixture'}],['closed',{id:'fixture'}],
+    ['worker_refused',{id:'fixture',job:'fixture-job'}]]);
 });

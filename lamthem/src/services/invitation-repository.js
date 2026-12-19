@@ -13,7 +13,7 @@ export function createInvitationRepository(client) {
       void client.realtime.setAuth().then(() => {
         if (stopped) return;
         channel = client.channel('lamthem-offer-user:' + owner, { config: { private: true } });
-        for (const event of ['offer', 'closed']) {
+        for (const event of ['offer', 'closed', 'worker_refused']) {
           channel.on('broadcast', { event }, ({ payload }) => {
             if (!stopped) receive(event, payload);
           });

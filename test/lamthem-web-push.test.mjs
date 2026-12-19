@@ -279,4 +279,9 @@ test('a background invitation uses system vibration once and honours the local m
   assert.equal(notifications[2].silent,true);
   await emit(randomUUID(),'message');
   assert.equal(notifications[3].silent,undefined);
+  await emit(randomUUID(),'worker_refused');
+  assert.equal(notifications[4].body,'Có người từ chối lời mời');
+  assert.equal(notifications[4].silent,undefined);
+  assert.equal(notifications[4].vibrate,undefined);
+  assert.deepEqual(Object.keys(notifications[4].data),['ref','binding']);
 });

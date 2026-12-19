@@ -312,7 +312,8 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
   });
 
   function refreshVisibleNotifications() {
-    if (notifications?.owner === owner() && sheet.open && body.querySelector('[data-notification-center]')) {
+    if (notifications?.owner === owner() && sheet.open
+        && body.querySelector('[data-notification-center], [data-invitation-notifications]')) {
       void showNotifications();
     }
   }

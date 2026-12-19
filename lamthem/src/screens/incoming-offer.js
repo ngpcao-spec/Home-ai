@@ -35,7 +35,7 @@ function offerContent(invitation) {
     '<button class="button primary" type="button" data-offer-action="accept">' + icon('check') + 'Nhận việc</button></div>';
 }
 
-export function createIncomingOffers({ repository, openDetail, detailIsOpen, changed, announce,
+export function createIncomingOffers({ repository, openDetail, detailIsOpen, changed, announce, onRefusal,
   sound = createOfferSound(), claim = claimOfferAlert } = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'incoming-offer';
@@ -126,6 +126,14 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
       inspect(payload.id);
       if (shown) announce('Lời mời này không còn nhận phản hồi.');
       void next();
+      return true;
+    }
+    if (event === 'worker_refused') {
+      if (!idPattern.test(payload.job)) return false;
+      if (!handled.has(payload.id)) {
+        remember(payload.id);
+        onRefusal?.(payload.job);
+      }
       return true;
     }
     const at = Date.parse(payload.at);

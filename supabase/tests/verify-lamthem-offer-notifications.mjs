@@ -125,3 +125,43 @@ export async function verifyOfferNotifications({ db, open }) {
   assert.equal((await contact(db,users.home,'select topic from realtime.messages where topic=$1',[homeTopic])).length,1);
   console.log('OK Offre devenue indisponible, confidentialité Realtime et isolation HOME AI');
 }
+
+export async function verifyWorkerRefusal({ db, open }) {
+  const { requester, worker, other } = users;
+  const key = (await db.query('select public_key from lamthem.push_settings')).rows[0].public_key;
+  const { job, ids: [invitation] } = await paymentMission(db,{
+    requester:requester.id,workers:[worker.id],daysAgo:-4,lifecycle:'active',
+  });
+  await db.query('delete from lamthem.match_bookings where job_id=$1',[job]);
+  await db.query("update lamthem.invitations set state='open',decided_at=null where id=$1",[invitation]);
+  await db.query('insert into lamthem.review_recipe_jobs(job_id) values($1)',[job]);
+  await db.query('insert into lamthem.push_pilot_trials(job_id) values($1)',[job]);
+
+  const decline = () => rpc(db,worker,'lamthem_respond_invitation',[worker.id,invitation,false]);
+  assert.equal((await decline()).status,'refused');
+  assert.equal((await decline()).status,'refused');
+  const { rows: receivers } = await db.query(
+    "select d.owner from lamthem.push_deliveries y join lamthem.push_devices d on d.binding=y.binding where y.invitation_id=$1 and y.kind='worker_refused'",
+    [invitation]);
+  assert.deepEqual(receivers,[{owner:requester.id}]);
+
+  const inbox = await rpc(db,requester,'lamthem_notification_center',[requester.id]);
+  assert.equal(inbox.notifications.filter(item => item.kind==='worker_refused' && item.job===job).length,1);
+
+  const topic = 'lamthem-offer-user:' + requester.id;
+  await db.query("select set_config('realtime.topic',$1,false)",[topic]);
+  const broadcast = "select payload,private from realtime.messages where topic=$1 and event='worker_refused' and payload->>'id'=$2";
+  assert.deepEqual(await contact(db,requester,broadcast,[topic,invitation]),[{payload:{id:invitation,job},private:true}]);
+  assert.deepEqual(await contact(db,worker,broadcast,[topic,invitation]),[]);
+  assert.deepEqual(await contact(db,other,broadcast,[topic,invitation]),[]);
+
+  const claim = connection => rpc(connection,null,'lamthem_push_claim',[key,50],{role:'service_role'});
+  const firstReceiver = await open();
+  const [first,second] = await Promise.all([claim(db),claim(firstReceiver)]);
+  const found = [...first,...second].filter(item => item.invitation===invitation);
+  assert.equal(found.length,1);
+  assert.equal(found[0].kind,'worker_refused');
+  assert.deepEqual(await rpc(db,requester,'lamthem_push_open',[found[0].id]),{kind:'recruitment',id:job});
+  assert.equal(await rpc(db,worker,'lamthem_push_open',[found[0].id]),null);
+  console.log('OK Refus idempotent, Realtime privé, Push unique et ouverture de la demande');
+}

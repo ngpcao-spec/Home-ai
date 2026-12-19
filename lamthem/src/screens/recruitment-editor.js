@@ -55,7 +55,11 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
 
 
   async function refreshProgress(value) {
-    if (!invitationRepository || value.progressLoading) return;
+    if (!invitationRepository) return;
+    if (value.progressLoading) {
+      value.progressRefreshPending = true;
+      return;
+    }
     const job = value.draft.id;
     value.progressLoading = true;
     try {
@@ -70,7 +74,13 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     const form = view('review');
     const panel = form?.querySelector('[data-recruitment-progress]');
     const matchingButton = form?.querySelector('[data-recruitment-action="matching"]');
+    const refreshPending = value.progressRefreshPending;
+    value.progressRefreshPending = false;
     if (!panel || !matchingButton) return;
+    if (refreshPending) {
+      void refreshProgress(value);
+      return;
+    }
     panel.innerHTML = invitationProgress(value.progress, job);
     if (value.resolutionNotice) {
       const notice = document.createElement('p');
@@ -885,6 +895,9 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
         && Number(hourCards.dataset.hourRefresh) <= Date.now()) renderFlow(editor);
   });
   return { open, openNeeds, openNeed, loadNeeds, needs: () => needs.items, reset,
+    refreshVisibleProgress(job) {
+      if (editor?.draft?.id === job && sheet.open && view('review')) void refreshProgress(editor);
+    },
     clearNeeds() {
       needs = { items: [] };
       quickAnswers = {};

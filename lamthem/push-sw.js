@@ -7,6 +7,7 @@ const bodies = new Map(Object.entries({
   received: 'Bạn có lời mời làm việc mới',
   accepted: 'Công việc của bạn đã được xác nhận',
   worker_accepted: 'Người làm đã nhận công việc',
+  worker_refused: 'Có người từ chối lời mời',
   unavailable: 'Lời mời làm việc đã đóng',
   filled: 'Đã tuyển đủ người',
   mission_24h: 'Bạn có công việc sắp tới',
