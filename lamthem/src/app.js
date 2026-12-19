@@ -3,7 +3,7 @@ import { focusScreen, highlightNavigation, renderHeaderLocation, renderNavigatio
 import { availabilityEnd, daySchedule, isSlot, overlaps, shiftDays, shiftMonths, todayInVietnam, vietnamInstant } from './domain/calendar.js';
 import { getDemoData } from './mock/demo-data.js';
 import { renderCalendar } from './screens/calendar.js';
-import { availabilityLabel, renderHome } from './screens/home.js';
+import { availabilityLabel, collectHomeMissions, renderHome } from './screens/home.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { renderMessageCenter } from './screens/messages.js';
 import { PROFILE_SECTIONS, renderProfile } from './screens/profile.js';
@@ -12,6 +12,7 @@ import {
 } from './screens/sheets.js';
 import { createDemoStore, STORAGE_KEY } from './services/demo-store.js';
 import { previewSearch } from './services/search-preview.js';
+import { escapeHtml } from './utils/html.js';
 
 const store = createDemoStore();
 const main = document.querySelector('#screen');
@@ -39,7 +40,11 @@ const notificationsButton = document.querySelector('[data-action="notifications"
 function renderScreen() {
   const state = store.read();
   main.dataset.screen = screen;
-  if (screen === 'home') main.innerHTML = renderHome(data, state, request);
+  if (screen === 'home') {
+    const terms = data.accepted.map(item => ({ ...item, pay_vnd: item.rate, pay_type: 'hourly' }));
+    main.innerHTML = renderHome({ ...data, pendingInvitations: data.invitations.length,
+      homeMissions: collectHomeMissions(data.accepted, terms) }, state);
+  }
   if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab);
   if (screen === 'messages') main.innerHTML = renderMessageCenter();
   if (screen === 'calendar') main.innerHTML = renderCalendar(data, calendar, state.slots);
@@ -78,7 +83,6 @@ function refreshClock() {
   if (control) {
     const caption = document.querySelector('#availability-caption');
     control.setAttribute('aria-checked', String(Boolean(until)));
-    caption.dataset.active = String(Boolean(until));
     caption.textContent = availabilityLabel(until, new Date(now));
   }
   const midnight = vietnamInstant(shiftDays(data.today, 1), '00:00');
@@ -136,8 +140,27 @@ function updateCalendar(control, day = calendar.day) {
   else if (replacement) main.querySelector('.month-toggle').focus({ preventScroll: true });
 }
 
+function openDemoRecruitment() {
+  showSheet('Bạn cần tìm ai?', `<form class="search-form" data-form="search" novalidate>
+    <div class="request-field">
+      <label class="sr-only" for="request">Mô tả công việc cần người</label>
+      <textarea id="request" name="request" rows="2" maxlength="450" placeholder="Ví dụ: Tôi cần 2 bạn phục vụ tối nay" aria-describedby="request-error">${escapeHtml(request)}</textarea>
+      <button class="icon-button microphone" type="button" data-action="microphone" aria-label="Nhập bằng giọng nói">${icon('mic')}</button>
+    </div>
+    <p class="form-error" id="request-error" role="alert"></p>
+    <button class="button primary" type="submit">Tìm người ${icon('arrow')}</button>
+  </form>`);
+}
+
+function openJobs(tab) {
+  jobsTab = tab;
+  location.hash = '/jobs';
+}
+
 const actions = {
-  'focus-recruitment': () => main.querySelector('#request')?.focus(),
+  'home-invitations': () => openJobs('invitations'),
+  'home-accepted': () => openJobs('accepted'),
+  'focus-recruitment': openDemoRecruitment,
   skip: () => main.focus(),
   close: () => sheet.close(),
   location: () => showSheet('Khu vực làm việc', locationSheet(data.profile)),
@@ -151,8 +174,8 @@ const actions = {
       <button class="button primary" type="button" data-action="type-request">Nhập yêu cầu</button>`);
   },
   'type-request'() {
-    sheet.close();
-    main.querySelector('#request').focus();
+    openDemoRecruitment();
+    sheetBody.querySelector('#request').focus();
   },
   availability() {
     if (store.read().availabilityUntil > Date.now()) {

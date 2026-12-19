@@ -295,7 +295,8 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
         renderVoice(value, 'idle');
       } else if (!original && !need && description.trim()) {
         void interpret(value, description);
-      } else advance(value, false);
+      } else if (options.startWithDescription && !original && !need) renderFlow(value);
+      else advance(value, false);
     } catch (error) {
       if (!current(value)) return;
       showSheet(assistantTitle, '<p class="form-error" data-recruitment-view="load" data-recruitment-message role="alert"></p>'

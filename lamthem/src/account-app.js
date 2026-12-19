@@ -7,7 +7,7 @@ import { notificationLink, notificationRoute } from './domain/notification-links
 import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
 import { createChat } from './screens/chat.js';
-import { renderHeroHours, renderHome, renderReadyCard, renderScheduleShortcut, renderUpcoming } from './screens/home.js';
+import { collectHomeMissions, homeCount, renderHeroHours, renderHome, renderReadyCard, renderScheduleShortcut, renderUpcoming } from './screens/home.js';
 import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
@@ -104,9 +104,12 @@ function updateAvailability(status, until = null) {
     availabilityTimer = setTimeout(() => updateAvailability('ready'), availabilityUntil - Date.now());
   }
   if (screen === 'home') {
-    const card = main.querySelector('.ready-card');
-    if (card) card.outerHTML = renderReadyCard({ availabilityUntil, availabilityStatus });
-    else renderAccount();
+    const card = main.querySelector('#availability-switch');
+    if (card) {
+      const focused = document.activeElement === card;
+      card.outerHTML = renderReadyCard({ availabilityUntil, availabilityStatus });
+      if (focused) main.querySelector('#availability-switch').focus({ preventScroll: true });
+    } else renderAccount();
   }
 }
 
@@ -230,26 +233,54 @@ async function loadCalendarBookings() {
   if (screen === 'calendar') renderAccount();
 }
 
+function homeActivity() {
+  return {
+    upcoming,
+    pendingInvitations: invitationInbox.homePending(),
+    homeMissions: upcoming.bookings ? collectHomeMissions(upcoming.bookings, invitationInbox.chatState().items) : null,
+  };
+}
+
+function paintHomeActivity() {
+  if (screen !== 'home') return;
+  const panel = main.querySelector('[data-home-upcoming]');
+  if (!panel) return;
+  const data = homeActivity();
+  main.querySelector('[data-home-invitation-count]').textContent = homeCount(data.pendingInvitations);
+  main.querySelector('[data-home-mission-count]').textContent = homeCount(data.homeMissions?.length);
+  const markup = renderUpcoming(data);
+  if (panel.innerHTML === markup) return;
+  const scroll = panel.querySelector('[data-home-carousel]')?.scrollLeft ?? 0;
+  const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+  panel.innerHTML = markup;
+  const carousel = panel.querySelector('[data-home-carousel]');
+  if (carousel) carousel.scrollLeft = scroll;
+  if (focused) [...panel.querySelectorAll('[data-value]')].find(card => card.dataset.value === focused)?.focus({ preventScroll: true });
+}
+
 async function loadUpcoming() {
   const owner = userId;
   if (!owner || screen !== 'home' || upcoming.loading) return;
-  const load = { loading: true };
-  const paint = () => {
-    if (upcoming !== load || owner !== userId || screen !== 'home') return;
-    const panel = main.querySelector('.upcoming');
-    if (panel) panel.innerHTML = renderUpcoming({ upcoming: load });
-  };
+  const load = { ...upcoming, loading: true, error: false };
   upcoming = load;
-  paint();
-  try {
-    const result = await invitations.upcoming(owner);
-    load.item = result.upcoming;
-  } catch {
-    load.error = true;
-  } finally {
-    load.loading = false;
-    paint();
-  }
+  paintHomeActivity();
+  const first = todayInVietnam();
+  const [calendar, next] = await Promise.allSettled([
+    invitations.calendar(owner, first, shiftDays(first, 29)),
+    invitations.upcoming(owner),
+  ]);
+  if (userId !== owner || upcoming !== load) return;
+  if (calendar.status === 'fulfilled' && Array.isArray(calendar.value.bookings)) load.bookings = calendar.value.bookings;
+  else load.error = true;
+  if (next.status === 'fulfilled') load.item = next.value.upcoming;
+  load.loading = false;
+  paintHomeActivity();
+}
+
+function refreshHomeActivity() {
+  if (!userId || screen !== 'home') return;
+  void loadUpcoming();
+  void invitationInbox.load('accepted');
 }
 
 function refreshCalendarBookings() {
@@ -333,8 +364,6 @@ const recruitmentEditor = createRecruitmentEditor({
   ensureProfile: loadProfile,
   onSaved(confirmed) {
     request = '';
-    const homeRequest = main.querySelector('#request');
-    if (homeRequest) homeRequest.value = '';
     requestsList = newRequestsList();
     if (screen === 'jobs' && jobsTab === 'posted') void loadRequests();
     announce(confirmed ? 'Đã xác nhận yêu cầu.' : 'Đã lưu bản nháp.');
@@ -344,6 +373,7 @@ const recruitmentEditor = createRecruitmentEditor({
 const invitationInbox = createInvitationInbox({
   sheet, body: sheetBody, showSheet, announce, repository: () => invitations, owner: () => userId,
   update() {
+    if (screen === 'home') paintHomeActivity();
     if (screen === 'messages') updateMessageCenter();
     if (screen === 'jobs' && jobsTab !== 'posted') {
       const tab = main.querySelector('#job-tab-' + jobsTab);
@@ -355,7 +385,10 @@ const invitationInbox = createInvitationInbox({
   unreadChats: async owner => (await chatRepository.unread(owner)).threads,
   inspected: id => incomingOffers.inspect(id),
   presentIncomingOffer: (owner, result) => incomingOffers.openFromNotification(owner, result),
-  accepted: refreshCalendarBookings,
+  accepted() {
+    refreshCalendarBookings();
+    void loadUpcoming();
+  },
   reconfirmed: () => void loadUpcoming(),
   missionChanged: () => {
     refreshCalendarBookings();
@@ -375,7 +408,11 @@ const incomingOffers = createIncomingOffers({
     invitationInbox.refreshVisibleNotifications();
     recruitmentEditor.refreshVisibleProgress(job);
   },
+  onInvitationChanged() {
+    if (screen === 'home') void invitationInbox.load('accepted');
+  },
   onConnected() {
+    if (screen === 'home') void invitationInbox.load('accepted');
     invitationInbox.refreshVisibleNotifications();
     recruitmentEditor.refreshVisibleProgress();
   },
@@ -512,10 +549,10 @@ function renderAccount() {
     ...emptyData, ...schedule,
     today: todayInVietnam(),
     profile: { city: profile?.city || 'Nha Trang' },
-    upcoming,
   };
   document.title = `${screenLabel(screen)} · Làm Thêm`;
-  if (screen === 'home') main.innerHTML = renderHome(data, { availabilityUntil, availabilityStatus }, request, renderSavedNeeds(recruitmentEditor.needs(), { home: true }));
+  if (screen === 'home') main.innerHTML = renderHome({ ...data, ...homeActivity() },
+    { availabilityUntil, availabilityStatus }, renderSavedNeeds(recruitmentEditor.needs(), { home: true }));
   if (screen === 'jobs') {
     const content = jobsTab === 'posted' ? renderRecruitmentList(requestsList) : invitationInbox.render(jobsTab);
     main.innerHTML = renderJobs(data, jobsTab, content, invitationInbox.pending());
@@ -544,7 +581,11 @@ function setRoute(next, moveFocus = false) {
   if (userId && enteringHome) void loadAvailability();
   if (location.hash !== `#/${screen}`) history.replaceState(null, '', `#/${screen}`);
   renderAccount();
-  if (userId && enteringHome) { void loadUpcoming(); void recruitmentEditor.loadNeeds(userId); if (!schedule) void loadSchedule(true); }
+  if (userId && enteringHome) {
+    refreshHomeActivity();
+    void recruitmentEditor.loadNeeds(userId);
+    if (!schedule) void loadSchedule(true);
+  }
   if (userId && screen === 'messages') { void invitationInbox.load('accepted'); privateChat.resume(); }
   if (moveFocus) focusScreen(main);
   if (userId && enteringProfile) refreshPushContext();
@@ -683,7 +724,7 @@ async function applySession(session, returnedDraft = null) {
   if (id && screen === 'home') {
     void recruitmentEditor.loadNeeds(id);
     void loadAvailability();
-    void loadUpcoming();
+    refreshHomeActivity();
     void loadSchedule(true);
   }
   if (id && screen === 'messages') void invitationInbox.load('accepted');
@@ -945,7 +986,9 @@ const actions = {
     showSheet(PROFILE_SECTIONS.find(item => item.id === section).title, accountSection(section));
   },
   location: () => void editProfile('location'),
-  'focus-recruitment': () => void recruitmentEditor.open(userId, { description: request }),
+  'home-invitations': () => { jobsTab = 'invitations'; setRoute('jobs', true); },
+  'home-accepted': () => { jobsTab = 'accepted'; setRoute('jobs', true); },
+  'focus-recruitment': () => void recruitmentEditor.open(userId, { description: request, startWithDescription: true }),
   'messages-refresh': () => void invitationInbox.load('accepted'),
   'messages-more': () => void invitationInbox.load('accepted', true),
   'messages-posted': () => { jobsTab = 'posted'; setRoute('jobs', true); },
@@ -993,7 +1036,6 @@ const actions = {
     if (availabilityUntil > Date.now()) void changeAvailability(null);
     else showSheet('Sẵn sàng làm việc', liveAvailabilityForm());
   },
-  microphone: button => void recruitmentEditor.open(userId, { description: button.form.elements.request.value, voice: true }),
   'recruitment-new': () => void recruitmentEditor.open(userId),
   'recruitment-open': button => void recruitmentEditor.open(userId, { id: button.dataset.value }),
   'recruitment-reuse': button => void recruitmentEditor.open(userId, { id: button.dataset.value, reuse: true }),
@@ -1100,17 +1142,8 @@ document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (button) actions[button.dataset.action]?.(button);
 });
-document.addEventListener('input', event => {
-  if (event.target.id === 'request') request = event.target.value;
-});
 document.addEventListener('submit', event => {
   const form = event.target;
-  if (form.dataset.form === 'search') {
-    event.preventDefault();
-    const description = form.elements.request.value;
-    form.elements.request.blur();
-    void recruitmentEditor.open(userId, { description });
-  }
   if (form.dataset.form === 'profile') {
     event.preventDefault();
     void saveProfile(form);
@@ -1172,12 +1205,13 @@ document.addEventListener('visibilitychange', () => {
   invitationInbox.refreshVisibleNotifications();
   privateChat.resume();
   if (!sheet.open && screen === 'profile') void loadProfile(true);
-  if (!sheet.open && screen === 'home') void loadUpcoming();
+  refreshHomeActivity();
   if (!sheet.open && screen === 'jobs' && jobsTab !== 'posted') {
     void invitationInbox.load(jobsTab);
   }
 });
 window.addEventListener('online', () => {
+  refreshHomeActivity();
   invitationInbox.refreshVisibleNotifications();
   void webPush?.revokeRetired().catch(() => {});
 });

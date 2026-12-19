@@ -4,6 +4,8 @@ const glyphs = {
   briefcase: '<rect x="3" y="7" width="18" height="14" rx="2.6"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m-13 5a15 15 0 0 0 18 0"/>',
   briefcaseFilled: '<path d="M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><rect fill="currentColor" stroke="none" x="2.5" y="7" width="19" height="14" rx="3"/><path stroke="var(--jade-surface)" d="M8 13h8"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+  calendarCheck: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18m5 5 2.6 2.6L16 13"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 7.3 5.6a2 2 0 0 0 2.4 0L20.5 7"/>',
   person: '<circle cx="12" cy="7" r="4"/><path d="M3.5 21a8.5 7 0 0 1 17 0z"/>',
   personFilled: '<circle fill="currentColor" stroke="none" cx="12" cy="7" r="4.4"/><path fill="currentColor" stroke="none" d="M3.2 20a8.8 7 0 0 1 17.6 0c0 .6-.4 1-1 1H4.2c-.6 0-1-.4-1-1Z"/>',
   chat: '<path d="M21 11.5a8.5 8.5 0 0 1-8.7 8.5 10 10 0 0 1-3.8-.7L3 21l1.7-4.8A8.1 8.1 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/>',

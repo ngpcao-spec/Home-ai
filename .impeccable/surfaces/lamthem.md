@@ -13,8 +13,8 @@ related_targets: ["lamthem/admin"]
 
 **STORY** Le travailleur repère ses prochaines heures et ouvre une affectation. Le demandeur peut lancer sa recherche depuis le même accueil.
 
-**FIRST VIEWPORT** En-tête à trois repères, illustration panoramique avec titre à gauche, actions jumelles, puis raccourci de calendrier et données de mission. Les quatre accès se trouvent au bas de l’écran.
+**FIRST VIEWPORT** En-tête à trois repères et calendrier 3D dans un bandeau court et arrondi. Trois indicateurs du compte précèdent les deux grandes cartes et le carrousel de missions. Les quatre accès se trouvent au bas de l’écran.
 
-**FORM** seed: none (pinned) « Utiliser la maquette Studio Jade comme référence principale. »
+**FORM** seed: none (pinned) « Conserver le logo, la charte Studio Jade et le bandeau graphique 3D. » « Ajouter sous le bandeau trois indicateurs dynamiques et cliquables ».
 
 **FINISH** “unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance”

@@ -35,7 +35,7 @@ function offerContent(invitation) {
     '<button class="button primary" type="button" data-offer-action="accept">' + icon('check') + 'Nhận việc</button></div>';
 }
 
-export function createIncomingOffers({ repository, openDetail, detailIsOpen, changed, announce, onRecruitmentResponse, onConnected,
+export function createIncomingOffers({ repository, openDetail, detailIsOpen, changed, announce, onRecruitmentResponse, onConnected, onInvitationChanged,
   sound = createOfferSound(), claim = claimOfferAlert, claimPresentation = claimOfferPresentation } = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'incoming-offer';
@@ -93,6 +93,7 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
     expiresTimer = setTimeout(() => {
       hide();
       announce('Lời mời đã hết hạn.');
+      onInvitationChanged?.();
       void next();
     }, remaining);
   }
@@ -156,6 +157,7 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
       const shown = active?.invitation.id === payload.id;
       inspect(payload.id);
       if (shown) announce('Lời mời này không còn nhận phản hồi.');
+      if (visible()) onInvitationChanged?.();
       void next();
       return true;
     }
@@ -172,6 +174,7 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
     if (handled.has(payload.id) || pending.has(payload.id)) return true;
     if (pending.size >= 12) return false;
     pending.set(payload.id, { at });
+    onInvitationChanged?.();
     void next();
     return true;
   }

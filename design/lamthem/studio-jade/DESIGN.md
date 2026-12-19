@@ -23,7 +23,7 @@ Les échelles d’espacement partent de 4 px, avec des arrondis de 11, 16 et 24 
 
 ## Composition
 
-- **Trang chủ.** Logo et ville issue du profil dans l’en-tête. Un visuel de calendrier jade encadre le titre HTML « Việc làm theo lịch của bạn ». La plaque du calendrier affiche l’horaire si le profil dispose d’une seule plage libre aujourd’hui. Les accès **Tìm việc**, **Tìm người** et **Lịch rảnh của bạn** mènent aux parcours existants. Les données de mission viennent des réservations du compte.
+- **Trang chủ.** Le calendrier 3D apparaît dans un bandeau court et arrondi. Sa plaque affiche l’horaire quand le profil dispose d’une seule plage libre aujourd’hui. Trois raccourcis présentent la disponibilité immédiate, les invitations ouvertes et les missions confirmées des 30 prochains jours, à partir des réservations du compte. **Tìm việc** ouvre les invitations. **Tìm người** ouvre l’assistant avec la saisie texte et vocale. Le carrousel présente la première plage restante de chaque mission. **Xem tất cả** ouvre la liste complète et **Lịch rảnh của bạn** donne accès au calendrier.
 - **Disponibilités.** Le planning journalier et hebdomadaire reste disponible depuis l’accueil et le profil. L’éditeur regroupe des raccourcis sous **Sáng**, **Chiều** et **Tối**. Le récapitulatif ouvre la saisie libre sous **Giờ tùy chỉnh**. Les exceptions et le passage de minuit restent pris en charge.
 - **Công việc.** Le détail présente l’illustration de bord à bord sur téléphone, suivie du titre, du statut, du tarif, du lieu et des horaires. Pour les missions acceptées avec consignes, le contact suit les consignes et précède les conditions complètes. Une invitation ouverte présente les conditions avant la réponse. Les photos illustratives sont légendées.
 - **Tin nhắn.** Les discussions avec messages non lus et les missions reçues donnent accès à la conversation correspondante. Le demandeur retrouve ses autres conversations depuis ses demandes publiées. Texte, photos et état de connexion suivent la présentation Studio Jade.
@@ -33,7 +33,7 @@ Les échelles d’espacement partent de 4 px, avec des arrondis de 11, 16 et 24 
 
 **Hồ sơ người làm.** La photo et le nom ouvrent la fiche depuis le résultat de matching. La compatibilité, la distance à vol d’oiseau et les avis publiés précèdent les activités déclarées. La sélection et les favoris gardent leurs propres contrôles. Le retour rétablit la position dans la liste.
 
-Sur téléphone, ces blocs s’empilent. À partir de 680 px, l’accueil utilise une colonne principale et une colonne latérale pour la disponibilité immédiate et le recrutement. Le calendrier et le profil utilisent deux colonnes. La navigation basse respecte la zone de sécurité et le clavier.
+Sur téléphone et tablette, l’accueil conserve cet ordre de lecture. Le carrousel laisse entrevoir la carte suivante sur téléphone et affiche davantage de cartes sur tablette. En paysage, le bandeau et les cartes d’action se resserrent pour montrer les prochaines missions dès l’ouverture. À partir de 680 px, le calendrier et le profil utilisent deux colonnes. La navigation basse respecte la zone de sécurité et le clavier.
 
 ## Illustrations et identité
 

@@ -22,7 +22,7 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
 
   function reset() {
     lists = { invitations: empty(), accepted: empty() };
-    pending = 0;
+    pending = null;
     detail = null;
     notifications = null;
     clearTimeout(expiry);
@@ -327,6 +327,6 @@ export function createInvitationInbox({ sheet, body, showSheet, repository, owne
   }
 
   return { reset, close, load, open, respond, reconfirm, confirmCancellation, transition, shareDeparturePosition, openResolution, backFromResolution,
-    showNotifications, refreshVisibleNotifications, pending: () => pending, chatState: () => lists.accepted,
+    showNotifications, refreshVisibleNotifications, pending: () => pending ?? 0, homePending: () => pending, chatState: () => lists.accepted,
     render: tab => invitationList(lists[tab], tab === 'accepted') };
 }
