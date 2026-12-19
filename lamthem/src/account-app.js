@@ -367,10 +367,16 @@ const incomingOffers = createIncomingOffers({
   detailIsOpen: () => sheet.open,
   changed: refreshPushSettings,
   announce,
-  onRefusal(job) {
-    if (!document.hidden) announce('Có người từ chối lời mời.');
+  onRecruitmentResponse(event, job) {
+    if (!document.hidden) {
+      announce(event === 'worker_accepted' ? 'Đã có người nhận việc.' : 'Có người từ chối lời mời.');
+    }
     invitationInbox.refreshVisibleNotifications();
     recruitmentEditor.refreshVisibleProgress(job);
+  },
+  onConnected() {
+    invitationInbox.refreshVisibleNotifications();
+    recruitmentEditor.refreshVisibleProgress();
   },
 });
 sheet.addEventListener('close', () => {

@@ -35,7 +35,7 @@ function offerContent(invitation) {
     '<button class="button primary" type="button" data-offer-action="accept">' + icon('check') + 'Nhận việc</button></div>';
 }
 
-export function createIncomingOffers({ repository, openDetail, detailIsOpen, changed, announce, onRefusal,
+export function createIncomingOffers({ repository, openDetail, detailIsOpen, changed, announce, onRecruitmentResponse, onConnected,
   sound = createOfferSound(), claim = claimOfferAlert } = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'incoming-offer';
@@ -128,11 +128,11 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
       void next();
       return true;
     }
-    if (event === 'worker_refused') {
+    if (event === 'worker_refused' || event === 'worker_accepted') {
       if (!idPattern.test(payload.job)) return false;
       if (!handled.has(payload.id)) {
         remember(payload.id);
-        onRefusal?.(payload.job);
+        onRecruitmentResponse?.(event, payload.job);
       }
       return true;
     }
@@ -158,7 +158,9 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
     enabled = false;
     if (owner) {
       try { enabled = localStorage.getItem(preference(owner)) === 'on'; } catch { /* local preference unavailable */ }
-      disconnect = repository().subscribe(owner, (event, payload) => receive(event, payload, owner));
+      disconnect = repository().subscribe(owner, (event, payload) => receive(event, payload, owner), () => {
+        if (owner === actor) onConnected?.();
+      });
     } else disconnect = null;
   }
 

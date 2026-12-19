@@ -194,8 +194,9 @@ export function invitationProgress(progress, job) {
   if (progress.error) return '<p class="form-error" role="alert">Chưa tải được tiến độ tuyển người.</p>'
     + '<button class="button outline" type="button" data-recruitment-action="refresh-progress">Thử lại</button>';
   if (progress.state === 'ready') return '<p class="sheet-callout">' + icon('check') + ' Đã lưu riêng tư · Chưa tìm người</p>';
-  const title = progress.state === 'filled' ? 'Đã tuyển đủ người'
-    : progress.state === 'stopped' ? 'Đã dừng tuyển' : 'Đang tuyển người';
+  const title = progress.state === 'filled' ? (progress.headcount === 1 ? 'Đã tìm được người làm' : 'Đã tuyển đủ người')
+    : progress.state === 'stopped' ? 'Đã dừng tuyển'
+      : progress.confirmed > 0 ? 'Đã có người nhận việc' : 'Đang tuyển người';
   const confirmed = progress.invitations.filter(item => item.state === 'accepted');
   const others = progress.invitations.filter(item => item.state !== 'accepted');
   const avatar = item => /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/.test(item.avatar ?? '')

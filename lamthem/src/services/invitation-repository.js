@@ -7,18 +7,20 @@ export function createInvitationRepository(client) {
   }
 
   return {
-    subscribe(owner, receive) {
+    subscribe(owner, receive, connected) {
       let stopped = false;
       let channel;
       void client.realtime.setAuth().then(() => {
         if (stopped) return;
         channel = client.channel('lamthem-offer-user:' + owner, { config: { private: true } });
-        for (const event of ['offer', 'closed', 'worker_refused']) {
+        for (const event of ['offer', 'closed', 'worker_refused', 'worker_accepted']) {
           channel.on('broadcast', { event }, ({ payload }) => {
             if (!stopped) receive(event, payload);
           });
         }
-        channel.subscribe();
+        channel.subscribe(status => {
+          if (!stopped && status === 'SUBSCRIBED') connected?.();
+        });
       }).catch(() => {});
       return () => {
         stopped = true;

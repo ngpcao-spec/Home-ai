@@ -896,7 +896,9 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   });
   return { open, openNeeds, openNeed, loadNeeds, needs: () => needs.items, reset,
     refreshVisibleProgress(job) {
-      if (editor?.draft?.id === job && sheet.open && view('review')) void refreshProgress(editor);
+      if (editor?.draft?.state === 'confirmed' && (!job || editor.draft.id === job) && sheet.open && view('review')) {
+        void refreshProgress(editor);
+      }
     },
     clearNeeds() {
       needs = { items: [] };

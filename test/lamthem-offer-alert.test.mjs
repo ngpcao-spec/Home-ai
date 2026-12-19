@@ -88,30 +88,36 @@ test('only the incoming invitation includes the opaque Realtime bridge and recor
 test('one private invitation channel is used and late events are dropped after logout', async () => {
   const worker = randomUUID();
   const listeners = new Map();
-  let connected = 0;
+  let connections = 0;
   let removed = 0;
+  let subscriptionStatus;
   const channel = {
     on(type, {event}, callback) { assert.equal(type,'broadcast'); listeners.set(event,callback); return this; },
-    subscribe() { connected++; },
+    subscribe(callback) { connections++; subscriptionStatus = callback; },
   };
   const repository = createInvitationRepository({realtime:{ async setAuth() {} },
     channel(topic, options) { assert.equal(topic,'lamthem-offer-user:'+worker); assert.ok(options.config.private); return channel; },
     async removeChannel(value) { assert.equal(value,channel); removed++; },
   });
   const seen = [];
-  const stop = repository.subscribe(worker, (...event) => seen.push(event));
+  const stop = repository.subscribe(worker, (...event) => seen.push(event), () => seen.push(['connected']));
   await Promise.resolve();
-  assert.equal(connected,1);
+  assert.equal(connections,1);
+  subscriptionStatus('TIMED_OUT');
+  subscriptionStatus('SUBSCRIBED');
   listeners.get('offer')({payload:{id:'fixture'}});
   listeners.get('closed')({payload:{id:'fixture'}});
   listeners.get('worker_refused')({payload:{id:'fixture',job:'fixture-job'}});
+  listeners.get('worker_accepted')({payload:{id:'accepted',job:'fixture-job'}});
+  subscriptionStatus('SUBSCRIBED');
   stop();
+  subscriptionStatus('SUBSCRIBED');
   listeners.get('offer')({payload:{id:'late fixture'}});
   const stopBeforeConnect = repository.subscribe(worker, () => assert.fail('Dispatched after stop'));
   stopBeforeConnect();
   await Promise.resolve();
-  assert.equal(connected,1);
+  assert.equal(connections,1);
   assert.equal(removed,1);
-  assert.deepEqual(seen,[['offer',{id:'fixture'}],['closed',{id:'fixture'}],
-    ['worker_refused',{id:'fixture',job:'fixture-job'}]]);
+  assert.deepEqual(seen,[['connected'],['offer',{id:'fixture'}],['closed',{id:'fixture'}],
+    ['worker_refused',{id:'fixture',job:'fixture-job'}],['worker_accepted',{id:'accepted',job:'fixture-job'}],['connected']]);
 });

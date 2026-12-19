@@ -165,3 +165,27 @@ export async function verifyWorkerRefusal({ db, open }) {
   assert.equal(await rpc(db,worker,'lamthem_push_open',[found[0].id]),null);
   console.log('OK Refus idempotent, Realtime privé, Push unique et ouverture de la demande');
 }
+
+export async function verifyRequesterAcceptance({ db }) {
+  const { requester, worker, other } = users;
+  const acceptedJob = await paymentMission(db,{
+    requester:requester.id,workers:[worker.id],daysAgo:-4,lifecycle:'active',
+  });
+  const [invitation] = acceptedJob.ids;
+  const event = recipient => db.query(
+    "insert into lamthem.invitation_events(recipient_id,invitation_id,kind,happened_at) values($1,$2,'worker_accepted',clock_timestamp()) on conflict do nothing",
+    [recipient,invitation]);
+  await event(requester.id);
+  await event(requester.id);
+
+  const topic = 'lamthem-offer-user:' + requester.id;
+  await db.query("select set_config('realtime.topic',$1,false)",[topic]);
+  const broadcast = "select payload,private from realtime.messages where topic=$1 and event='worker_accepted' and payload->>'id'=$2";
+  assert.deepEqual(await contact(db,requester,broadcast,[topic,invitation]),
+    [{payload:{id:invitation,job:acceptedJob.job},private:true}]);
+  assert.deepEqual(await contact(db,worker,broadcast,[topic,invitation]),[]);
+  assert.deepEqual(await contact(db,other,broadcast,[topic,invitation]),[]);
+  const inbox = await rpc(db,requester,'lamthem_notification_center',[requester.id]);
+  assert.equal(inbox.notifications.filter(item => item.kind==='worker_accepted' && item.job===acceptedJob.job).length,1);
+  console.log('OK Acceptation diffusée une seule fois et visible dans les notifications du demandeur');
+}
