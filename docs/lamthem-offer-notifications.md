@@ -4,7 +4,9 @@ La notification interne reste la source de l'invitation. PostgreSQL inscrit la l
 
 L'application ouverte écoute le canal Realtime privé du travailleur. Le message transporte l'identifiant de l'offre et l'heure de l'événement. La fenêtre valide à nouveau l'accès via l'API habituelle et utilise la même procédure d'acceptation ou de refus que la liste des invitations. La sonnerie originale se règle dans **Cá nhân → Thông báo → Âm thanh lời mời làm việc**. L'application la joue au maximum 20 secondes après activation par l'utilisateur. La fermeture de l'alerte laisse l'offre dans la liste. La date limite de l'offre reste celle décidée par le serveur.
 
-Le Service Worker laisse le système présenter une notification générique en arrière-plan. Les sons et vibrations dépendent de l'appareil et de ses réglages. Un registre local par installation évite de faire sonner une même offre via deux chemins. Aucun changement n'est nécessaire pour les appareils déjà inscrits à Web Push.
+Le Service Worker laisse le système présenter une notification générique en arrière-plan. Les sons et vibrations dépendent de l'appareil et de ses réglages. Au premier plan, l'écran d'offre s'affiche même lorsque le système a déjà pris en charge l'alerte sonore. Le Service Worker conserve le son système si la fenêtre ne confirme pas le démarrage de la sonnerie. Le registre local évite qu'une même offre sonne via les deux chemins.
+
+Un toucher sur la notification ouvre l'écran d'offre si l'invitation est encore ouverte. Pour une invitation déjà traitée ou fermée, Làm Thêm affiche son état dans le détail habituel.
 
 ## Mesures
 

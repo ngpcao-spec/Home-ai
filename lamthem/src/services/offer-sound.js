@@ -72,5 +72,5 @@ export function createOfferSound({
     return true;
   }
 
-  return { supported: Boolean(contextType), unlock, play, stop };
+  return { supported: Boolean(contextType), ready: () => context?.state === 'running', unlock, play, stop };
 }

@@ -285,3 +285,63 @@ test('a background invitation uses system vibration once and honours the local m
   assert.equal(notifications[4].vibrate,undefined);
   assert.deepEqual(Object.keys(notifications[4].data),['ref','binding']);
 });
+
+test('a foreground window can silence the push only by confirming its own sound', async () => {
+  const script = await readFile(new URL('../lamthem/push-sw.js',import.meta.url),'utf8');
+  const owner = randomUUID();
+  const binding = randomUUID();
+  const state = { active: { owner,binding },seen:{} };
+  const played = new Set();
+  const offered = [];
+  const shown = [];
+  let acknowledge = false;
+  let handlePush;
+  const self = {
+    addEventListener(type,handler) { if (type==='push') handlePush = handler; },
+    registration: {
+      scope:'https://example.invalid/Home-ai/lamthem/',
+      async showNotification(_title, options) { shown.push(options); },
+    },
+    clients: { async matchAll() {
+      return [{
+        url:'https://example.invalid/Home-ai/lamthem/', focused:true, visibilityState:'visible',
+        postMessage(message,[port]) {
+          offered.push(message);
+          if (acknowledge) played.add(message.id);
+          port.postMessage(acknowledge);
+          port.close();
+        },
+      }];
+    } },
+  };
+  vm.runInNewContext(script.replace(/^import [^\n]+\n/,''),{
+    self,URL,Date,MessageChannel,setTimeout,clearTimeout,
+    pushState: async change => { change?.(state); return state; },
+    async claimOfferAlert(_owner,id) {
+      if (played.has(id)) return false;
+      played.add(id);
+      return true;
+    },
+  });
+  const fire = id => new Promise((resolve,reject) => handlePush({
+    data:{json:()=>({ v:1,ref:randomUUID(),binding,kind:'received',invitation:id,
+      at:new Date().toISOString(),expires:Date.now()+60_000 })},
+    waitUntil:task=>task.then(resolve,reject),
+  }));
+
+  const system = randomUUID();
+  await fire(system);
+  assert.equal(shown[0].silent,undefined);
+  assert.equal(shown[0].vibrate.length,3);
+  assert.equal(offered[0].id,system);
+
+  acknowledge = true;
+  await fire(randomUUID());
+  assert.equal(shown[1].silent,true);
+  assert.equal(shown[1].vibrate,undefined);
+
+  acknowledge = false;
+  await fire(system);
+  assert.equal(shown[2].silent,true);
+  assert.equal(offered[2].id,system);
+});

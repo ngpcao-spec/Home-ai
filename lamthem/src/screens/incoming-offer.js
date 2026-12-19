@@ -1,4 +1,4 @@
-import { claimOfferAlert, pushState } from '../../push-state.js';
+import { claimOfferAlert, claimOfferPresentation, pushState } from '../../push-state.js';
 import { icon } from '../components/icons.js';
 import { timeInVietnam, TIME_ZONE } from '../domain/calendar.js';
 import { recruitmentVnd } from '../domain/recruitment.js';
@@ -36,7 +36,7 @@ function offerContent(invitation) {
 }
 
 export function createIncomingOffers({ repository, openDetail, detailIsOpen, changed, announce, onRecruitmentResponse, onConnected,
-  sound = createOfferSound(), claim = claimOfferAlert } = {}) {
+  sound = createOfferSound(), claim = claimOfferAlert, claimPresentation = claimOfferPresentation } = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'incoming-offer';
   dialog.setAttribute('aria-labelledby', 'incoming-offer-title');
@@ -73,47 +73,78 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
 
   function inspect(id) {
     remember(id);
+    pending.get(id)?.reportSound?.(false);
     pending.delete(id);
     if (active?.invitation.id === id) hide();
+  }
+
+  function clearPending() {
+    for (const offer of pending.values()) offer.reportSound?.(false);
+    pending.clear();
+  }
+
+  function show(result, remaining) {
+    remember(result.invitation.id);
+    active = result;
+    dialog.innerHTML = offerContent(result.invitation);
+    dialog.showModal();
+    performance.clearMarks('lamthem-incoming-offer-shown');
+    performance.mark('lamthem-incoming-offer-shown');
+    expiresTimer = setTimeout(() => {
+      hide();
+      announce('Lời mời đã hết hạn.');
+      void next();
+    }, remaining);
+  }
+
+  function openFromNotification(owner, result) {
+    const invitation = result.invitation;
+    const remaining = Date.parse(invitation?.expires_at) - Date.parse(result.server_now);
+    if (!owner || owner !== actor || !visible() || invitation?.state !== 'open' ||
+      !idPattern.test(invitation.id) || !(remaining > 0)) return false;
+    if (active?.invitation.id === invitation.id) return true;
+
+    inspect(invitation.id);
+    hide();
+    show(result, remaining);
+    return true;
   }
 
   async function next() {
     if (!actor || !visible() || checking || active || showingResponse()) return;
     const entry = pending.entries().next().value;
     if (!entry) return;
-    const [id, at] = entry;
+    const [id, offer] = entry;
     const owner = actor;
     const started = performance.now();
     const token = epoch;
     checking = id;
-    const eligible = () => epoch === token && actor === owner && visible() && !showingResponse() &&
-      pending.has(id) && !handled.has(id);
+    let sounded = false;
+    const eligible = () => epoch === token && actor === owner && visible() && !active && !showingResponse() &&
+      pending.get(id) === offer && !handled.has(id);
     try {
       const result = await repository().detail(owner, id);
       const serverTime = Date.parse(result.server_now);
-      const age = serverTime - at + (performance.now() - started);
+      const age = serverTime - offer.at + (performance.now() - started);
       const left = Date.parse(result.invitation?.expires_at) - serverTime - (performance.now() - started);
       if (!eligible() || result.invitation?.id !== id || result.invitation?.state !== 'open' ||
         !Number.isFinite(age) || age < -3000 || age > freshnessMs || !(left > 0)) return;
-      if (!await claim(owner, id) || !eligible()) return;
-      remember(id);
-      active = result;
-      dialog.innerHTML = offerContent(result.invitation);
-      dialog.showModal();
-      performance.clearMarks('lamthem-incoming-offer-shown');
-      performance.mark('lamthem-incoming-offer-shown');
-      if (enabled) sound.play(true);
-      expiresTimer = setTimeout(() => {
-        hide();
-        announce('Lời mời đã hết hạn.');
-        void next();
-      }, left);
+      if (!await claimPresentation(owner, id).catch(() => true) || !eligible()) return;
+
+      show(result, left);
+      // The shared claim coordinates sound only. The offer can still appear if Push sounded first.
+      if (enabled && sound.ready() && await claim(owner, id) && active === result && visible() && enabled) {
+        sounded = sound.play(true);
+      }
     } catch {
-      // The normal inbox remains available if detail or local storage is unavailable.
+      // The system notification and normal inbox remain available when detail or audio fails.
     } finally {
+      offer.reportSound?.(sounded);
       if (epoch === token) {
         checking = null;
-        if (!showingResponse()) pending.delete(id);
+        if (pending.get(id) === offer && !showingResponse() && (!active || active.invitation.id === id)) {
+          pending.delete(id);
+        }
         if (!active) void next();
       }
     }
@@ -140,9 +171,17 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
     if (event !== 'offer' || !Number.isFinite(at) || !visible()) return false;
     if (handled.has(payload.id) || pending.has(payload.id)) return true;
     if (pending.size >= 12) return false;
-    pending.set(payload.id, at);
+    pending.set(payload.id, { at });
     void next();
     return true;
+  }
+
+  async function receivePush(payload, owner) {
+    if (!receive('offer', payload, owner) || !enabled || !sound.ready()) return false;
+    const offer = pending.get(payload.id);
+    if (!offer) return false;
+    offer.soundResult ??= new Promise(resolve => { offer.reportSound = resolve; });
+    return offer.soundResult;
   }
 
   function account(owner) {
@@ -150,7 +189,7 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
     epoch++;
     disconnect?.();
     hide();
-    pending.clear();
+    clearPending();
     handled.clear();
     checking = null;
     deciding = false;
@@ -192,7 +231,7 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
   function quiet() {
     if (!visible()) {
       hide();
-      pending.clear();
+      clearPending();
     } else void next();
   }
 
@@ -201,7 +240,7 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
   }
   document.addEventListener('pointerup', prime, { passive: true });
   document.addEventListener('keydown', prime);
-  window.addEventListener('pagehide', () => { hide(); pending.clear(); });
+  window.addEventListener('pagehide', () => { hide(); clearPending(); });
 
   function choose(action) {
     if (!active) return;
@@ -225,5 +264,5 @@ export function createIncomingOffers({ repository, openDetail, detailIsOpen, cha
     void next();
   }
 
-  return { account, inspect, quiet, receive, resume, settings, setSound, preview };
+  return { account, inspect, quiet, receive, receivePush, openFromNotification, resume, settings, setSound, preview };
 }

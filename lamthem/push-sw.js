@@ -67,7 +67,7 @@ async function notifyForeground(owner, id, at) {
       port1.close();
       resolve(accepted);
     };
-    const timer = setTimeout(() => finish(false), 150);
+    const timer = setTimeout(() => finish(false), 350);
     port1.onmessage = event => finish(event.data === true);
     client.postMessage({ type: 'lamthem-push-offer', owner, id, at }, [port2]);
   });
@@ -78,7 +78,6 @@ async function display(payload) {
     || !bodies.has(payload.kind) || !Number.isFinite(payload.expires) || payload.expires <= Date.now()) return;
   let permitted = false;
   let owner;
-  let foregroundAlert = false;
   let muted = false;
   await pushState(state => {
     if (state.active?.binding !== payload.binding || state.seen[payload.ref]) return;
@@ -86,16 +85,14 @@ async function display(payload) {
     state.seen = Object.fromEntries(Object.entries(state.seen).filter(([, expires]) => expires > now).slice(-199));
     state.seen[payload.ref] = payload.expires;
     owner = state.active.owner;
-    foregroundAlert = (state.offerAlerts?.[owner + ':' + payload.invitation] ?? 0) > now;
     muted = payload.kind === 'received' && state.offerSound?.[owner] === false;
     permitted = true;
   });
   if (!permitted) return;
   const freshOffer = payload.kind === 'received' && identifier.test(payload.invitation) &&
     Number.isFinite(Date.parse(payload.at));
-  const foreground = freshOffer && (foregroundAlert ||
-    await notifyForeground(owner, payload.invitation, payload.at).catch(() => false));
-  const silent = muted || foreground ||
+  const soundedInApp = freshOffer && await notifyForeground(owner, payload.invitation, payload.at).catch(() => false);
+  const silent = muted || soundedInApp ||
     (freshOffer && !await claimOfferAlert(owner, payload.invitation).catch(() => false));
   if (freshOffer && (await pushState()).active?.binding !== payload.binding) return;
   await self.registration.showNotification('Làm Thêm', {

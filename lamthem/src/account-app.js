@@ -354,6 +354,7 @@ const invitationInbox = createInvitationInbox({
   },
   unreadChats: async owner => (await chatRepository.unread(owner)).threads,
   inspected: id => incomingOffers.inspect(id),
+  presentIncomingOffer: (owner, result) => incomingOffers.openFromNotification(owner, result),
   accepted: refreshCalendarBookings,
   reconfirmed: () => void loadUpcoming(),
   missionChanged: () => {
@@ -562,7 +563,7 @@ function openPendingNotification() {
   if (route.kind === 'push') { void openPushReference(route.id); return; }
   if (route.kind === 'chat') openChat(route.id);
   else if (route.kind === 'review') openReviews(route.id);
-  else if (route.kind === 'invitation') void invitationInbox.open(route.id);
+  else if (route.kind === 'invitation') void invitationInbox.open(route.id, { fromPush: route.fromPush });
   else void recruitmentEditor.open(userId, { id: route.id });
 }
 
@@ -573,7 +574,7 @@ async function openPushReference(ref) {
     if (session !== epoch || screen !== 'jobs') return;
     const route = target && notificationRoute('#/jobs/' + target.kind + '/' + target.id);
     if (!route || route.kind === 'push') throw new Error('PUSH_UNAVAILABLE');
-    pendingNotification = route;
+    pendingNotification = { ...route, fromPush: true };
     jobsTab = route.kind === 'recruitment' ? 'posted' : 'invitations';
     setRoute('jobs');
   } catch {
@@ -1185,8 +1186,16 @@ navigator.serviceWorker?.addEventListener('message', event => {
   if (event.source?.scriptURL !== new URL('../push-sw.js', import.meta.url).href) return;
   if (event.data?.type === 'lamthem-push-offer') {
     const { owner, id, at } = event.data;
-    const handling = Boolean(userId && !signingOut && owner === userId && incomingOffers.receive('offer', { id, at }, owner));
-    event.ports[0]?.postMessage(handling);
+    const port = event.ports[0];
+    if (!userId || signingOut || owner !== userId) {
+      port?.postMessage(false);
+      port?.close();
+      return;
+    }
+    void incomingOffers.receivePush({ id, at }, owner).then(sounded => {
+      port?.postMessage(sounded);
+      port?.close();
+    });
     return;
   }
   const route = notificationRoute(event.data?.hash);
