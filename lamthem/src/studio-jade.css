@@ -659,6 +659,8 @@
 .jade-message-center { max-inline-size: 720px; }
 .jade-message-center > * + * { margin-block-start: var(--jade-3); }
 .jade-conversations { display: grid; gap: var(--jade-2); margin-block-end: 0; padding: 0; list-style: none; }
+.jade-home-requests { margin-block-start: 0; }
+.jade-home-requests .jade-thumbnail { inline-size: 40px; block-size: 40px; border-radius: var(--jade-radius-small); }
 .jade-conversation { background: var(--paper); box-shadow: var(--jade-depth); }
 .jade-thread-icon { background: var(--jade-pale); }
 .jade-message-center > .button { max-inline-size: 420px; }
@@ -771,7 +773,6 @@
 }
 
 /* The assistant uses the same sheet and controls as the rest of Studio Jade. */
-[data-saved-needs-home]:empty,
 .assistant-alert:empty { display: none; }
 .assistant-note { color: var(--jade-secondary); font-size: .875rem; line-height: 1.55; }
 
@@ -934,8 +935,6 @@
 .assistant-summary-value { font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 .assistant-summary-value small { display: block; font-size: .8125rem; font-weight: 400; }
 .assistant-times { font-size: .85rem; font-variant-numeric: tabular-nums; }
-.assistant-saved-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--jade-2); }
-.assistant-saved-heading h2 { font-size: 1.16rem; }
 .assistant-need-card {
   display: grid;
   grid-template-columns: var(--jade-touch) minmax(0, 1fr) auto;

@@ -197,7 +197,13 @@ const routes = {
   lamthem_recruitment_catalogue: () => ({ catalogue, locations, default_radius_m: 5000 }),
   lamthem_recruitment_suggestions: () => search.get('suggestions') === 'empty' ? { defaults: suggestionsFixture.defaults, locations: [] }
     : { ...suggestionsFixture, locations },
-  lamthem_list_recruitment: () => ({ items: fixtureJobs() }),
+  lamthem_list_recruitment: ({ p_before, p_before_id }) => ({
+    items: fixtureJobs()
+      .filter(job => !p_before || !p_before_id || job.updated_at < p_before
+        || (job.updated_at === p_before && job.id < p_before_id))
+      .sort((left, right) => right.updated_at.localeCompare(left.updated_at) || right.id.localeCompare(left.id))
+      .slice(0, 20),
+  }),
   lamthem_get_recruitment: ({ p_job_id }) => fixtureJobs().find(job => job.id === p_job_id) ?? { fixtureError: 'P0002' },
   lamthem_save_recruitment: saveFixtureRecruitment,
   lamthem_list_saved_needs: ({ p_before_id }) => ({ items: p_before_id ? [] : saved.needs.slice(0, 20) }),

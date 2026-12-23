@@ -44,7 +44,10 @@ function renderScreen() {
   if (screen === 'home') {
     const terms = data.accepted.map(item => ({ ...item, pay_vnd: item.rate, pay_type: 'hourly' }));
     main.innerHTML = renderHome({ ...data, pendingInvitations: data.invitations.length,
-      homeMissions: collectHomeMissions(data.accepted, terms) }, state);
+      homeMissions: collectHomeMissions(data.accepted, terms) }, state, {
+      ready: true,
+      items: data.posted.map(job => ({ id: job.id, activity: job.title, headcount: job.needed, state: 'confirmed' })),
+    });
   }
   if (screen === 'jobs') main.innerHTML = renderJobs(data, jobsTab);
   if (screen === 'messages') main.innerHTML = renderMessageCenter();
@@ -188,6 +191,8 @@ const actions = {
   'worker-registration': () => void demoRegistration.open(),
   'home-invitations': () => openJobs('invitations'),
   'home-accepted': () => openJobs('accepted'),
+  'recruitment-posted': () => openJobs('posted'),
+  'recruitment-open': control => openJob(control.dataset.value),
   'focus-recruitment': openDemoRecruitment,
   skip: () => main.focus(),
   close: () => sheet.close(),

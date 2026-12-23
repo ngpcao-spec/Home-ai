@@ -7,7 +7,8 @@ import { notificationLink, notificationRoute } from './domain/notification-links
 import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
 import { renderCalendar } from './screens/calendar.js';
 import { createChat } from './screens/chat.js';
-import { collectHomeMissions, homeCount, renderHeroHours, renderHome, renderReadyCard, renderScheduleShortcut, renderUpcoming } from './screens/home.js';
+import { collectHomeMissions, homeCount, needsMoreHomeRequests, renderHeroHours, renderHome, renderHomeRequests, renderReadyCard,
+  renderScheduleShortcut, renderUpcoming } from './screens/home.js';
 import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
@@ -15,7 +16,6 @@ import { renderMessageCenter } from './screens/messages.js';
 import { createReferenceLocationEditor } from './screens/match-reference.js';
 import { createRecruitmentEditor } from './screens/recruitment-editor.js';
 import { renderRecruitmentList } from './screens/recruitment.js';
-import { renderSavedNeeds } from './screens/recruitment-assistant.js';
 import { createSettlement } from './screens/settlement.js';
 import { createReviewRepository, createReviews } from './screens/reviews.js';
 import { PROFILE_SECTIONS } from './screens/profile.js';
@@ -333,10 +333,17 @@ const workerRegistration = createWorkerRegistration({
 });
 
 function updatePostedPanel() {
-  if (screen === 'jobs' && jobsTab === 'posted') {
+  if (screen === 'home') {
+    const panel = main.querySelector('[data-home-posted]');
+    if (panel) panel.innerHTML = renderHomeRequests(requestsList);
+  } else if (screen === 'jobs' && jobsTab === 'posted') {
     const panel = main.querySelector('#job-results');
     if (panel) panel.innerHTML = renderRecruitmentList(requestsList);
   }
+}
+
+function loadHomeRequests() {
+  if (!requestsList.ready || needsMoreHomeRequests(requestsList)) void loadRequests(requestsList.ready);
 }
 
 async function loadRequests(more = false) {
@@ -347,12 +354,16 @@ async function loadRequests(more = false) {
   list.error = false;
   updatePostedPanel();
   try {
-    const data = await recruitment.list(owner, more ? list.items.at(-1) : null);
-    if (list !== requestsList || owner !== userId) return;
-    if (!Array.isArray(data.items)) throw new Error('Invalid Làm Thêm request list');
-    list.items = more ? [...list.items, ...data.items] : data.items;
-    list.more = data.items.length === 20;
-    list.ready = true;
+    let before = more ? list.items.at(-1) : null;
+    do {
+      const data = await recruitment.list(owner, before);
+      if (list !== requestsList || owner !== userId) return;
+      if (!Array.isArray(data.items)) throw new Error('Invalid Làm Thêm request list');
+      list.items = before ? [...list.items, ...data.items] : data.items;
+      list.more = data.items.length === 20;
+      list.ready = true;
+      before = data.items.at(-1);
+    } while (screen === 'home' && needsMoreHomeRequests(list));
   } catch {
     list.error = true;
   } finally {
@@ -366,10 +377,6 @@ const recruitmentEditor = createRecruitmentEditor({
   repository: () => recruitment,
   needsRepository: () => savedNeeds,
   announce,
-  onNeedsChanged() {
-    const entry = main.querySelector('[data-saved-needs-home]');
-    if (entry) entry.innerHTML = renderSavedNeeds(recruitmentEditor.needs(), { home: true });
-  },
   matchingRepository: () => matching,
   invitationRepository: () => invitations,
   onInvitationsSent: count => announce('Đã gửi ' + count + ' lời mời riêng.'),
@@ -377,7 +384,7 @@ const recruitmentEditor = createRecruitmentEditor({
   onSaved(confirmed) {
     request = '';
     requestsList = newRequestsList();
-    if (screen === 'jobs' && jobsTab === 'posted') void loadRequests();
+    if (screen === 'home' || (screen === 'jobs' && jobsTab === 'posted')) void loadRequests();
     announce(confirmed ? 'Đã xác nhận yêu cầu.' : 'Đã lưu bản nháp.');
   },
 });
@@ -564,7 +571,7 @@ function renderAccount() {
   };
   document.title = `${screenLabel(screen)} · Làm Thêm`;
   if (screen === 'home') main.innerHTML = renderHome({ ...data, ...homeActivity() },
-    { availabilityUntil, availabilityStatus }, renderSavedNeeds(recruitmentEditor.needs(), { home: true }));
+    { availabilityUntil, availabilityStatus }, requestsList);
   if (screen === 'jobs') {
     const content = jobsTab === 'posted' ? renderRecruitmentList(requestsList) : invitationInbox.render(jobsTab);
     main.innerHTML = renderJobs(data, jobsTab, content, invitationInbox.pending());
@@ -595,7 +602,7 @@ function setRoute(next, moveFocus = false) {
   renderAccount();
   if (userId && enteringHome) {
     refreshHomeActivity();
-    void recruitmentEditor.loadNeeds(userId);
+    loadHomeRequests();
     if (!schedule) void loadSchedule(true);
   }
   if (userId && screen === 'messages') { void invitationInbox.load('accepted'); privateChat.resume(); }
@@ -735,7 +742,7 @@ async function applySession(session, returnedDraft = null) {
     void loadCalendarBookings();
   }
   if (id && screen === 'home') {
-    void recruitmentEditor.loadNeeds(id);
+    loadHomeRequests();
     void loadAvailability();
     refreshHomeActivity();
     void loadSchedule(true);
@@ -1005,7 +1012,7 @@ const actions = {
   'focus-recruitment': () => void recruitmentEditor.open(userId, { description: request }),
   'messages-refresh': () => void invitationInbox.load('accepted'),
   'messages-more': () => void invitationInbox.load('accepted', true),
-  'messages-posted': () => { jobsTab = 'posted'; setRoute('jobs', true); },
+  'recruitment-posted': () => { jobsTab = 'posted'; setRoute('jobs', true); },
   notifications: () => void invitationInbox.showNotifications(),
   'offer-sound-toggle': () => void incomingOffers.setSound(!incomingOffers.settings().enabled),
   'offer-sound-preview': () => void incomingOffers.preview(),
@@ -1054,7 +1061,6 @@ const actions = {
   'recruitment-open': button => void recruitmentEditor.open(userId, { id: button.dataset.value }),
   'recruitment-reuse': button => void recruitmentEditor.open(userId, { id: button.dataset.value, reuse: true }),
   'needs-open': () => void recruitmentEditor.openNeeds(userId),
-  'need-reuse': button => recruitmentEditor.openNeed(userId, button.dataset.value),
   'recruitment-retry': () => void loadRequests(),
   'recruitment-more': () => void loadRequests(true),
   'jobs-tab': button => chooseJobsTab(button.dataset.value),

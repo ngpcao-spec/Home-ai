@@ -23,6 +23,6 @@ export function renderMessageCenter(threads = [], accepted = {}) {
     ${accepted.error ? `<p role="alert">Chưa tải được các công việc đã nhận.
       <button class="text-button" type="button" data-action="messages-refresh">Thử lại</button></p>` : ''}
     ${accepted.next ? '<button class="button outline" type="button" data-action="messages-more">Xem thêm</button>' : ''}
-    <button class="button jade-action-secondary" type="button" data-action="messages-posted">${icon('briefcase')} Tin nhắn theo công việc đã đăng</button>
+    <button class="button jade-action-secondary" type="button" data-action="recruitment-posted">${icon('briefcase')} Tin nhắn theo công việc đã đăng</button>
   </section>`;
 }

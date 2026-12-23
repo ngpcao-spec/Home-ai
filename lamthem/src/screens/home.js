@@ -1,11 +1,15 @@
 import { isDay, isTime, shiftDays, shortDate, timeInVietnam, timeRange, todayInVietnam, vietnamInstant, weekdayIndex } from '../domain/calendar.js';
 import { recruitmentVnd } from '../domain/recruitment.js';
 import { icon } from '../components/icons.js';
-import { jadeCategory } from '../components/jade-illustrations.js';
+import { jadeCategory, jadeThumbnail } from '../components/jade-illustrations.js';
 import { escapeHtml } from '../utils/html.js';
 import { upcomingMission, upcomingMissionAction } from './invitations.js';
 
 const countFormat = new Intl.NumberFormat('vi-VN');
+const requestDate = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
+});
+const homeRequestLimit = 3;
 const missionIcons = {
   food: 'utensils', hotel: 'briefcase', home: 'sparkles', event: 'people',
   shop: 'bag', handling: 'box', delivery: 'box', office: 'list', media: 'photo',
@@ -56,7 +60,7 @@ function homeAction(action, glyph, title, description, primary = false) {
   </button>`;
 }
 
-export function renderHome(data, state, savedNeeds = '') {
+export function renderHome(data, state, requests = {}) {
   return `<div class="jade-home">
     <section class="jade-hero">
       <picture><source media="(min-width: 700px)" srcset="./assets/studio-jade/calendar-wide.webp">
@@ -81,8 +85,48 @@ export function renderHome(data, state, savedNeeds = '') {
       <div data-home-upcoming>${renderUpcoming(data)}</div>
     </section>
     ${renderScheduleShortcut(data)}
-    <div data-saved-needs-home>${savedNeeds}</div>
+    <section aria-labelledby="home-posted-title">
+      <div class="jade-upcoming-heading">
+        <h2 id="home-posted-title">Yêu cầu đã đăng</h2>
+        <button class="jade-see-all" type="button" data-action="recruitment-posted"
+          aria-label="Xem tất cả yêu cầu đã đăng">Xem tất cả ${icon('chevronRight')}</button>
+      </div>
+      <div data-home-posted>${renderHomeRequests(requests)}</div>
+    </section>
   </div>`;
+}
+
+function recentPostedRequests(items) {
+  return items.filter(item => item.state === 'confirmed').slice(0, homeRequestLimit);
+}
+
+export function needsMoreHomeRequests({ items, more }) {
+  return more && recentPostedRequests(items).length < homeRequestLimit;
+}
+
+export function renderHomeRequests({ items = [], ready, loading, error }) {
+  const posted = recentPostedRequests(items);
+  if (!posted.length) {
+    if (error) return '<div class="jade-home-empty" role="alert"><p>Không thể tải yêu cầu đã đăng.</p>'
+      + '<button class="button outline" type="button" data-action="recruitment-retry">Thử lại</button></div>';
+    if (loading || !ready) return '<p class="jade-home-empty" role="status">Đang tải yêu cầu đã đăng…</p>';
+    return '<p class="jade-home-empty">Bạn chưa đăng yêu cầu tuyển người.</p>';
+  }
+  return `<ul class="jade-conversations jade-home-requests">
+    ${posted.map(item => {
+      const title = item.activity || 'Yêu cầu tuyển người';
+      const headcount = Number(item.headcount);
+      const updated = Date.parse(item.updated_at);
+      const details = [
+        Number.isSafeInteger(headcount) && headcount > 0 ? countFormat.format(headcount) + ' người' : '',
+        Number.isFinite(updated) ? 'Cập nhật ' + requestDate.format(updated) : '',
+      ].filter(Boolean).join(' · ');
+      const thumbnail = jadeThumbnail(undefined, title) || '<span class="jade-thread-icon">' + icon('briefcase') + '</span>';
+      return `<li><button class="jade-conversation" type="button" data-action="recruitment-open" data-value="${escapeHtml(item.id)}">
+        ${thumbnail}<span><strong>${escapeHtml(title)}</strong>${details ? '<small>' + escapeHtml(details) + '</small>' : ''}</span>
+        ${icon('chevronRight')}</button></li>`;
+    }).join('')}
+  </ul>`;
 }
 
 function todayHours(data) {

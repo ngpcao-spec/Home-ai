@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { collectHomeMissions, renderHome, renderUpcoming } from '../lamthem/src/screens/home.js';
+import { collectHomeMissions, needsMoreHomeRequests, renderHome, renderHomeRequests, renderUpcoming } from '../lamthem/src/screens/home.js';
 
 const day = '2026-12-19';
 const now = Date.parse(day + 'T12:00:00+07:00');
@@ -54,4 +54,36 @@ test('Les compteurs de l’accueil distinguent un téléchargement, une erreur e
   assert.match(document.querySelector('[data-home-upcoming]').textContent, /Đang tải/);
   assert.match(renderUpcoming({ upcoming: { error: true } }), /Thử lại/);
   assert.match(renderUpcoming({ homeMissions: [] }), /Chưa có công việc trong 30 ngày tới/);
+});
+
+test('L’accueil affiche les trois dernières demandes confirmées et permet de les ouvrir', () => {
+  const updated = '2026-12-21T18:00:00Z';
+  const items = [
+    { id: 'draft', state: 'draft', activity: 'Bản nháp', updated_at: updated },
+    { id: 'recent', state: 'confirmed', activity: 'Phục vụ <i>nhà hàng</i>', headcount: 2, updated_at: updated },
+    { id: 'next', state: 'confirmed', activity: 'Hỗ trợ sự kiện', headcount: 1, updated_at: updated },
+    { id: 'another', state: 'confirmed', activity: 'Dọn phòng', headcount: 4, updated_at: updated },
+    { id: 'older', state: 'confirmed', activity: 'Bán hàng', headcount: 1, updated_at: updated },
+  ];
+  const html = renderHome({}, {}, { items, ready: true });
+  const document = new JSDOM(html).window.document;
+  const section = document.querySelector('[aria-labelledby=home-posted-title]');
+  const rows = [...section.querySelectorAll('[data-action=recruitment-open]')];
+  assert.deepEqual(rows.map(row => row.dataset.value), ['recent', 'next', 'another']);
+  assert.equal(rows[0].querySelector('strong').textContent, 'Phục vụ <i>nhà hàng</i>');
+  assert.equal(rows[0].querySelector('strong i'), null);
+  assert.match(rows[0].querySelector('small').textContent, /2 người · Cập nhật 22\/12\/2026/);
+  assert.equal(section.querySelector('[data-action=recruitment-posted]').textContent.trim(), 'Xem tất cả');
+  assert.equal(document.querySelector('[data-action=needs-open]'), null);
+});
+
+test('L’accueil cherche les demandes confirmées au-delà d’une première page de brouillons', () => {
+  const draft = { id: 'draft', state: 'draft' };
+  const confirmed = { id: 'posted', state: 'confirmed' };
+  assert.equal(needsMoreHomeRequests({ items: [draft], more: true }), true);
+  assert.equal(needsMoreHomeRequests({ items: [draft], more: false }), false);
+  assert.equal(needsMoreHomeRequests({ items: [draft, confirmed, confirmed, confirmed], more: true }), false);
+  assert.match(renderHomeRequests({ items: [draft], ready: true, loading: true }), /Đang tải yêu cầu đã đăng/);
+  assert.match(renderHomeRequests({ items: [draft], ready: true }), /Bạn chưa đăng yêu cầu/);
+  assert.match(renderHomeRequests({ items: [], error: true }), /recruitment-retry/);
 });

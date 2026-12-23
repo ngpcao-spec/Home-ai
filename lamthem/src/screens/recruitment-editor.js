@@ -13,7 +13,7 @@ import { resolutionForm, resolutionReason } from './mission-resolution.js';
 const assistantTitle = 'Trợ lý tuyển dụng';
 
 export function createRecruitmentEditor({ sheet, body, showSheet, repository, matchingRepository, invitationRepository,
-  needsRepository, ensureProfile, connectionMessage, announce, onSaved, onInvitationsSent, onNeedsChanged }) {
+  needsRepository, ensureProfile, connectionMessage, announce, onSaved, onInvitationsSent }) {
   let editor = null;
   let needs = { items: [] };
   let quickAnswers = {};
@@ -414,7 +414,6 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
         state.error = true;
       } finally {
         state.loading = null;
-        if (needs === state) onNeedsChanged();
       }
     })();
     return state.loading;
@@ -450,10 +449,9 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
   }
 
   function updateNeeds(value, item, deletedId) {
-    // Invalidate an in-flight home refresh before replacing the local snapshot.
+    // Keep an in-flight list request from replacing this fresher snapshot.
     needs = { ...needs, owner: value.owner, loading: false, items: needs.items.filter(row => row.id !== (item?.id ?? deletedId)) };
     if (item) needs.items.unshift(item);
-    onNeedsChanged();
   }
 
   function nameNeed(value, action, item) {
@@ -756,7 +754,7 @@ export function createRecruitmentEditor({ sheet, body, showSheet, repository, ma
     if (!document.hidden && hourCards && editor && current(editor) && !editor.busy
         && Number(hourCards.dataset.hourRefresh) <= Date.now()) renderFlow(editor);
   });
-  return { open, openNeeds, openNeed, loadNeeds, needs: () => needs.items, reset,
+  return { open, openNeeds, reset,
     refreshVisibleProgress(job) {
       if (editor?.draft?.state === 'confirmed' && (!job || editor.draft.id === job) && sheet.open && view('review')) {
         void refreshProgress(editor);

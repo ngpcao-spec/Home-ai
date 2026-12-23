@@ -333,22 +333,16 @@ function needExcerpt(need) {
     + '<br>' + (rate ? recruitmentVnd(rate) + (pay_type === 'hourly' ? '/giờ' : '/người') : '');
 }
 
-export function renderSavedNeeds(items, { home = false, more = false, error = false } = {}) {
-  if (home && !items.length) return '';
-  const subset = home ? items.slice(0, 3) : items;
-  const action = (id, label, item, style = 'outline') => home
-    ? '<button type="button" class="button ' + style + '" data-action="' + id + '" data-value="' + safe(item.id) + '">' + label + '</button>'
-    : control(id, label, 'data-value="' + safe(item.id) + '"', style);
-  return '<section class="assistant-saved" aria-label="Nhu cầu đã lưu"' + (home ? '' : ' data-recruitment-view="needs"') + '>'
-    + (home ? '<div class="assistant-saved-heading"><h2>Nhu cầu đã lưu</h2><button class="button assistant-text-button"'
-      + ' type="button" data-action="needs-open">Xem tất cả</button></div>' : '')
-    + (subset.length ? subset.map(item => '<article class="assistant-need-card">'
+export function renderSavedNeeds(items, { more = false, error = false } = {}) {
+  const action = (id, label, item, style = 'outline') => control(id, label, 'data-value="' + safe(item.id) + '"', style);
+  return '<section class="assistant-saved" aria-label="Nhu cầu đã lưu" data-recruitment-view="needs">'
+    + (items.length ? items.map(item => '<article class="assistant-need-card">'
       + (jadeThumbnail(undefined, item.activity) || '<span class="assistant-summary-icon">' + icon('briefcase') + '</span>')
       + '<div><h3>' + safe(item.name) + '</h3><p>' + needExcerpt(item) + '</p></div>'
       + '<div class="assistant-need-actions">' + action('need-reuse', 'Dùng lại', item)
-      + (home ? '' : action('need-edit', 'Sửa nhu cầu', item, 'assistant-text-button')
-        + action('need-rename', 'Đổi tên', item, 'assistant-text-button')
-        + action('need-remove', 'Xóa', item, 'assistant-text-button')) + '</div></article>').join('')
+      + action('need-edit', 'Sửa nhu cầu', item, 'assistant-text-button')
+      + action('need-rename', 'Đổi tên', item, 'assistant-text-button')
+      + action('need-remove', 'Xóa', item, 'assistant-text-button') + '</div></article>').join('')
       : '<p class="assistant-note">Bạn chưa có nhu cầu đã lưu.</p>')
-    + (!home && more ? control('need-more', 'Xem thêm') : '') + (error ? alert : '') + '</section>';
+    + (more ? control('need-more', 'Xem thêm') : '') + (error ? alert : '') + '</section>';
 }
