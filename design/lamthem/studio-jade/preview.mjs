@@ -59,9 +59,11 @@ const invited = () => ({ id: invitationId, activity: 'Hỗ trợ sự kiện', a
   ...(state.invited === 'accepted' ? { mission: { state: 'confirmed', actions: [] } } : {}),
 });
 const ready = () => ({ owner: account.id });
+const chatReads = state.chatReads ??= {};
+const readThrough = () => chatReads[persona] ?? '0';
 const thread = () => ({
   id: acceptedId, invitation: acceptedId, name: persona === 'worker' ? identities.requester.name : identities.worker.name,
-  activity, next_slot: firstSlot, read_through: '0', reason: 'open', server_now: today(),
+  activity, next_slot: firstSlot, read_through: readThrough(), reason: 'open', server_now: today(),
   closes_at: new Date(Date.parse(firstSlot.end) + 48 * 3600_000).toISOString(),
 });
 const view = message => ({ ...message, mine: message.by === persona });
@@ -183,10 +185,17 @@ const routes = {
   lamthem_notification_center: () => ({ notifications: persona === 'worker' ? [
     { id: 'fixture-1', kind: 'received', invitation: invitationId, activity: 'Hỗ trợ sự kiện', at: today() },
   ] : [] }),
-  lamthem_chat_unread: () => ({ threads: persona === 'requester' && state.messages.length === 3 ? [{ conversation: acceptedId, activity, at: today() }] : [] }),
+  lamthem_chat_unread: () => {
+    const unread = state.messages.filter(message => message.by !== persona && Number(message.id) > Number(readThrough()));
+    const latest = unread.at(-1);
+    return { unread_count: unread.length, threads: latest ? [{ conversation: acceptedId, activity, at: latest.at }] : [] };
+  },
   lamthem_chat_history: ({ p_after }) => ({ thread: thread(),
     messages: state.messages.filter(message => !p_after || Number(message.id) > Number(p_after)).map(view), more: false }),
-  lamthem_chat_mark_read: () => ({}),
+  lamthem_chat_mark_read: ({ p_last }) => {
+    if (Number(p_last) > Number(readThrough())) { chatReads[persona] = String(p_last); remember(); }
+    return {};
+  },
   lamthem_chat_send_text: ({ p_key, p_body }) => {
     const message = state.messages.find(item => item.key === p_key)
       ?? { id: String(state.messages.length + 1), by: persona, key: p_key, text: p_body, at: today() };

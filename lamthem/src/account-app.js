@@ -447,11 +447,21 @@ const privateChat = createChat({
   sheet, body: sheetBody, show: (title, content) => showSheet(title, content, 'chat'), repository: () => chatRepository, announce,
   updateUnread(count, threads) {
     const button = headerActions.querySelector('[data-action="notifications"]');
-    button.dataset.unread = count > 0;
-    button.querySelector('[data-chat-unread]').textContent = count ? count + ' cuộc trò chuyện có tin nhắn chưa đọc' : '';
-    const navBadge = navigation.querySelector('.jade-nav-unread');
-    if (navBadge) { navBadge.hidden = !count; navBadge.textContent = count > 9 ? '9+' : String(count); }
-    if (threads) { unreadThreads = threads; if (screen === 'messages') updateMessageCenter(); }
+    const unreadLabel = count ? count + ' tin nhắn chưa đọc' : '';
+    button.dataset.unread = threads.length > 0;
+    const status = button.querySelector('[data-chat-unread]');
+    const description = unreadLabel || (threads.length ? 'Có tin nhắn chưa đọc' : '');
+    if (status.textContent !== description) status.textContent = description;
+
+    const tab = navigation.querySelector('[data-screen="messages"]');
+    const badge = tab.querySelector('.jade-nav-unread');
+    badge.hidden = !count;
+    badge.textContent = count ? (count > 99 ? '99+' : String(count)) : '';
+    if (count) tab.setAttribute('aria-label', screenLabel('messages') + ', ' + unreadLabel);
+    else tab.removeAttribute('aria-label');
+
+    unreadThreads = threads;
+    if (screen === 'messages') updateMessageCenter();
     if (sheetBody.querySelector('[data-notification-center]')) invitationInbox.refreshVisibleNotifications();
   },
   openMission({ requester, job, invitation }) {

@@ -38,7 +38,7 @@ export function createChat({ sheet, body, show, repository, openMission, updateU
     if (ownerSession?.owner === owner) return;
     leave();
     ownerSession?.unsubscribe?.();
-    const session = owner ? { owner, unread: new Set(), connected: false } : null;
+    const session = owner ? { owner, connected: false } : null;
     ownerSession = session;
     updateUnread(0, []);
     if (!session) return;
@@ -62,9 +62,8 @@ export function createChat({ sheet, body, show, repository, openMission, updateU
     try {
       const result = await repository().unread(session.owner);
       if (ownerSession !== session || session.dirty) return;
-      session.unread = new Set(result.threads.map(item => item.conversation));
-      session.threads = result.threads;
-      updateUnread(session.unread.size, session.threads);
+      const count = Number.isSafeInteger(result.unread_count) && result.unread_count > 0 ? result.unread_count : 0;
+      updateUnread(count, result.threads);
     } catch {
       // An unavailable badge does not affect access to the conversation.
     } finally {
@@ -80,9 +79,6 @@ export function createChat({ sheet, body, show, repository, openMission, updateU
       void sync(active);
       if (document.visibilityState !== 'visible' || !atBottom(active)) void refreshUnread(session);
     } else if (payload.incoming) {
-      session.unread.add(payload.invitation);
-      if (session.refreshing) session.dirty = true;
-      updateUnread(session.unread.size);
       void refreshUnread(session);
     }
   }
@@ -202,13 +198,8 @@ export function createChat({ sheet, body, show, repository, openMission, updateU
     try {
       await repository().markRead(view.session.owner, view.id, last);
       saved = true;
-      if (!isCurrent(view)) return;
       view.acknowledged = last;
-      if (!afterId(view.lastIncoming, last) && view.session.unread.delete(view.id)) {
-        view.session.threads = (view.session.threads ?? []).filter(item => item.conversation !== view.id);
-        updateUnread(view.session.unread.size, view.session.threads);
-      }
-      if (view.session.refreshing) view.session.dirty = true;
+      void refreshUnread(view.session);
     } catch {
       // The read marker will be retried on resume or the next scroll.
     } finally {

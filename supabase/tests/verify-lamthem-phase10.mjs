@@ -95,12 +95,28 @@ export async function verifyPrivateChat({ db, open }) {
     values($1,'broadcast','{}')`,['lamthem-chat-user:'+one]),{code:'42501'});
   report('D — signaux privés contrôlés par RLS et absence de contenu dans Realtime');
 
-  const notification = (await unread(owner)).threads.find(item=>item.conversation===a);
+  const nextReply = (await post(one,a,randomUUID(),'Em đã ghi lại giờ.')).message;
+  const otherReply = (await post(two,b,randomUUID(),'Tôi đã xem thông tin.')).message;
+  const initialUnread = await unread(owner);
+  assert.equal(initialUnread.unread_count,3);
+  assert.equal(initialUnread.threads.length,2);
+  const notification = initialUnread.threads.find(item=>item.conversation===a);
   assert.equal(notification.kind,'chat_received');
   assert.equal(notification.text,undefined);
+  assert.equal((await unread(one)).unread_count,1);
+  assert.equal((await unread(two)).unread_count,0);
+  assert.deepEqual(await unread(other),{owner:other,unread_count:0,threads:[]});
+  await assert.rejects(scoped(c1,'authenticated',other,
+    'select public.lamthem_chat_unread($1) as value',[owner]),{code:'42501'});
   await read(owner,a,reply.id);
-  assert.equal((await unread(owner)).threads.some(item=>item.conversation===a),false);
-  report('L — notification groupée par fil, disparition après lecture');
+  assert.equal((await unread(owner)).unread_count,2);
+  await read(owner,a,nextReply.id);
+  const remaining = await unread(owner);
+  assert.equal(remaining.unread_count,1);
+  assert.deepEqual(remaining.threads.map(item=>item.conversation),[b]);
+  await read(owner,b,otherReply.id);
+  assert.deepEqual(await unread(owner),{owner,unread_count:0,threads:[]});
+  report('L — nombre exact de messages reçus, notification groupée et lecture partielle');
 
   for (const actor of [other,two,four]) {
     await assert.rejects(history(actor,a),{code:'42501'});
@@ -149,6 +165,7 @@ export async function verifyPrivateChat({ db, open }) {
   const img = (await publish(one,a,photoKey)).message;
   assert.equal(img.photo,true);
   assert.equal((await publish(one,a,photoKey)).message.id,img.id);
+  assert.equal((await unread(owner)).unread_count,1);
   assert.equal((await rpc(owner,'chat_photo_location',[a,img.id])).path,ticket.path);
   assert.doesNotMatch(JSON.stringify(await history(owner,a)),/\.jpg|photo_path|photo_digest/);
   report('E — réservation, publication du stockage privé et répétition de l’envoi');

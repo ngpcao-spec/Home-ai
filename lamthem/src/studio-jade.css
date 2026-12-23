@@ -78,13 +78,23 @@
 [aria-current] .jade-nav-active { display: block; }
 .jade-nav-unread {
   position: absolute;
-  inset: 2px 11px auto auto;
-  inline-size: 8px;
-  block-size: 8px;
+  inset-block-start: -3px;
+  inset-inline-start: calc(50% + 8px);
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 4px;
   border: 1px solid var(--jade-surface);
-  border-radius: 50%;
-  background: var(--jade);
+  border-radius: 999px;
+  background: var(--jade-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
 }
+
+.jade-nav-unread:not([hidden]) { display: grid; place-items: center; }
 
 .jade-home {
   display: grid;
