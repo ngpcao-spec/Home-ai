@@ -891,8 +891,8 @@ img { display: block; max-inline-size: 100%; }
   color: var(--green-dark);
 }
 .profile-picture .icon { inline-size: 30px; block-size: 30px; }
-.google-avatar { position: absolute; inset: 0; inline-size: 100%; }
-.google-avatar[hidden] { display: none; }
+.account-avatar { position: absolute; inset: 0; inline-size: 100%; }
+.account-avatar[hidden] { display: none; }
 .account-edit .location-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .phone-field { display: grid; gap: 4px; }
 .account-edit #phone-note { font-size: 12px; font-weight: 520; }

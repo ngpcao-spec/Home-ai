@@ -4,11 +4,12 @@ import { icon } from './components/icons.js';
 import { focusScreen, highlightNavigation, renderHeaderLocation, renderNavigation, screenLabel, tabFromHash, watchViewport } from './components/shell.js';
 import { monthDays, shiftDays, shiftMonths, todayInVietnam, weekDays } from './domain/calendar.js';
 import { notificationLink, notificationRoute } from './domain/notification-links.js';
-import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin } from './screens/account.js';
+import { accountFavorites, accountSection, profileEditForm, renderAccountProfile, renderLogin, renderProfileIdentity } from './screens/account.js';
+import { createAccountPhoto } from './screens/account-photo.js';
 import { renderCalendar } from './screens/calendar.js';
 import { createChat } from './screens/chat.js';
 import { collectHomeMissions, homeCount, needsMoreHomeRequests, renderHeroHours, renderHome, renderHomeRequests, renderReadyCard,
-  renderScheduleShortcut, renderUpcoming } from './screens/home.js';
+  renderUpcoming } from './screens/home.js';
 import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
@@ -26,7 +27,7 @@ import { createInvitationRepository } from './services/invitation-repository.js'
 import { createChatRepository } from './services/chat-repository.js';
 import { createLiveAvailabilityRepository, currentPosition } from './services/live-availability.js';
 import { createMatchingRepository } from './services/matching-repository.js';
-import { createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
+import { createProfilePhotoRepository, createProfileRepository, normalizeProfileInput } from './services/profile-repository.js';
 import { openGoogleWindow, returnGoogleToOpener, takeGoogleReturnWindow, takeGoogleWindowReturn } from './services/pwa-oauth.js';
 import { createRecruitmentRepository } from './services/recruitment-repository.js';
 import { createSavedNeedsRepository } from './services/saved-needs-repository.js';
@@ -73,6 +74,7 @@ let toastTimer;
 let auth;
 let googleWindow = null;
 let profiles;
+let profilePhotos;
 let workerActivities;
 let registrationRepository;
 let scheduleClient;
@@ -98,6 +100,12 @@ let calendarBookings = emptyBookings();
 let calendarBookingRequest = 0;
 const newRequestsList = () => ({ items: [], more: false, loading: false, ready: false, error: false });
 let requestsList = newRequestsList();
+const accountPhoto = createAccountPhoto({
+  picker: document.querySelector('#profile-photo-file'),
+  getOwner: () => profile?.user_id === userId ? userId : null,
+  getRepository: () => profilePhotos,
+  changed: refreshProfilePhoto,
+});
 
 function updateAvailability(status, until = null) {
   clearTimeout(availabilityTimer);
@@ -209,9 +217,7 @@ async function loadSchedule(background = false) {
   if (screen === 'calendar') renderAccount();
   else if (screen === 'home') {
     const data = { ...schedule, today: todayInVietnam() };
-    const shortcut = main.querySelector('.jade-schedule-link');
     const hours = main.querySelector('.jade-hero-hours');
-    if (shortcut) shortcut.outerHTML = renderScheduleShortcut(data);
     if (hours) hours.outerHTML = renderHeroHours(data);
   }
 }
@@ -560,6 +566,22 @@ function paintHeaderLocation() {
   headerActions.querySelector('.jade-header-location span').textContent = profile?.city || 'Vị trí';
 }
 
+function refreshProfilePhoto() {
+  const identity = main.querySelector('[data-profile-identity]');
+  if (!profile || !identity) return;
+  const focused = identity.contains(document.activeElement) ? document.activeElement.dataset.action : '';
+  const photo = accountPhoto.state();
+  identity.outerHTML = renderProfileIdentity(profile, photo, signingOut);
+  const message = main.querySelector('[data-profile-photo-message]');
+  message.classList.toggle('form-error', photo.error);
+  message.textContent = photo.message;
+  if (focused) {
+    const replacement = main.querySelector('[data-profile-identity]');
+    (replacement.querySelector(`[data-action="${focused}"]`)
+      ?? replacement.querySelector('[data-action="profile-photo-pick"]')).focus({ preventScroll: true });
+  }
+}
+
 function renderAccount() {
   navigation.hidden = !userId;
   headerActions.hidden = !userId;
@@ -589,8 +611,11 @@ function renderAccount() {
     : schedule === false ? '<p role="alert">Không thể tải lịch.</p><button class="button outline" data-action="retry-schedule">Thử lại</button>'
     : '<p role="status">Đang tải lịch…</p>';
   if (screen === 'profile') {
-    main.innerHTML = renderAccountProfile(profile, { error: profileError, loading: Boolean(profileLoad), sandbox, signingOut, signOutError });
+    main.innerHTML = renderAccountProfile(profile, {
+      error: profileError, loading: Boolean(profileLoad), sandbox, signingOut, signOutError, photo: accountPhoto.state(),
+    });
     if (webPush) main.insertAdjacentHTML('beforeend', pushSettings(webPush.state(), incomingOffers.settings()));
+    if (profile && !signingOut) void accountPhoto.load();
   }
   highlightNavigation(navigation, screen);
 }
@@ -738,6 +763,7 @@ async function applySession(session, returnedDraft = null) {
   incomingOffers.account(id);
   privateChat.setAccount(id);
   epoch += 1;
+  accountPhoto.reset();
   signOutError = '';
   profile = null;
   profileError = '';
@@ -978,6 +1004,8 @@ const actions = {
   'sign-in-here': () => void beginSignIn(true),
   'retry-auth': () => void (auth ? restoreAccount() : startAccount()),
   'sign-out': () => void signOut(),
+  'profile-photo-pick': () => { if (!signingOut) accountPhoto.pick(); },
+  'profile-photo-remove': () => { if (!signingOut) void accountPhoto.remove(); },
   'retry-profile': () => void loadProfile(true),
   'push-enable': () => void webPush?.enable(),
   'push-disable': () => void webPush?.disable(userId).catch(() => announce('Không thể tắt thông báo. Vui lòng thử lại.')),
@@ -1137,6 +1165,7 @@ async function startAccount() {
     scheduleClient = services.client;
     liveAvailability = createLiveAvailabilityRepository(services.client);
     profiles = createProfileRepository(services.client);
+    profilePhotos = createProfilePhotoRepository(services.client);
     workerActivities = createWorkerActivitiesRepository(services.client);
     registrationRepository = createWorkerRegistrationRepository(services.client);
     recruitment = createRecruitmentRepository(services.client);
@@ -1182,7 +1211,7 @@ document.addEventListener('submit', event => {
   }
 });
 main.addEventListener('error', event => {
-  if (event.target.classList?.contains('google-avatar')) event.target.hidden = true;
+  if (event.target.classList?.contains('account-avatar')) event.target.hidden = true;
 }, true);
 main.addEventListener('keydown', event => {
   if (event.target.dataset.action !== 'jobs-tab') return;

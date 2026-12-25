@@ -84,7 +84,6 @@ export function renderHome(data, state, requests = {}) {
         <div data-home-upcoming>${renderUpcoming(data)}</div>
       </section>
     </div>
-    ${renderScheduleShortcut(data)}
     <section aria-labelledby="home-posted-title">
       <div class="jade-upcoming-heading">
         <h2 id="home-posted-title">Yêu cầu đã đăng</h2>
@@ -138,15 +137,6 @@ export function renderHeroHours(data) {
   const hours = todayHours(data);
   const slot = hours.length === 1 ? hours[0] : '';
   return '<span class="jade-hero-hours" aria-hidden="true"' + (slot ? '' : ' hidden') + '>' + escapeHtml(slot) + '</span>';
-}
-
-export function renderScheduleShortcut(data) {
-  const hours = todayHours(data);
-  const description = hours.length ? 'Đang có: ' + hours.join(' · ') : 'Xem và chỉnh các khung giờ rảnh';
-  return `<a class="jade-schedule-link" href="#/calendar">
-    <span class="jade-schedule-icon">${icon('calendar')}</span>
-    <span><strong>Lịch rảnh của bạn</strong><small>${escapeHtml(description)}</small></span>
-    ${icon('chevronRight')}</a>`;
 }
 
 export function collectHomeMissions(bookings, accepted, now = Date.now()) {

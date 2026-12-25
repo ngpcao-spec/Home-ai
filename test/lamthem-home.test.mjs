@@ -34,6 +34,8 @@ test('Les compteurs et les cartes de l’accueil utilisent les données fournies
   assert.equal(document.querySelector('[data-home-invitation-count]').textContent, '3');
   assert.equal(document.querySelector('[data-home-mission-count]').textContent, '2');
   assert.equal(document.querySelector('textarea'), null);
+  assert.equal(document.querySelector('a[href="#/calendar"]'), null);
+  assert.doesNotMatch(document.body.textContent, /Lịch rảnh của bạn/);
   assert.equal(document.querySelector('.jade-home-actions [data-action=worker-registration] strong').textContent, 'Tìm việc');
   assert.equal(document.querySelector('.jade-home-statuses [data-action=home-invitations] small').textContent, 'Lời mời mới');
   assert.equal(document.querySelector('.jade-home-actions [data-action=focus-recruitment] strong').textContent, 'Tìm người');

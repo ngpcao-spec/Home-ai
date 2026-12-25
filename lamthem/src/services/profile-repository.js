@@ -54,3 +54,38 @@ export function createProfileRepository(client) {
     },
   };
 }
+
+const PROFILE_PHOTO_BUCKET = 'lamthem-profile-photos';
+
+function profilePhotoPath(owner) {
+  if (typeof owner !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(owner)) {
+    throw new Error('Unexpected Làm Thêm photo owner');
+  }
+  return owner + '/photo.jpg';
+}
+
+function missingProfilePhoto(error) {
+  const status = Number(error.statusCode ?? error.status);
+  return status === 404 || (status === 400 && error.message === 'Object not found');
+}
+
+export function createProfilePhotoRepository(client) {
+  const photos = client.storage.from(PROFILE_PHOTO_BUCKET);
+  return {
+    async load(owner) {
+      const { data, error } = await photos.download(profilePhotoPath(owner), {}, { cache: 'no-store' });
+      if (error && !missingProfilePhoto(error)) throw error;
+      return data;
+    },
+    async save(owner, photo) {
+      const { error } = await photos.upload(profilePhotoPath(owner), photo, {
+        contentType: 'image/jpeg', cacheControl: '0', upsert: true,
+      });
+      if (error) throw error;
+    },
+    async remove(owner) {
+      const { error } = await photos.remove([profilePhotoPath(owner)]);
+      if (error) throw error;
+    },
+  };
+}

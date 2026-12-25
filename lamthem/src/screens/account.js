@@ -35,13 +35,26 @@ export function renderLogin({ status, message, sandbox }) {
   </section>`;
 }
 
-function profilePicture(profile) {
-  const avatar = googleAvatar(profile.avatar_url);
-  return `<span class="profile-picture">
-    ${icon('person')}
-    ${avatar ? `<img class="profile-photo google-avatar" src="${escapeHtml(avatar)}" referrerpolicy="no-referrer"
-      alt="" decoding="async">` : ''}
-  </span>`;
+export function renderProfileIdentity(profile, photo = {}, signingOut = false) {
+  const avatar = photo.url || googleAvatar(profile.avatar_url);
+  const busy = photo.busy || signingOut;
+  return `<div class="profile-identity" data-profile-identity>
+    <button class="profile-photo-pick" type="button" data-action="profile-photo-pick"
+      aria-label="Đổi ảnh đại diện" aria-disabled="${Boolean(busy)}">
+      <span class="profile-picture">
+        ${icon('person')}
+        ${avatar ? `<img class="profile-photo account-avatar" src="${escapeHtml(avatar)}" referrerpolicy="no-referrer"
+          alt="" decoding="async">` : ''}
+      </span>
+      <span class="profile-photo-caption">${icon('photo')} Đổi ảnh</span>
+    </button>
+    <div>
+      <h2 id="profile-name">${escapeHtml(profile.display_name || 'Chưa cập nhật họ và tên')}</h2>
+      ${meta('pin', [profile.area, profile.city].filter(Boolean).join(', ') || 'Chưa cập nhật khu vực')}
+      ${photo.url ? `<button class="text-button profile-photo-remove" type="button" data-action="profile-photo-remove"
+        aria-disabled="${Boolean(busy)}">Xóa ảnh đã tải</button>` : ''}
+    </div>
+  </div>`;
 }
 
 const reviewAverage = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -55,7 +68,7 @@ function accountRating(label, rating) {
     + '</div>';
 }
 
-export function renderAccountProfile(profile, { error, loading, sandbox, signingOut, signOutError }) {
+export function renderAccountProfile(profile, { error, loading, sandbox, signingOut, signOutError, photo = {} }) {
   const heading = '<h1 class="page-title">Cá nhân</h1>';
   const signOut = `<button class="button outline account-sign-out" type="button"
     data-action="sign-out" ${signingOut ? 'disabled aria-busy="true"' : ''}>
@@ -80,12 +93,10 @@ export function renderAccountProfile(profile, { error, loading, sandbox, signing
   return `${heading}
     <div class="profile-layout">
       <section class="card profile-card" aria-labelledby="profile-name">
-        <div class="profile-identity">
-          ${profilePicture(profile)}
-          <div>
-            <h2 id="profile-name">${escapeHtml(profile.display_name || 'Chưa cập nhật họ và tên')}</h2>
-            ${meta('pin', [profile.area, profile.city].filter(Boolean).join(', ') || 'Chưa cập nhật khu vực')}
-          </div>
+        <div>
+          ${renderProfileIdentity(profile, photo, signingOut)}
+          <p class="profile-photo-message${photo.error ? ' form-error' : ''}" data-profile-photo-message
+            role="status" aria-atomic="true">${escapeHtml(photo.message || '')}</p>
         </div>
         <div class="profile-ratings account-ratings">
           ${accountRating('Đánh giá khi làm việc', profile.ratings?.worker)}
