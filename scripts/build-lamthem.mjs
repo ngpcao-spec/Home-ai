@@ -76,16 +76,19 @@ export async function buildLamThem(config) {
   await Promise.all(moduleNames.map((name, index) => writeFile(`${root}/src/${name}`,
     modules[index].replace(/(\b(?:from\s+|import(?:\s+|\())['"])(\.\.?\/[^'"?\s]+\.js)(['"])/g, `$1$2${cacheQuery}$3`))));
 
+  const versionStyles = html => html
+    .replace(/^[ \t]*<link rel="stylesheet" href="\.\/src\/(?:jade-tokens|studio-jade)\.css">\r?\n/gm, '')
+    .replace('./src/styles.css', `./src/styles.css${cacheQuery}`);
+  const privacyPage = `${root}/estimation-trajet.html`;
+  await writeFile(privacyPage, versionStyles(await readFile(privacyPage, 'utf8')));
   const index = `${root}/index.html`;
   const html = await readFile(index, 'utf8');
   const connections = config.mode === 'auth' ? config.url + ' ' + config.url.replace(/^https:/, 'wss:') : "'self' ws://127.0.0.1:*";
   const images = config.mode === 'auth'
     ? "'self' blob: https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com"
     : "'self' blob:";
-  await writeFile(index, html
+  await writeFile(index, versionStyles(html)
     .replace("connect-src 'none'", `connect-src ${connections}; img-src ${images}`)
-    .replace(/^[ \t]*<link rel="stylesheet" href="\.\/src\/(?:jade-tokens|studio-jade)\.css">\r?\n/gm, '')
-    .replace('./src/styles.css', `./src/styles.css${cacheQuery}`)
     .replace('<script type="module" src="./src/app.js"></script>',
       `<script defer src="./vendor/supabase.js"></script>\n  <script type="module" src="./src/account-app.js${cacheQuery}"></script>`));
 

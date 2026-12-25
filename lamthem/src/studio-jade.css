@@ -1562,8 +1562,8 @@ body {
   .nav-inner a[aria-current] { border-color: Highlight; }
 }
 
-/* The glass plates and their layout belong to the signed-in home screen. */
-body:has(#screen[data-screen="home"]) {
+/* Glass V2 chrome shared with the approved home. */
+body:has(#screen[data-screen]) {
   --home-unit: min(.138889vw, 1px);
   --home-width: 720px;
   --home-gap: clamp(12px, calc(24 * var(--home-unit)), 24px);
@@ -1579,34 +1579,35 @@ body:has(#screen[data-screen="home"]) {
   background: #D6EBE8;
 }
 
-body:has(#screen[data-screen="home"])::before {
+body:has(#screen[data-screen])::before,
+.jade-privacy-page::before {
   content: "";
   position: fixed;
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background: url("../assets/studio-jade/glass-v2/ground.webp") center / 100% 100% no-repeat;
+  background: var(--jade-glass-ground) center / 100% 100% no-repeat;
 }
 
-body:has(#screen[data-screen="home"]) .app-header {
+body:has(#screen[data-screen]) .app-header {
   max-inline-size: var(--home-width);
   min-block-size: var(--home-header-height);
   padding: calc(5px + env(safe-area-inset-top, 0px)) max(calc(44 * var(--home-unit)), env(safe-area-inset-right, 0px))
     5px max(calc(44 * var(--home-unit)), env(safe-area-inset-left, 0px));
 }
 
-body:has(#screen[data-screen="home"]) .app-header .brand {
+body:has(#screen[data-screen]) .app-header .brand {
   gap: clamp(5px, calc(13 * var(--home-unit)), 13px);
   font-size: clamp(20px, calc(40 * var(--home-unit)), 40px);
 }
-body:has(#screen[data-screen="home"]) .brand img { inline-size: clamp(25px, calc(52 * var(--home-unit)), 52px); }
-body:has(#screen[data-screen="home"]) .jade-header-location { font-size: clamp(11px, calc(21 * var(--home-unit)), 21px); }
-body:has(#screen[data-screen="home"]) .jade-header-location .icon { inline-size: clamp(14px, calc(22 * var(--home-unit)), 22px); block-size: auto; }
-body:has(#screen[data-screen="home"]) .notification-button {
+body:has(#screen[data-screen]) .brand img { inline-size: clamp(25px, calc(52 * var(--home-unit)), 52px); }
+body:has(#screen[data-screen]) .jade-header-location { font-size: clamp(11px, calc(21 * var(--home-unit)), 21px); }
+body:has(#screen[data-screen]) .jade-header-location .icon { inline-size: clamp(14px, calc(22 * var(--home-unit)), 22px); block-size: auto; }
+body:has(#screen[data-screen]) .notification-button {
   border-color: transparent;
   background: transparent;
 }
-body:has(#screen[data-screen="home"]) .notification-button .icon { inline-size: clamp(22px, calc(32 * var(--home-unit)), 32px); block-size: auto; }
+body:has(#screen[data-screen]) .notification-button .icon { inline-size: clamp(22px, calc(32 * var(--home-unit)), 32px); block-size: auto; }
 
 #screen[data-screen="home"] {
   max-inline-size: var(--home-width);
@@ -1863,12 +1864,12 @@ body:has(#screen[data-screen="home"]) .notification-button .icon { inline-size: 
   background: var(--home-glass-panel) center / 100% 100% no-repeat;
 }
 
-body:has(#screen[data-screen="home"]) .app-nav {
+body:has(#screen[data-screen]) .app-nav {
   padding: 0 max(var(--home-edge), env(safe-area-inset-right, 0px))
     calc(var(--home-dock-gap) + env(safe-area-inset-bottom, 0px))
     max(var(--home-edge), env(safe-area-inset-left, 0px));
 }
-body:has(#screen[data-screen="home"]) .nav-inner {
+body:has(#screen[data-screen]) .nav-inner {
   position: relative;
   isolation: isolate;
   max-inline-size: calc(var(--home-width) - 2 * var(--home-edge));
@@ -1880,7 +1881,7 @@ body:has(#screen[data-screen="home"]) .nav-inner {
   background: rgb(230 247 242 / 42%);
   box-shadow: 0 10px 27px rgb(26 103 81 / 17%);
 }
-body:has(#screen[data-screen="home"]) .nav-inner::before {
+body:has(#screen[data-screen]) .nav-inner::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1889,7 +1890,7 @@ body:has(#screen[data-screen="home"]) .nav-inner::before {
   background: url("../assets/studio-jade/glass-v2/dock.webp") center / 100% 100% no-repeat;
   opacity: .91;
 }
-body:has(#screen[data-screen="home"]) .nav-inner a {
+body:has(#screen[data-screen]) .nav-inner a {
   position: relative;
   isolation: isolate;
   gap: clamp(2px, calc(6 * var(--home-unit)), 6px);
@@ -1897,13 +1898,13 @@ body:has(#screen[data-screen="home"]) .nav-inner a {
   font-size: clamp(11px, calc(18 * var(--home-unit)), 18px);
   border-radius: 999px;
 }
-body:has(#screen[data-screen="home"]) .nav-inner a[aria-current] {
+body:has(#screen[data-screen]) .nav-inner a[aria-current] {
   color: #005D4B;
   background: transparent;
   border-color: transparent;
   font-weight: 700;
 }
-body:has(#screen[data-screen="home"]) .nav-inner a[aria-current]::before {
+body:has(#screen[data-screen]) .nav-inner a[aria-current]::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -1915,7 +1916,7 @@ body:has(#screen[data-screen="home"]) .nav-inner a[aria-current]::before {
   background-blend-mode: multiply;
   box-shadow: inset 0 1px 6px rgb(255 255 255 / 82%), 0 3px 9px rgb(25 113 85 / 9%);
 }
-body:has(#screen[data-screen="home"]) .nav-inner .nav-icon .icon {
+body:has(#screen[data-screen]) .nav-inner .nav-icon .icon {
   inline-size: clamp(21px, calc(33 * var(--home-unit)), 33px);
   block-size: auto;
 }
@@ -1932,21 +1933,357 @@ body:has(#screen[data-screen="home"]) .nav-inner .nav-icon .icon {
   }
 }
 @media (min-width: 760px) and (max-height: 1000px) {
-  body:has(#screen[data-screen="home"]) {
+  body:has(#screen[data-screen]) {
     --home-width: clamp(490px, 70vh, 690px);
     --home-unit: clamp(.60px, .087vh, .86px);
   }
   .jade-home-actions { gap: clamp(7px, calc(10 * var(--home-unit)), 12px); }
 }
 @media (max-width: 365px) {
-  body:has(#screen[data-screen="home"]) .jade-header-location { padding-inline: 4px; }
+  body:has(#screen[data-screen]) .jade-header-location { padding-inline: 4px; }
   .jade-home .jade-home-action-copy { max-inline-size: 94%; }
   .jade-home .jade-home-action-art { inset-inline-end: 4%; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  body:has(#screen[data-screen="home"]) .nav-inner { background-color: #E9F6F1; backdrop-filter: none; }
-  body:has(#screen[data-screen="home"]) .nav-inner::before { opacity: 1; }
+  body:has(#screen[data-screen]) .nav-inner { background-color: #E9F6F1; backdrop-filter: none; }
+  body:has(#screen[data-screen]) .nav-inner::before { opacity: 1; }
 }
 @media (forced-colors: active) {
-  body:has(#screen[data-screen="home"]) .nav-inner a[aria-current] { border-color: Highlight; }
+  body:has(#screen[data-screen]) .nav-inner a[aria-current] { border-color: Highlight; }
+}
+
+/* Glass V2 materials for the account screens and their shared sheets. */
+body:has(#screen[data-screen]),
+.jade-privacy-page {
+  --jade-glass-ground: url("../assets/studio-jade/glass-v2/ground.webp");
+  --jade-glass-plate: url("../assets/studio-jade/glass-v2/panel-frost.webp");
+  --jade-glass-jade: url("../assets/studio-jade/glass-v2/action-jade.webp");
+  --jade-glass-clear: rgb(239 250 246 / 68%);
+  --jade-glass-paper: rgb(247 253 250 / 88%);
+  --jade-glass-seam: #9DBFB4;
+  --jade-glass-shadow: 0 5px 16px rgb(16 87 69 / 9%);
+  --jade-glass-radius: 25px;
+  --jade-glass-gap: clamp(12px, 3vw, 19px);
+}
+
+body:has(#screen[data-screen]:not([data-screen="home"])) {
+  --jade-page-width: 816px;
+  --jade-page-edge: clamp(13px, 3.2vw, 24px);
+}
+body:has(#screen[data-screen]:not([data-screen="home"])) .app-header,
+#screen[data-screen]:not([data-screen="home"]) {
+  max-inline-size: var(--jade-page-width);
+  padding-inline-start: max(var(--jade-page-edge), env(safe-area-inset-left, 0px));
+  padding-inline-end: max(var(--jade-page-edge), env(safe-area-inset-right, 0px));
+}
+#screen[data-screen]:not([data-screen="home"]) { padding-block-end: calc(var(--nav-inset) + 22px); }
+#screen[data-screen="login"] { padding-block-end: 28px; }
+#screen:is([data-screen="jobs"], [data-screen="messages"]) .page-title { margin-block-end: var(--jade-glass-gap); }
+#screen[data-screen="jobs"] .jobs-grid,
+#screen[data-screen="messages"] .jade-conversations { gap: var(--jade-glass-gap); }
+
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet, .jade-privacy-page) .card {
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--jade-glass-radius);
+  background: var(--glass-sheen) var(--jade-glass-clear);
+  box-shadow: var(--jade-glass-shadow), var(--glass-inner-light);
+}
+
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet, .jade-privacy-page)
+:is(.invitation-card.card, .job-card.card, .calendar-panel.card, .profile-card.card, .login-card.card, .jade-privacy-card.card, .jade-conversation),
+#sheet :is(.jade-mission-facts, .jade-mission-terms, .jade-weekly, .assistant-question) {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent;
+  border-radius: var(--jade-glass-radius);
+  background: none;
+  box-shadow: var(--jade-glass-shadow);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet, .jade-privacy-page)
+:is(.invitation-card.card, .job-card.card, .calendar-panel.card, .profile-card.card, .login-card.card, .jade-privacy-card.card, .jade-conversation)::before,
+#sheet :is(.jade-mission-facts, .jade-mission-terms, .jade-weekly, .assistant-question)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border: var(--jade-glass-radius) solid transparent;
+  border-image: var(--jade-glass-plate) 31% 13% fill;
+  pointer-events: none;
+}
+
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet)
+:is(.muted, .field, .invitation-info > div > span, .invitation-card p, .job-meta, .profile-message, .sheet-note, .assistant-note) {
+  color: var(--home-muted);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet)
+:is(.invitation-symbol, .row-icon, .jade-thread-icon, .assistant-glyph) {
+  background: var(--jade-glass-plate) center / 100% 100% no-repeat #D4F3E5;
+  background-blend-mode: multiply;
+  color: var(--jade-dark);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 73%), 0 3px 9px rgb(18 115 82 / 12%);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) :is(.row-button, .segmented button, .outline, .icon-button) {
+  min-block-size: var(--jade-touch);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) .outline {
+  border-color: var(--jade-glass-seam);
+  background: var(--glass-sheen) var(--jade-glass-paper);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet, .incoming-offer) .button.primary,
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) .segmented [aria-selected="true"],
+#sheet :is(.jade-weekdays button, .jade-slot-preset)[aria-pressed="true"] {
+  border-color: #046A57;
+  background: linear-gradient(100deg, rgb(0 69 57 / 39%), rgb(0 69 57 / 19%)), var(--jade-glass-jade) center / 100% 140% no-repeat #005D50;
+  color: #F9FFFD;
+  box-shadow: inset 0 1px 1px rgb(241 255 249 / 42%), 0 3px 10px rgb(0 93 80 / 13%);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet, .incoming-offer) .button.primary:active:not(:disabled),
+#sheet :is(.jade-weekdays button, .jade-slot-preset)[aria-pressed="true"]:active:not(:disabled) {
+  background-color: #004E43;
+  background-image: none;
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) :is(.segmented, .jade-slot-summary) {
+  padding: 6px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 19px;
+  background: var(--jade-glass-plate) center / 100% 100% no-repeat;
+  box-shadow: var(--jade-glass-shadow);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) .segmented button { border-radius: 14px; }
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet, .jade-privacy-page)
+:is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--jade-dark);
+  outline-offset: 2px;
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) :is(button, input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) :is(.form-error, [role="alert"]):not(:empty, [hidden]) {
+  color: #8E2935;
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet)
+:is(p[role="status"], .account-empty, .agenda-list .empty, p[role="alert"]):not(:empty, [hidden], .sr-only, .chat-transfer, [data-chat-connection], .assistant-note, .worker-count, .worker-positive) {
+  padding: 12px 15px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-rim);
+  background: var(--jade-glass-paper);
+}
+:where(#screen[data-screen]:not([data-screen="home"]), #sheet) p[role="alert"]:not(:empty, [hidden], .sr-only) {
+  border-color: #D4A8AC;
+  background: #FBEEEC;
+}
+
+:is(#screen[data-screen="jobs"], #sheet) .invitation-card {
+  gap: 14px;
+  padding: clamp(15px, 3.6vw, 22px);
+}
+:is(#screen[data-screen="jobs"], #sheet) .invitation-card h2 { font-weight: 780; }
+:is(#screen[data-screen="jobs"], #sheet) .invitation-status {
+  justify-self: start;
+  padding-inline: 10px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 999px;
+}
+#screen[data-screen="jobs"] .history-link { margin-block-start: 7px; }
+#sheet .jade-mission-heading { gap: 8px; }
+#sheet .jade-mission-cover img {
+  border: 1px solid var(--glass-rim);
+  border-radius: 23px;
+  box-shadow: var(--jade-glass-shadow);
+}
+#sheet .jade-mission-meta {
+  column-gap: 8px;
+  row-gap: 5px;
+  color: var(--home-muted);
+}
+#sheet .jade-mission :is(.jade-mission-facts, .jade-mission-terms) {
+  padding: clamp(16px, 4vw, 20px);
+  margin-block-start: 4px;
+}
+
+#screen[data-screen="calendar"] .calendar-panel { padding: clamp(5px, 2vw, 15px); }
+#screen[data-screen="calendar"] .calendar-day:not([aria-pressed="true"]) { background: transparent; }
+#screen[data-screen="calendar"] .calendar-day[aria-pressed="true"] {
+  background: var(--jade-dark);
+  box-shadow: var(--jade-glass-shadow);
+}
+#screen[data-screen="calendar"] .calendar-day[aria-pressed="true"] .day-number { background: transparent; }
+#screen[data-screen="calendar"] .legend { color: var(--home-muted); font-size: 12px; }
+#screen[data-screen="calendar"] :is(.day-dots, .legend) i {
+  inline-size: 7px;
+  block-size: 7px;
+  flex: 0 0 7px;
+  background: transparent;
+  border: 1px solid currentColor;
+  color: #17664F;
+}
+#screen[data-screen="calendar"] :is(.day-dots, .legend) .dot-booked {
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg) scale(.86);
+}
+#screen[data-screen="calendar"] .calendar-day[aria-pressed="true"] .day-dots i { color: #F9FFFD; }
+#screen[data-screen="calendar"] .agenda {
+  border-color: var(--glass-rim);
+  border-radius: var(--jade-glass-radius);
+  background: var(--glass-sheen) var(--jade-glass-clear);
+  box-shadow: var(--jade-glass-shadow), var(--glass-inner-light);
+}
+#screen[data-screen="calendar"] .agenda-slot {
+  border-color: var(--glass-rim);
+  border-radius: 15px;
+  background: var(--jade-glass-paper);
+}
+#sheet :is(.jade-slot-group, .jade-schedule-options) {
+  background: var(--glass-sheen) var(--jade-glass-clear);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-inner-light);
+}
+#sheet .jade-slot-summary { padding: 10px; }
+#sheet .jade-slot-preset { min-block-size: var(--jade-touch); }
+#sheet .jade-slot-preset:not([aria-pressed="true"]) { background: var(--jade-glass-paper); }
+#sheet .jade-slot-preset[aria-pressed="true"] .icon {
+  inset: 3px auto auto 5px;
+  inline-size: 11px;
+  block-size: 11px;
+}
+
+#screen[data-screen="messages"] .jade-conversation {
+  min-block-size: 73px;
+  padding-inline: 15px;
+}
+#screen[data-screen="messages"] .jade-conversation :is(strong, small) { overflow-wrap: anywhere; }
+#screen[data-screen="messages"] .jade-conversation-unread small {
+  font-weight: 700;
+  color: #005342;
+}
+#screen[data-screen="messages"] .jade-conversation-unread .jade-thread-icon { background-color: #ABDCC8; }
+#screen[data-screen="messages"] .jade-message-center > .jade-action-secondary {
+  min-block-size: var(--jade-touch);
+  border-color: var(--glass-rim);
+  background: var(--glass-sheen) var(--jade-glass-paper);
+}
+#sheet .chat-mission { background: var(--glass-sheen) var(--jade-glass-clear); }
+#sheet .chat-scroll {
+  border-color: var(--glass-rim);
+  background: rgb(235 248 243 / 66%);
+}
+#sheet .chat-message:not(.own) .chat-bubble {
+  border: 1px solid var(--glass-rim);
+  background: var(--jade-glass-paper);
+}
+#sheet .chat-bubble:has(img.chat-photo) { max-inline-size: min(86%, calc(302px + 2 * var(--jade-3))); }
+#sheet img.chat-photo { inline-size: auto; max-inline-size: min(100%, 300px); }
+#sheet .chat-composer :is(textarea, .icon-button) { border-radius: 15px; }
+#sheet .chat-composer textarea { background-color: var(--jade-glass-paper); }
+
+#screen[data-screen="profile"] .profile-ratings { border-color: var(--glass-rim); }
+#screen[data-screen="profile"] :is(.profile-identity .meta, .profile-rating) { color: var(--home-muted); }
+#screen[data-screen="profile"] .profile-rating {
+  grid-template-rows: 1fr auto auto;
+  align-items: end;
+}
+#screen[data-screen="profile"] .profile-menu { padding-block: 6px; }
+#screen[data-screen="profile"] .profile-menu .row-button { min-block-size: 53px; }
+#sheet :is(.assistant-option.button, .jade-slot-preset):not(:disabled) {
+  border-color: var(--jade-glass-seam);
+}
+#sheet .assistant-option.button:not(:disabled, [aria-pressed="true"], [aria-pressed="mixed"]) {
+  background: var(--glass-sheen) var(--jade-glass-paper);
+}
+#sheet .worker-choice:is([aria-pressed="true"], [aria-pressed="mixed"]) {
+  border-color: #488E7C;
+  background: var(--glass-sheen) #CDE7DC;
+}
+#sheet .assistant-catalogue-rows .assistant-option + .assistant-option { border-block-start-color: var(--glass-edge); }
+#sheet .assistant-catalogue-rows .assistant-option.button { border-radius: 0; }
+
+#sheet .sheet-panel,
+.incoming-offer {
+  border-color: var(--glass-rim);
+  background:
+    linear-gradient(170deg, rgb(246 253 250 / 92%), rgb(229 247 239 / 88%)),
+    var(--jade-glass-ground) center / cover no-repeat #E4F3EE;
+  box-shadow: inset 0 1px 1px #FFF, var(--glass-elevation-float);
+}
+#sheet .sheet-heading { border-block-end-color: rgb(255 255 255 / 74%); }
+#sheet #sheet-close { border-color: var(--glass-rim); }
+#sheet .sheet-callout { background: var(--glass-sheen) var(--jade-glass-paper); }
+.jade-privacy-page { isolation: isolate; background: #D6EBE8; }
+.jade-privacy-page .screen {
+  max-inline-size: 690px;
+  padding-block: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-bottom, 0px));
+}
+.jade-privacy-page .jade-privacy-card { padding: clamp(20px, 5vw, 36px); }
+.jade-privacy-card p { color: var(--home-muted, #35534E); line-height: 1.6; }
+.jade-privacy-card h1 { font-size: clamp(27px, 6vw, 40px); letter-spacing: -.025em; }
+.jade-privacy-card h2 { margin-block-start: 14px; font-size: clamp(18px, 4.8vw, 22px); }
+.jade-privacy-card a { display: inline-flex; align-items: center; min-block-size: var(--jade-touch); }
+
+@media (hover: hover) {
+  :where(#screen[data-screen]:not([data-screen="home"]), #sheet) .outline:hover:not(:disabled),
+  #sheet .assistant-option.button:hover:not(:disabled, [aria-pressed="true"], [aria-pressed="mixed"]) { background: #E0F3EB; }
+  #screen[data-screen="messages"] .jade-conversation:hover { background: rgb(222 245 235 / 45%); }
+}
+@media (max-width: 679px) {
+  #sheet.jade-screen-dialog { background: var(--jade-glass-ground) center / 100% 100% no-repeat #D6EBE8; }
+  #sheet.jade-screen-dialog .sheet-panel {
+    block-size: calc(100% - var(--nav-inset) + var(--viewport-bottom) - 10px);
+    background: transparent;
+    box-shadow: none;
+  }
+  #sheet.jade-screen-dialog .sheet-heading { border-block-end: 0; }
+  #sheet .jade-mission-cover { margin-inline: 0; }
+}
+@media (min-width: 680px) {
+  #sheet.jade-screen-dialog { background: transparent; }
+}
+@media (max-width: 359px) {
+  #sheet.jade-screen-dialog:has(.jade-mission) .sheet-heading h2 { font-size: 17px; }
+  #sheet .jade-mission { gap: 10px; }
+  #sheet .jade-mission-cover img { aspect-ratio: 16 / 9; object-position: center 42%; }
+  #sheet .jade-mission-heading h3 { font-size: 24px; }
+  #sheet .jade-mission :is(.jade-mission-facts, .jade-mission-terms) { padding: 14px; }
+  #sheet .jade-mission-contact { margin-block-start: 7px; }
+
+  #sheet .jade-schedule-editor { gap: 8px; }
+  #sheet:has(.jade-schedule-editor) .sheet-body { padding-block-start: 11px; scroll-padding-block-end: 61px; }
+  #sheet .jade-schedule-editor .jade-weekly { padding-block: 9px; gap: 8px; }
+  #sheet .jade-schedule-editor .jade-weekdays button { min-block-size: var(--jade-touch); }
+  #sheet .jade-schedule-editor .jade-schedule-options { padding: 8px; gap: 6px; }
+  #sheet .jade-schedule-editor .jade-slot-group { padding: 6px; gap: 5px; }
+  #sheet .jade-schedule-editor .jade-slot-preset { font-size: 11px; white-space: nowrap; }
+  #sheet .jade-schedule-editor > button[type="submit"] {
+    position: sticky;
+    z-index: 1;
+    inset-block-end: 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body:has(#screen[data-screen]:not([data-screen="home"])),
+  .jade-privacy-page {
+    --jade-glass-ground: none;
+    --jade-glass-plate: none;
+    --jade-glass-clear: #EAF7F1;
+    --jade-glass-paper: #F7FDFA;
+  }
+  :where(#screen[data-screen]:not([data-screen="home"]), #sheet, .jade-privacy-page)
+  :is(.invitation-card.card, .job-card.card, .calendar-panel.card, .profile-card.card, .login-card.card, .jade-privacy-card.card, .jade-conversation, .segmented, .jade-slot-summary),
+  #sheet :is(.jade-mission-facts, .jade-mission-terms, .jade-weekly, .assistant-question) {
+    background: var(--jade-glass-paper);
+    border-color: var(--jade-glass-seam);
+  }
+  #sheet .sheet-panel { background: #F4FBF7; }
+}
+@media (forced-colors: active) {
+  body:has(#screen[data-screen]:not([data-screen="home"])),
+  .jade-privacy-page { --jade-glass-ground: none; --jade-glass-plate: none; --jade-glass-jade: none; }
+  #screen[data-screen="calendar"] :is(.day-dots, .legend) i,
+  #screen[data-screen="calendar"] .calendar-day[aria-pressed="true"] .day-dots i { color: CanvasText; }
+  #screen[data-screen="calendar"] :is(.day-dots, .legend) .dot-booked { forced-color-adjust: none; }
+  :where(#screen[data-screen]:not([data-screen="home"]), #sheet) :is(.card, .jade-conversation, .button) {
+    border-color: ButtonText;
+  }
+  :where(#screen[data-screen]:not([data-screen="home"]), #sheet)
+  :is([aria-selected="true"], [aria-pressed="true"]):not([disabled]) { border: 2px solid Highlight; }
 }

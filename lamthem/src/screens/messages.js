@@ -9,7 +9,7 @@ export function renderMessageCenter(threads = [], accepted = {}) {
       .map(item => ({ id: item.id, title: item.activity, subtitle: item.requester })),
   ];
   const rows = conversations.map(item => `<li>
-    <button class="jade-conversation" type="button" data-action="chat-open" data-value="${escapeHtml(item.id)}">
+    <button class="jade-conversation${item.unread ? ' jade-conversation-unread' : ''}" type="button" data-action="chat-open" data-value="${escapeHtml(item.id)}">
       <span class="jade-thread-icon">${icon('chat')}</span>
       <span><strong>${escapeHtml(item.title || 'Công việc')}</strong>
       <small>${item.unread ? 'Tin nhắn mới' : escapeHtml(item.subtitle || 'Cuộc trò chuyện của công việc')}</small></span>

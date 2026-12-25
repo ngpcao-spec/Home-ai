@@ -5,11 +5,15 @@ import { join, relative, resolve, sep } from 'node:path';
 
 const [destination, revision, ...options] = process.argv.slice(2);
 const local = options.includes('--local');
-const glassV2 = options.includes('--glass-v2');
+const glassComplete = options.includes('--glass-complet');
+const glassV2 = glassComplete || options.includes('--glass-v2');
 const glass = glassV2 || options.includes('--glass');
-const namespace = glassV2 ? 'lamthem.jade.glass.v2.preview.' : glass ? 'lamthem.jade.glass.preview.' : 'lamthem.jade.preview.';
-const label = glassV2 ? 'Studio Jade Glass V2' : glass ? 'Studio Jade Glass' : 'Studio Jade';
-const route = glassV2 ? 'studio-jade-glass-v2/' : glass ? 'studio-jade-glass/' : '';
+const namespace = glassComplete ? 'lamthem.jade.glass.complet.preview.'
+  : glassV2 ? 'lamthem.jade.glass.v2.preview.' : glass ? 'lamthem.jade.glass.preview.' : 'lamthem.jade.preview.';
+const label = glassComplete ? 'Studio Jade Glass · bản đầy đủ'
+  : glassV2 ? 'Studio Jade Glass V2' : glass ? 'Studio Jade Glass' : 'Studio Jade';
+const route = glassComplete ? 'studio-jade-glass-complet/'
+  : glassV2 ? 'studio-jade-glass-v2/' : glass ? 'studio-jade-glass/' : '';
 const publicScope = '/lamthem-studio-jade-preview/' + route + 'lamthem/';
 assert.ok(destination, 'Provide a staging checkout outside the application repository.');
 assert.match(revision, /^[a-f0-9]{40}$/);
@@ -71,6 +75,7 @@ await writeFile(join(app, 'preview.css'), [
 ].join('\n'));
 await writeFile(join(staging, 'index.html'), '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=./lamthem/"><title>Làm Thêm · ' + label + '</title><a href="./lamthem/">Mở bản thử nghiệm ' + label + '</a></html>\n');
 const branch = local ? execFileSync('git', ['branch', '--show-current'], { cwd: repo, encoding: 'utf8' }).trim()
+  : glassComplete ? 'design/lamthem-studio-jade-glass-complet'
   : glassV2 ? 'design/lamthem-studio-jade-glass-v2' : glass ? 'design/lamthem-studio-jade-glass' : 'design/lamthem-studio-jade';
 await writeFile(join(staging, 'release.json'), JSON.stringify({ source: 'ngpcao-spec/Home-ai', branch, sha: revision, fixture: true }, null, 2) + '\n');
 await writeFile(join(staging, '.nojekyll'), '');
