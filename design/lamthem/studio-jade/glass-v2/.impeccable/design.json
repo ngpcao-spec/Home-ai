@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-25T07:21:12.201Z",
+  "title": "Làm Thêm · Studio Jade Glass V2",
+  "extensions": {
+    "colorMeta": {
+      "mineral-ground": {
+        "role": "neutral",
+        "displayName": "Fond minéral",
+        "canonical": "#D6EBE8",
+        "tonalRamp": [
+          "oklch(15% 0.006 186.5)",
+          "oklch(25% 0.012 186.5)",
+          "oklch(36% 0.019 186.5)",
+          "oklch(47% 0.023 186.5)",
+          "oklch(58% 0.023 186.5)",
+          "oklch(70% 0.019 186.5)",
+          "oklch(82% 0.011 186.5)",
+          "oklch(95% 0.004 186.5)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#101820",
+        "tonalRamp": [
+          "oklch(15% 0.005 248.8)",
+          "oklch(25% 0.011 248.8)",
+          "oklch(36% 0.017 248.8)",
+          "oklch(47% 0.020 248.8)",
+          "oklch(58% 0.020 248.8)",
+          "oklch(70% 0.017 248.8)",
+          "oklch(82% 0.010 248.8)",
+          "oklch(95% 0.004 248.8)"
+        ]
+      },
+      "hero-ink": {
+        "role": "neutral",
+        "displayName": "Encre du bandeau",
+        "canonical": "#101D21",
+        "tonalRamp": [
+          "oklch(15% 0.005 219.2)",
+          "oklch(25% 0.011 219.2)",
+          "oklch(36% 0.017 219.2)",
+          "oklch(47% 0.020 219.2)",
+          "oklch(58% 0.020 219.2)",
+          "oklch(70% 0.017 219.2)",
+          "oklch(82% 0.010 219.2)",
+          "oklch(95% 0.004 219.2)"
+        ]
+      },
+      "metadata-ink": {
+        "role": "neutral",
+        "displayName": "Vert minéral",
+        "canonical": "#35534E",
+        "tonalRamp": [
+          "oklch(15% 0.009 182.9)",
+          "oklch(25% 0.020 182.9)",
+          "oklch(36% 0.031 182.9)",
+          "oklch(47% 0.037 182.9)",
+          "oklch(58% 0.037 182.9)",
+          "oklch(70% 0.031 182.9)",
+          "oklch(82% 0.018 182.9)",
+          "oklch(95% 0.007 182.9)"
+        ]
+      },
+      "jade-focus": {
+        "role": "primary",
+        "displayName": "Jade du focus",
+        "canonical": "#005D50",
+        "tonalRamp": [
+          "oklch(15% 0.020 178.9)",
+          "oklch(25% 0.043 178.9)",
+          "oklch(36% 0.067 178.9)",
+          "oklch(47% 0.078 178.9)",
+          "oklch(58% 0.078 178.9)",
+          "oklch(70% 0.067 178.9)",
+          "oklch(82% 0.039 178.9)",
+          "oklch(95% 0.015 178.9)"
+        ]
+      },
+      "jade-stroke": {
+        "role": "primary",
+        "displayName": "Jade du trait",
+        "canonical": "#50AF94",
+        "tonalRamp": [
+          "oklch(15% 0.025 172.1)",
+          "oklch(25% 0.055 172.1)",
+          "oklch(36% 0.084 172.1)",
+          "oklch(47% 0.099 172.1)",
+          "oklch(58% 0.099 172.1)",
+          "oklch(70% 0.084 172.1)",
+          "oklch(82% 0.050 172.1)",
+          "oklch(95% 0.019 172.1)"
+        ]
+      },
+      "on-jade": {
+        "role": "neutral",
+        "displayName": "Blanc teinté",
+        "canonical": "#F9FFFD",
+        "tonalRamp": [
+          "oklch(15% 0.002 174.4)",
+          "oklch(25% 0.004 174.4)",
+          "oklch(36% 0.006 174.4)",
+          "oklch(47% 0.007 174.4)",
+          "oklch(58% 0.007 174.4)",
+          "oklch(70% 0.006 174.4)",
+          "oklch(82% 0.003 174.4)",
+          "oklch(95% 0.001 174.4)"
+        ]
+      },
+      "mission-pill": {
+        "role": "secondary",
+        "displayName": "Fond du statut de mission",
+        "canonical": "#C9E9DD",
+        "tonalRamp": [
+          "oklch(15% 0.009 170.8)",
+          "oklch(25% 0.021 170.8)",
+          "oklch(36% 0.032 170.8)",
+          "oklch(47% 0.037 170.8)",
+          "oklch(58% 0.037 170.8)",
+          "oklch(70% 0.032 170.8)",
+          "oklch(82% 0.019 170.8)",
+          "oklch(95% 0.007 170.8)"
+        ]
+      },
+      "mission-pill-ink": {
+        "role": "secondary",
+        "displayName": "Encre du statut de mission",
+        "canonical": "#124D3C",
+        "tonalRamp": [
+          "oklch(15% 0.017 169.5)",
+          "oklch(25% 0.037 169.5)",
+          "oklch(36% 0.056 169.5)",
+          "oklch(47% 0.066 169.5)",
+          "oklch(58% 0.066 169.5)",
+          "oklch(70% 0.056 169.5)",
+          "oklch(82% 0.033 169.5)",
+          "oklch(95% 0.013 169.5)"
+        ]
+      },
+      "dock-ink": {
+        "role": "neutral",
+        "displayName": "Encre de navigation",
+        "canonical": "#183731",
+        "tonalRamp": [
+          "oklch(15% 0.010 179.4)",
+          "oklch(25% 0.021 179.4)",
+          "oklch(36% 0.033 179.4)",
+          "oklch(47% 0.039 179.4)",
+          "oklch(58% 0.039 179.4)",
+          "oklch(70% 0.033 179.4)",
+          "oklch(82% 0.019 179.4)",
+          "oklch(95% 0.007 179.4)"
+        ]
+      },
+      "dock-current-ink": {
+        "role": "primary",
+        "displayName": "Encre de la destination active",
+        "canonical": "#005D4B",
+        "tonalRamp": [
+          "oklch(15% 0.020 173.5)",
+          "oklch(25% 0.045 173.5)",
+          "oklch(36% 0.069 173.5)",
+          "oklch(47% 0.081 173.5)",
+          "oklch(58% 0.081 173.5)",
+          "oklch(70% 0.069 173.5)",
+          "oklch(82% 0.041 173.5)",
+          "oklch(95% 0.015 173.5)"
+        ]
+      },
+      "dock-wash": {
+        "role": "neutral",
+        "displayName": "Fond translucide de la capsule",
+        "canonical": "rgb(230 247 242 / 42%)",
+        "tonalRamp": [
+          "oklch(15% 0.005 176.4)",
+          "oklch(25% 0.010 176.4)",
+          "oklch(36% 0.016 176.4)",
+          "oklch(47% 0.019 176.4)",
+          "oklch(58% 0.019 176.4)",
+          "oklch(70% 0.016 176.4)",
+          "oklch(82% 0.010 176.4)",
+          "oklch(95% 0.004 176.4)"
+        ]
+      },
+      "dock-reduced": {
+        "role": "neutral",
+        "displayName": "Fond opaque de la capsule",
+        "canonical": "#E9F6F1",
+        "tonalRamp": [
+          "oklch(15% 0.004 171.1)",
+          "oklch(25% 0.008 171.1)",
+          "oklch(36% 0.013 171.1)",
+          "oklch(47% 0.015 171.1)",
+          "oklch(58% 0.015 171.1)",
+          "oklch(70% 0.013 171.1)",
+          "oklch(82% 0.008 171.1)",
+          "oklch(95% 0.003 171.1)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "hero-title": {
+        "displayName": "Titre du bandeau",
+        "purpose": "Titre vietnamien sur deux lignes, à gauche du calendrier."
+      },
+      "action-title": {
+        "displayName": "Titre d’action",
+        "purpose": "Libellé principal de la carte Tìm việc."
+      },
+      "recruitment-action-title": {
+        "displayName": "Titre de recrutement",
+        "purpose": "Libellé principal de la carte Tìm người."
+      },
+      "status-count": {
+        "displayName": "Compteur",
+        "purpose": "Chiffres tabulaires des invitations et des missions."
+      },
+      "mission-title": {
+        "displayName": "Titre de mission",
+        "purpose": "Libellé principal d’une mission dans la liste."
+      },
+      "dock-label": {
+        "displayName": "Libellé de navigation",
+        "purpose": "Intitulé d’une destination dans la capsule."
+      },
+      "dock-current-label": {
+        "displayName": "Libellé de la destination active",
+        "purpose": "Intitulé en 700 de la destination active dans la capsule."
+      }
+    },
+    "shadows": [
+      {
+        "name": "indicator",
+        "value": "0 5px 14px rgb(16 87 69 / 9%)",
+        "purpose": "Ombre des indicateurs."
+      },
+      {
+        "name": "icon",
+        "value": "0 3px 8px rgb(18 115 82 / 12%)",
+        "purpose": "Ombre des tuiles d’icône."
+      },
+      {
+        "name": "action",
+        "value": "0 8px 20px rgb(36 120 94 / 15%)",
+        "purpose": "Ombre des cartes d’action."
+      },
+      {
+        "name": "mission",
+        "value": "drop-shadow(0 4px 8px rgb(33 111 91 / 8%))",
+        "purpose": "Ombre portée du verre déformable d’une ligne de mission."
+      },
+      {
+        "name": "mission-state",
+        "value": "0 2px 5px rgb(22 100 78 / 10%)",
+        "purpose": "Ombre de la pastille de statut d’une mission."
+      },
+      {
+        "name": "dock",
+        "value": "0 10px 27px rgb(26 103 81 / 17%)",
+        "purpose": "Ombre de la capsule flottante."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press-duration",
+        "value": "160ms",
+        "purpose": "Durée du retour à l’appui des actions."
+      },
+      {
+        "name": "press-easing",
+        "value": "cubic-bezier(.22, .72, .2, 1)",
+        "purpose": "Courbe de retour à l’appui des actions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "overview-wide-min-width",
+        "value": "600px"
+      },
+      {
+        "name": "compact-tablet-min-width",
+        "value": "760px"
+      },
+      {
+        "name": "compact-tablet-max-height",
+        "value": "1000px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bandeau du calendrier",
+      "kind": "custom",
+      "refersTo": "hero",
+      "description": "Le titre de l’accueil repose sur la partie claire de l’enceinte en verre.",
+      "html": "<section class=\"ds-hero\"><h1>Việc làm theo<br>lịch của bạn</h1></section>",
+      "css": ".ds-hero {\n  --ds-unit: var(--home-unit, min(.138889vw, 1px));\n  position: relative;\n  display: grid;\n  align-items: center;\n  aspect-ratio: 686 / 304;\n  border-radius: calc(52 * var(--ds-unit));\n  background: url(\"./assets/studio-jade/glass-v2/hero.webp\") center / 100% 100% no-repeat #D6EBE8;\n}\n.ds-hero h1 {\n  margin: 0 0 0 calc(40 * var(--ds-unit));\n  color: #101D21;\n  font: 800 clamp(20px, calc(42 * var(--ds-unit)), 42px)/1.12 \"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  letter-spacing: -.038em;\n}\n.ds-hero h1::after {\n  content: \"\";\n  display: block;\n  inline-size: calc(182 * var(--ds-unit));\n  block-size: calc(14 * var(--ds-unit));\n  margin: calc(11 * var(--ds-unit)) 0 0 calc(35 * var(--ds-unit));\n  border-block-start: max(2px, calc(4 * var(--ds-unit))) solid #50AF94;\n  border-radius: 50%;\n  transform: rotate(-4deg);\n}"
+    },
+    {
+      "name": "Disponibilité",
+      "kind": "button",
+      "refersTo": "availability",
+      "description": "Reflète la disponibilité actuelle et permet de la modifier.",
+      "html": "<button class=\"ds-status\" type=\"button\" role=\"switch\" aria-checked=\"true\" aria-labelledby=\"ds-ready-title\" aria-describedby=\"ds-ready-caption\"><span class=\"ds-status-icon\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2.5\"/><path d=\"M7 3v4m10-4v4M3 10h18\"/><path d=\"m8 15 2.6 2.6L16 13\"/></svg></span><span class=\"ds-status-copy\"><strong id=\"ds-ready-title\">Sẵn sàng<span class=\"ds-status-dot\" aria-hidden=\"true\"></span></strong><small id=\"ds-ready-caption\">Đến 18:00 hôm nay</small></span></button>",
+      "css": ".ds-status {\n  --ds-unit: var(--home-unit, min(.138889vw, 1px));\n  box-sizing: border-box;\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  align-items: center;\n  gap: clamp(4px, calc(12 * var(--ds-unit)), 12px);\n  inline-size: 100%;\n  min-block-size: max(48px, calc(98 * var(--ds-unit)));\n  padding: clamp(4px, calc(12 * var(--ds-unit)), 12px) clamp(5px, calc(17 * var(--ds-unit)), 17px);\n  border: 0;\n  border-radius: calc(28 * var(--ds-unit));\n  background: url(\"./assets/studio-jade/glass-v2/panel-frost.webp\") center / 100% 100% no-repeat #E9F6F1;\n  color: #101820;\n  box-shadow: 0 5px 14px rgb(16 87 69 / 9%);\n  font-family: \"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  text-align: start;\n  transition: background-color 160ms ease;\n  cursor: pointer;\n}\n.ds-status[aria-checked=\"true\"] { background-color: rgb(116 210 176 / 28%); background-blend-mode: multiply; }\n.ds-status:disabled { cursor: wait; }\n.ds-status-icon {\n  display: grid;\n  place-items: center;\n  inline-size: clamp(22px, calc(55 * var(--ds-unit)), 55px);\n  aspect-ratio: 1;\n  border-radius: 34%;\n  background: url(\"./assets/studio-jade/glass-v2/panel-frost.webp\") center / 100% 100% no-repeat #D4F3E5;\n  background-blend-mode: multiply;\n  color: #005D50;\n  box-shadow: 0 3px 8px rgb(18 115 82 / 12%);\n}\n.ds-status-icon svg { inline-size: 53%; block-size: 53%; }\n.ds-status-copy { display: grid; align-self: stretch; align-content: start; grid-template-rows: clamp(20px, calc(36 * var(--ds-unit)), 36px) auto; min-inline-size: 0; gap: 2px; }\n.ds-status-copy strong {\n  align-self: end;\n  font-size: clamp(11px, calc(21 * var(--ds-unit)), 21px);\n  font-weight: 800;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.13;\n}\n.ds-status-copy small { color: #35534E; font-size: clamp(10px, calc(15 * var(--ds-unit)), 15px); line-height: 1.18; overflow-wrap: anywhere; }\n.ds-status-copy strong { display: flex; align-items: center; gap: 3px; }\n.ds-status-dot { box-sizing: border-box; flex: none; inline-size: 6px; block-size: 6px; border: 1px solid #42685B; border-radius: 50%; }\n.ds-status[aria-checked=\"true\"] .ds-status-dot { background: #176443; border-color: #176443; }\n.ds-status:focus-visible { outline: 2px solid #005D50; outline-offset: 3px; }\n.ds-status:active:not(:disabled) { box-shadow: inset 0 0 0 1px rgb(23 102 84 / 28%); }\n@media (hover: hover) { .ds-status:hover:not(:disabled) { background-color: rgb(170 225 205 / 38%); background-blend-mode: multiply; } }\n@media (prefers-reduced-motion: reduce) { .ds-status { transition: none; } }"
+    },
+    {
+      "name": "Compteur d’invitations",
+      "kind": "button",
+      "refersTo": "indicator",
+      "description": "Affiche le nombre d’invitations en attente et ouvre leur liste.",
+      "html": "<button class=\"ds-status\" type=\"button\"><span class=\"ds-status-icon\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2.5\"/><path d=\"m3.5 7 7.3 5.6a2 2 0 0 0 2.4 0L20.5 7\"/></svg></span><span class=\"ds-status-copy\"><strong>1</strong><small>Lời mời mới</small></span></button>",
+      "css": ".ds-status {\n  --ds-unit: var(--home-unit, min(.138889vw, 1px));\n  box-sizing: border-box;\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  align-items: center;\n  gap: clamp(4px, calc(12 * var(--ds-unit)), 12px);\n  inline-size: 100%;\n  min-block-size: max(48px, calc(98 * var(--ds-unit)));\n  padding: clamp(4px, calc(12 * var(--ds-unit)), 12px) clamp(5px, calc(17 * var(--ds-unit)), 17px);\n  border: 0;\n  border-radius: calc(28 * var(--ds-unit));\n  background: url(\"./assets/studio-jade/glass-v2/panel-frost.webp\") center / 100% 100% no-repeat #E9F6F1;\n  color: #101820;\n  box-shadow: 0 5px 14px rgb(16 87 69 / 9%);\n  font-family: \"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  text-align: start;\n  transition: background-color 160ms ease;\n  cursor: pointer;\n}\n.ds-status[aria-checked=\"true\"] { background-color: rgb(116 210 176 / 28%); background-blend-mode: multiply; }\n.ds-status:disabled { cursor: wait; }\n.ds-status-icon {\n  display: grid;\n  place-items: center;\n  inline-size: clamp(22px, calc(55 * var(--ds-unit)), 55px);\n  aspect-ratio: 1;\n  border-radius: 34%;\n  background: url(\"./assets/studio-jade/glass-v2/panel-frost.webp\") center / 100% 100% no-repeat #D4F3E5;\n  background-blend-mode: multiply;\n  color: #005D50;\n  box-shadow: 0 3px 8px rgb(18 115 82 / 12%);\n}\n.ds-status-icon svg { inline-size: 53%; block-size: 53%; }\n.ds-status-copy { display: grid; align-self: stretch; align-content: start; grid-template-rows: clamp(20px, calc(36 * var(--ds-unit)), 36px) auto; min-inline-size: 0; gap: 2px; }\n.ds-status-copy strong {\n  align-self: end;\n  font-size: clamp(16px, calc(28 * var(--ds-unit)), 28px);\n  font-weight: 800;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.13;\n}\n.ds-status-copy small { color: #35534E; font-size: clamp(10px, calc(15 * var(--ds-unit)), 15px); line-height: 1.18; overflow-wrap: anywhere; }\n.ds-status:focus-visible { outline: 2px solid #005D50; outline-offset: 3px; }\n.ds-status:active:not(:disabled) { box-shadow: inset 0 0 0 1px rgb(23 102 84 / 28%); }\n@media (hover: hover) { .ds-status:hover:not(:disabled) { background-color: rgb(170 225 205 / 38%); background-blend-mode: multiply; } }\n@media (prefers-reduced-motion: reduce) { .ds-status { transition: none; } }"
+    },
+    {
+      "name": "Tìm việc",
+      "kind": "button",
+      "refersTo": "worker-action",
+      "description": "Ouvre le parcours professionnel.",
+      "html": "<button class=\"ds-action\" type=\"button\"><span class=\"ds-action-label\"><strong>Tìm việc</strong><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 5 7 7-7 7\"/></svg></span><span class=\"ds-action-copy\">Chọn công việc bạn muốn làm</span></button>",
+      "css": ".ds-action {\n  --ds-unit: var(--home-unit, min(.138889vw, 1px));\n  box-sizing: border-box;\n  position: relative;\n  isolation: isolate;\n  overflow: hidden;\n  display: grid;\n  grid-template-rows: auto auto;\n  align-content: start;\n  justify-items: start;\n  gap: clamp(3px, calc(7 * var(--ds-unit)), 7px);\n  inline-size: 100%;\n  min-block-size: clamp(85px, calc(187 * var(--ds-unit)), 187px);\n  padding: clamp(10px, calc(32 * var(--ds-unit)), 32px);\n  padding-block-start: clamp(22px, calc(57 * var(--ds-unit)), 57px);\n  border: 0;\n  border-radius: calc(47 * var(--ds-unit));\n  background: url(\"./assets/studio-jade/glass-v2/action-jade.webp\") center / 100% 100% no-repeat #005D4B;\n  color: #F9FFFD;\n  box-shadow: 0 8px 20px rgb(36 120 94 / 15%);\n  font-family: \"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  text-align: start;\n  cursor: pointer;\n  transition: transform 160ms cubic-bezier(.22, .72, .2, 1);\n}\n.ds-action::before {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  inset: 7% 4% auto auto;\n  inline-size: 37%;\n  block-size: 84%;\n  background: url(\"./assets/studio-jade/glass-v2/work-art.webp\") top right / contain no-repeat;\n  pointer-events: none;\n}\n.ds-action-label {\n  display: inline-flex;\n  align-items: center;\n  gap: calc(7 * var(--ds-unit));\n  min-block-size: clamp(18px, calc(35 * var(--ds-unit)), 35px);\n}\n.ds-action strong {\n  font-size: clamp(15px, calc(31 * var(--ds-unit)), 31px);\n  font-weight: 800;\n  line-height: 1.12;\n  letter-spacing: -.03em;\n}\n.ds-action-label svg { flex: none; inline-size: max(12px, calc(21 * var(--ds-unit))); block-size: auto; }\n.ds-action-copy {\n  max-inline-size: 86%;\n  color: #F0FCF8;\n  font-size: clamp(11px, calc(17 * var(--ds-unit)), 17px);\n  font-weight: 400;\n  line-height: 1.25;\n  text-wrap: balance;\n}\n.ds-action:focus-visible { outline: 2px solid #005D50; outline-offset: 3px; }\n.ds-action:active { transform: scale(.985); }\n@media (prefers-reduced-motion: reduce) { .ds-action { transition: none; } .ds-action:active { transform: none; } }"
+    },
+    {
+      "name": "Tìm người",
+      "kind": "button",
+      "refersTo": "recruitment-action",
+      "description": "Ouvre le parcours de recrutement.",
+      "html": "<button class=\"ds-action\" type=\"button\"><span class=\"ds-action-label\"><strong>Tìm người</strong><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 5 7 7-7 7\"/></svg></span><span class=\"ds-action-copy\">Đăng việc và tìm người làm phù hợp</span></button>",
+      "css": ".ds-action {\n  --ds-unit: var(--home-unit, min(.138889vw, 1px));\n  box-sizing: border-box;\n  position: relative;\n  isolation: isolate;\n  overflow: hidden;\n  display: grid;\n  grid-template-rows: auto auto;\n  align-content: start;\n  justify-items: start;\n  gap: clamp(3px, calc(7 * var(--ds-unit)), 7px);\n  inline-size: 100%;\n  min-block-size: clamp(85px, calc(187 * var(--ds-unit)), 187px);\n  padding: clamp(10px, calc(32 * var(--ds-unit)), 32px);\n  padding-block-start: clamp(22px, calc(57 * var(--ds-unit)), 57px);\n  border: 0;\n  border-radius: calc(47 * var(--ds-unit));\n  background: url(\"./assets/studio-jade/glass-v2/action-light.webp\") center / 100% 100% no-repeat #E9F6F1;\n  color: #101820;\n  box-shadow: 0 8px 20px rgb(36 120 94 / 15%);\n  font-family: \"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  text-align: start;\n  cursor: pointer;\n  transition: transform 160ms cubic-bezier(.22, .72, .2, 1);\n}\n.ds-action::before {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  inset: 10% 4% auto auto;\n  inline-size: 37%;\n  block-size: 84%;\n  background: url(\"./assets/studio-jade/glass-v2/people-art.webp\") top right / contain no-repeat;\n  pointer-events: none;\n}\n.ds-action-label {\n  display: inline-flex;\n  align-items: center;\n  gap: calc(7 * var(--ds-unit));\n  min-block-size: clamp(18px, calc(35 * var(--ds-unit)), 35px);\n}\n.ds-action strong {\n  font-size: clamp(15px, calc(29 * var(--ds-unit)), 29px);\n  font-weight: 800;\n  line-height: 1.12;\n  letter-spacing: -.03em;\n}\n.ds-action-label svg { flex: none; inline-size: max(12px, calc(21 * var(--ds-unit))); block-size: auto; }\n.ds-action-copy {\n  max-inline-size: 65%;\n  color: #35534E;\n  font-size: clamp(11px, calc(17 * var(--ds-unit)), 17px);\n  font-weight: 400;\n  line-height: 1.25;\n  text-wrap: balance;\n}\n.ds-action:focus-visible { outline: 2px solid #005D50; outline-offset: 3px; }\n.ds-action:active { transform: scale(.985); }\n@media (prefers-reduced-motion: reduce) { .ds-action { transition: none; } .ds-action:active { transform: none; } }"
+    },
+    {
+      "name": "Ligne de mission",
+      "kind": "card",
+      "refersTo": "mission-row",
+      "description": "Ouvre le détail avec statut, horaire, lieu et tarif selon les données de la mission.",
+      "html": "<button class=\"ds-mission\" type=\"button\"><span class=\"ds-mission-icon\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 8h13v5a6.5 6.5 0 0 1-13 0V8Zm13 1h2a2 2 0 0 1 0 4h-2M3 21h18M8 3v2m5-2v2\"/></svg></span><span class=\"ds-mission-copy\"><strong>Phục vụ quán cà phê</strong><span class=\"ds-mission-meta\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 10c0 5.6-8 11-8 11S4 15.6 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.8\"/></svg>Nha Trang</span><span class=\"ds-mission-meta\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2.5\"/><path d=\"M7 3v4m10-4v4M3 10h18\"/></svg>Hôm nay · 18:00–22:00</span></span><span class=\"ds-mission-end\"><span class=\"ds-mission-state\">Sắp diễn ra</span><span class=\"ds-mission-pay\">35.000 ₫/giờ</span></span></button>",
+      "css": ".ds-mission {\n  --ds-unit: var(--home-unit, min(.138889vw, 1px));\n  box-sizing: border-box;\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr) minmax(min-content, max-content);\n  align-items: center;\n  gap: clamp(7px, calc(19 * var(--ds-unit)), 19px);\n  position: relative;\n  isolation: isolate;\n  inline-size: 100%;\n  min-block-size: max(67px, calc(128 * var(--ds-unit)));\n  padding: clamp(7px, calc(17 * var(--ds-unit)), 17px) clamp(8px, calc(27 * var(--ds-unit)), 27px);\n  border: 0;\n  border-radius: calc(29 * var(--ds-unit));\n  background: #E9F6F1;\n  color: #101820;\n  font-family: \"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  text-align: start;\n  overflow-wrap: anywhere;\n  cursor: pointer;\n}\n.ds-mission::before {\n  content: \"\";\n  position: absolute;\n  z-index: -1;\n  inset: 0;\n  border: clamp(11px, calc(28 * var(--ds-unit)), 28px) solid transparent;\n  border-image: url(\"./assets/studio-jade/glass-v2/panel-frost.webp\") 31% 13% fill;\n  filter: drop-shadow(0 4px 8px rgb(33 111 91 / 8%));\n  pointer-events: none;\n}\n.ds-mission-icon {\n  display: grid;\n  place-items: center;\n  inline-size: clamp(30px, calc(77 * var(--ds-unit)), 77px);\n  aspect-ratio: 1;\n  border-radius: 34%;\n  background: url(\"./assets/studio-jade/glass-v2/panel-frost.webp\") center / 100% 100% no-repeat, linear-gradient(145deg, #81B9A3, #4E927C);\n  background-blend-mode: multiply, normal;\n  color: #F8FFFD;\n  box-shadow: 0 3px 8px rgb(18 115 82 / 12%);\n}\n.ds-mission-icon svg { inline-size: 56%; block-size: 56%; }\n.ds-mission-copy, .ds-mission-end { display: grid; min-inline-size: 0; gap: clamp(2px, calc(4 * var(--ds-unit)), 4px); }\n.ds-mission-copy strong { font-size: clamp(12px, calc(22 * var(--ds-unit)), 22px); font-weight: 800; line-height: 1.22; }\n.ds-mission-meta { display: flex; gap: 4px; color: #35534E; font-size: clamp(10px, calc(16 * var(--ds-unit)), 16px); line-height: 1.35; }\n.ds-mission-meta svg { flex: none; inline-size: clamp(12px, calc(18 * var(--ds-unit)), 18px); block-size: auto; }\n.ds-mission-end { justify-items: end; max-inline-size: min(32vw, 149px); text-align: end; }\n.ds-mission-state, .ds-mission-pay { padding: 2px 7px; border-radius: 999px; color: #124D3C; font-size: clamp(10px, calc(15 * var(--ds-unit)), 15px); font-weight: 700; }\n.ds-mission-state { border: 1px solid #B5DACB; background: #C9E9DD; box-shadow: 0 2px 5px rgb(22 100 78 / 10%); font-weight: 600; }\n.ds-mission-pay { padding-inline: 3px; white-space: nowrap; }\n.ds-mission:focus-visible { outline: 2px solid #005D50; outline-offset: 3px; }\n.ds-mission:active { box-shadow: inset 0 0 0 1px rgb(23 102 84 / 28%); }\n@media (hover: hover) { .ds-mission:hover { background-color: rgb(170 225 205 / 38%); } }"
+    },
+    {
+      "name": "Navigation en capsule",
+      "kind": "nav",
+      "refersTo": "dock",
+      "description": "Rassemble les quatre destinations et indique la page active.",
+      "html": "<nav class=\"ds-dock\" aria-label=\"Điều hướng chính\"><a href=\"#/home\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"33\" height=\"33\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" d=\"M3 10a2 2 0 0 1 .8-1.6l7-5.4a2 2 0 0 1 2.4 0l7 5.4A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-4v-5a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v5H5a2 2 0 0 1-2-2z\"/></svg><span>Trang chủ</span></a><a href=\"#/jobs\"><svg viewBox=\"0 0 24 24\" width=\"33\" height=\"33\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"14\" rx=\"2.6\"/><path d=\"M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m-13 5a15 15 0 0 0 18 0\"/></svg><span>Công việc</span></a><a href=\"#/messages\"><svg viewBox=\"0 0 24 24\" width=\"33\" height=\"33\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 11.5a8.5 8.5 0 0 1-8.7 8.5 10 10 0 0 1-3.8-.7L3 21l1.7-4.8A8.1 8.1 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z\"/></svg><span>Tin nhắn</span></a><a href=\"#/profile\"><svg viewBox=\"0 0 24 24\" width=\"33\" height=\"33\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M3.5 21a8.5 7 0 0 1 17 0z\"/></svg><span>Cá nhân</span></a></nav>",
+      "css": ".ds-dock {\n  --ds-unit: var(--home-unit, min(.138889vw, 1px));\n  box-sizing: border-box;\n  position: relative;\n  isolation: isolate;\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  min-block-size: clamp(62px, calc(122 * var(--ds-unit)), 122px);\n  max-inline-size: 672px;\n  margin-inline: auto;\n  padding: clamp(5px, calc(15 * var(--ds-unit)), 15px);\n  border-radius: 999px;\n  overflow: clip;\n  background: rgb(230 247 242 / 42%);\n  box-shadow: 0 10px 27px rgb(26 103 81 / 17%);\n  font-family: \"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n}\n.ds-dock::before {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  background: url(\"./assets/studio-jade/glass-v2/dock.webp\") center / 100% 100% no-repeat;\n  opacity: .91;\n  pointer-events: none;\n}\n.ds-dock a {\n  box-sizing: border-box;\n  position: relative;\n  isolation: isolate;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: clamp(2px, calc(6 * var(--ds-unit)), 6px);\n  min-block-size: 44px;\n  padding: 4px 2px;\n  border: 1px solid transparent;\n  border-radius: 999px;\n  color: #183731;\n  font-size: clamp(11px, calc(18 * var(--ds-unit)), 18px);\n  font-weight: 600;\n  line-height: 1.16;\n  text-decoration: none;\n  text-align: center;\n  transition: background-color 160ms ease, color 160ms ease;\n}\n.ds-dock a svg { inline-size: clamp(21px, calc(33 * var(--ds-unit)), 33px); block-size: auto; }\n.ds-dock a[aria-current] { color: #005D4B; font-weight: 700; }\n.ds-dock a[aria-current]::before {\n  content: \"\";\n  position: absolute;\n  inset: 0 max(0px, calc((100% - 123 * var(--ds-unit)) / 2));\n  z-index: -1;\n  border-radius: 999px;\n  border: 1px solid rgb(255 255 255 / 74%);\n  background: url(\"./assets/studio-jade/glass-v2/panel-frost.webp\") center / 100% 100% no-repeat #E8FAF1;\n  background-blend-mode: multiply;\n  box-shadow: inset 0 1px 6px rgb(255 255 255 / 82%), 0 3px 9px rgb(25 113 85 / 9%);\n  pointer-events: none;\n}\n.ds-dock a:focus-visible { outline: 2px solid #005D50; outline-offset: -3px; }\n.ds-dock a:active { background: #CDE7DC; }\n@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {\n  .ds-dock { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }\n}\n@media (hover: hover) { .ds-dock a:hover:not([aria-current]) { background: #DDEFE9; } }\n@media (prefers-reduced-transparency: reduce) {\n  .ds-dock { background-color: #E9F6F1; -webkit-backdrop-filter: none; backdrop-filter: none; }\n  .ds-dock::before { opacity: 1; }\n}\n@media (prefers-reduced-motion: reduce) { .ds-dock a { transition: none; } }\n@media (forced-colors: active) { .ds-dock a[aria-current] { border-color: Highlight; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Studio Jade Glass V2",
+    "overview": "Un calendrier en jade sur un plateau de métal donne son relief à l’accueil connecté. Les courbes réfractées se prolongent dans le fond minéral, autour des cartes et au pied de la capsule. La partie claire à gauche du calendrier accueille le titre vietnamien sur deux lignes.\n\nLa composition transpose 46 régions mesurées sur les 720 × 1 216 px de la maquette approuvée, sous la barre d’état du téléphone. Ce document décrit la prévisualisation V2 de l’accueil. Les écrans de mission, le profil et le calendrier relèvent de la charte Studio Jade Glass. [Maquette approuvée d’origine](../studio-jade-glass-reference.jpg) · [Régions mesurées](regions.json) · [Charte Studio Jade Glass](../DESIGN.md) · [Contrat de direction](../../../../.impeccable/surfaces/lamthem.md)",
+    "keyCharacteristics": [
+      "Calendrier stable à droite, texte HTML et trait jade à gauche.",
+      "Trois indicateurs du compte, deux actions illustrées et une liste verticale de missions pleine largeur.",
+      "Verre dépoli pour les surfaces de lecture, reflets plus marqués sur le bandeau et la capsule."
+    ],
+    "rules": [],
+    "dos": [
+      "Conserver le titre, les commandes, les montants et les statuts dans le HTML. Utiliser les valeurs du compte et signaler les états en attente, vides et en erreur.",
+      "Comparer un rendu de la prévisualisation à 720 × 1 216 px au cadrage de la maquette sous la barre d’état. Vérifier aussi le téléphone étroit et la tablette, les libellés longs, le focus, les zones de sécurité et les préférences de transparence et de mouvement."
+    ],
+    "donts": [
+      "Réserver les plaques et les objets détourés aux matières et aux illustrations. Les éléments interactifs correspondent aux actions disponibles dans Làm Thêm.",
+      "Appliquer la direction V2 à l’accueil connecté. Garder les commandes de disponibilité et de recrutement raccordées aux parcours du compte."
+    ]
+  }
+}

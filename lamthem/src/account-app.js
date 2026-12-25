@@ -253,11 +253,8 @@ function paintHomeActivity() {
   main.querySelector('[data-home-mission-count]').textContent = homeCount(data.homeMissions?.length);
   const markup = renderUpcoming(data);
   if (panel.innerHTML === markup) return;
-  const scroll = panel.querySelector('[data-home-carousel]')?.scrollLeft ?? 0;
   const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.value : null;
   panel.innerHTML = markup;
-  const carousel = panel.querySelector('[data-home-carousel]');
-  if (carousel) carousel.scrollLeft = scroll;
   if (focused) [...panel.querySelectorAll('[data-value]')].find(card => card.dataset.value === focused)?.focus({ preventScroll: true });
 }
 

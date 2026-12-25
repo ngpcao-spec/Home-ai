@@ -1,0 +1,517 @@
+{
+  "regions": [
+    {
+      "id": "ground",
+      "kind": "plate",
+      "note": "Courbe de verre translucide, lumière minérale et reflets près de l’en-tête.",
+      "pixelBox": {
+        "x": 305,
+        "y": 0,
+        "w": 171,
+        "h": 96
+      },
+      "bleed": true
+    },
+    {
+      "id": "brand",
+      "kind": "control",
+      "note": "Marque et bouton de retour à l’accueil.",
+      "pixelBox": {
+        "x": 43,
+        "y": 24,
+        "w": 265,
+        "h": 57
+      }
+    },
+    {
+      "id": "location",
+      "kind": "control",
+      "note": "Localisation et chevron existants.",
+      "pixelBox": {
+        "x": 474,
+        "y": 35,
+        "w": 127,
+        "h": 36
+      }
+    },
+    {
+      "id": "bell",
+      "kind": "control",
+      "note": "Cloche de notifications en contour sombre.",
+      "pixelBox": {
+        "x": 630,
+        "y": 31,
+        "w": 46,
+        "h": 41
+      }
+    },
+    {
+      "id": "hero",
+      "kind": "plate",
+      "note": "Enceinte en verre épais, calendrier jade en trois dimensions, plateau d’argent, tasse et plante, courbes réfractées.",
+      "pixelBox": {
+        "x": 17,
+        "y": 97,
+        "w": 686,
+        "h": 304
+      },
+      "bleed": true
+    },
+    {
+      "id": "hero-title",
+      "kind": "text",
+      "note": "Deux lignes Việc làm theo puis lịch của bạn.",
+      "pixelBox": {
+        "x": 55,
+        "y": 190,
+        "w": 277,
+        "h": 97
+      }
+    },
+    {
+      "id": "hero-dots",
+      "kind": "chrome",
+      "note": "Repères de pagination illustratifs, sans équivalent fonctionnel dans l’application.",
+      "pixelBox": {
+        "x": 330,
+        "y": 364,
+        "w": 60,
+        "h": 21
+      }
+    },
+    {
+      "id": "panel-frost",
+      "kind": "plate",
+      "note": "Verre dépoli clair, coins très arrondis, reflets blancs et ombre douce.",
+      "pixelBox": {
+        "x": 24,
+        "y": 421,
+        "w": 228,
+        "h": 99
+      }
+    },
+    {
+      "id": "status-1-icon",
+      "kind": "control",
+      "note": "Pictogramme de l’indicateur gauche sur pastille.",
+      "pixelBox": {
+        "x": 46,
+        "y": 441,
+        "w": 60,
+        "h": 58
+      }
+    },
+    {
+      "id": "status-1-copy",
+      "kind": "text",
+      "note": "Compteur et libellé du premier indicateur de la maquette.",
+      "pixelBox": {
+        "x": 114,
+        "y": 441,
+        "w": 129,
+        "h": 54
+      }
+    },
+    {
+      "id": "status-2",
+      "kind": "chrome",
+      "note": "Boîte de l’indicateur central du groupe de trois.",
+      "pixelBox": {
+        "x": 261,
+        "y": 422,
+        "w": 223,
+        "h": 97
+      },
+      "container": true
+    },
+    {
+      "id": "status-2-icon",
+      "kind": "control",
+      "note": "Pictogramme de l’indicateur central.",
+      "pixelBox": {
+        "x": 280,
+        "y": 441,
+        "w": 59,
+        "h": 58
+      }
+    },
+    {
+      "id": "status-2-copy",
+      "kind": "text",
+      "note": "Compteur et libellé du deuxième indicateur de la maquette.",
+      "pixelBox": {
+        "x": 350,
+        "y": 440,
+        "w": 122,
+        "h": 58
+      }
+    },
+    {
+      "id": "status-3",
+      "kind": "chrome",
+      "note": "Boîte du troisième indicateur du groupe.",
+      "pixelBox": {
+        "x": 493,
+        "y": 422,
+        "w": 203,
+        "h": 97
+      },
+      "container": true
+    },
+    {
+      "id": "status-3-icon",
+      "kind": "control",
+      "note": "Pictogramme de l’indicateur droit.",
+      "pixelBox": {
+        "x": 519,
+        "y": 441,
+        "w": 57,
+        "h": 58
+      }
+    },
+    {
+      "id": "status-3-copy",
+      "kind": "text",
+      "note": "Compteur et libellé du troisième indicateur de la maquette.",
+      "pixelBox": {
+        "x": 585,
+        "y": 440,
+        "w": 83,
+        "h": 58
+      }
+    },
+    {
+      "id": "action-jade",
+      "kind": "plate",
+      "note": "Carte de verre jade profond avec bande diagonale réfractée et liseré brillant.",
+      "pixelBox": {
+        "x": 20,
+        "y": 538,
+        "w": 335,
+        "h": 190
+      }
+    },
+    {
+      "id": "work-art",
+      "kind": "plate",
+      "note": "Loupe entière en verre jade, cadrée avec une partie du panneau réfractant qui se poursuit au-delà des bords.",
+      "pixelBox": {
+        "x": 222,
+        "y": 547,
+        "w": 124,
+        "h": 126
+      },
+      "bleed": true
+    },
+    {
+      "id": "work-title",
+      "kind": "text",
+      "note": "Libellé Tìm việc de l’action principale.",
+      "pixelBox": {
+        "x": 55,
+        "y": 598,
+        "w": 134,
+        "h": 39
+      }
+    },
+    {
+      "id": "work-chevron",
+      "kind": "control",
+      "note": "Petit chevron à droite du libellé de l’action.",
+      "pixelBox": {
+        "x": 188,
+        "y": 605,
+        "w": 20,
+        "h": 26
+      }
+    },
+    {
+      "id": "work-copy",
+      "kind": "text",
+      "note": "Description sur deux lignes du parcours travailleur.",
+      "pixelBox": {
+        "x": 57,
+        "y": 645,
+        "w": 208,
+        "h": 47
+      }
+    },
+    {
+      "id": "action-light",
+      "kind": "plate",
+      "note": "Verre clair du parcours de recrutement, avec courbe jade en diagonale et reflets sur la tranche.",
+      "pixelBox": {
+        "x": 362,
+        "y": 538,
+        "w": 337,
+        "h": 190
+      }
+    },
+    {
+      "id": "people-art",
+      "kind": "plate",
+      "note": "Deux bustes arrondis en verre de jade, sujet principal plus grand et second à droite.",
+      "pixelBox": {
+        "x": 559,
+        "y": 557,
+        "w": 127,
+        "h": 118
+      }
+    },
+    {
+      "id": "recruit-title",
+      "kind": "text",
+      "note": "Libellé Tìm người de l’action demandeur.",
+      "pixelBox": {
+        "x": 389,
+        "y": 595,
+        "w": 153,
+        "h": 38
+      }
+    },
+    {
+      "id": "recruit-chevron",
+      "kind": "control",
+      "note": "Chevron de l’action de recrutement.",
+      "pixelBox": {
+        "x": 537,
+        "y": 602,
+        "w": 20,
+        "h": 27
+      }
+    },
+    {
+      "id": "recruit-copy",
+      "kind": "text",
+      "note": "Description sur deux lignes de la recherche de personnel.",
+      "pixelBox": {
+        "x": 391,
+        "y": 642,
+        "w": 181,
+        "h": 48
+      }
+    },
+    {
+      "id": "jobs-title",
+      "kind": "text",
+      "note": "Titre de section Công việc sắp tới.",
+      "pixelBox": {
+        "x": 26,
+        "y": 753,
+        "w": 244,
+        "h": 41
+      }
+    },
+    {
+      "id": "jobs-all",
+      "kind": "control",
+      "note": "Lien Xem tất cả suivi d’un chevron.",
+      "pixelBox": {
+        "x": 565,
+        "y": 754,
+        "w": 132,
+        "h": 34
+      }
+    },
+    {
+      "id": "job-1",
+      "kind": "chrome",
+      "note": "Boîte de la première ligne de mission.",
+      "pixelBox": {
+        "x": 24,
+        "y": 806,
+        "w": 674,
+        "h": 133
+      },
+      "container": true
+    },
+    {
+      "id": "job-1-icon",
+      "kind": "control",
+      "note": "Pictogramme métier dans une tuile jade.",
+      "pixelBox": {
+        "x": 50,
+        "y": 829,
+        "w": 85,
+        "h": 82
+      }
+    },
+    {
+      "id": "job-1-title",
+      "kind": "text",
+      "note": "Titre de la première mission fictive illustrant la ligne.",
+      "pixelBox": {
+        "x": 150,
+        "y": 828,
+        "w": 318,
+        "h": 30
+      }
+    },
+    {
+      "id": "job-1-place",
+      "kind": "text",
+      "note": "Lieu de la première mission avec son pictogramme.",
+      "pixelBox": {
+        "x": 150,
+        "y": 857,
+        "w": 220,
+        "h": 27
+      }
+    },
+    {
+      "id": "job-1-time",
+      "kind": "text",
+      "note": "Horaire de la première mission avec son pictogramme.",
+      "pixelBox": {
+        "x": 150,
+        "y": 886,
+        "w": 296,
+        "h": 28
+      }
+    },
+    {
+      "id": "job-1-status",
+      "kind": "control",
+      "note": "Puce de statut de la première ligne.",
+      "pixelBox": {
+        "x": 557,
+        "y": 851,
+        "w": 121,
+        "h": 40
+      }
+    },
+    {
+      "id": "job-2",
+      "kind": "chrome",
+      "note": "Boîte de la seconde ligne de mission.",
+      "pixelBox": {
+        "x": 24,
+        "y": 946,
+        "w": 674,
+        "h": 134
+      },
+      "container": true
+    },
+    {
+      "id": "job-2-icon",
+      "kind": "control",
+      "note": "Pictogramme métier de la seconde mission.",
+      "pixelBox": {
+        "x": 50,
+        "y": 967,
+        "w": 85,
+        "h": 84
+      }
+    },
+    {
+      "id": "job-2-title",
+      "kind": "text",
+      "note": "Titre de la seconde mission fictive illustrant la ligne.",
+      "pixelBox": {
+        "x": 150,
+        "y": 967,
+        "w": 283,
+        "h": 30
+      }
+    },
+    {
+      "id": "job-2-place",
+      "kind": "text",
+      "note": "Lieu de la seconde ligne avec son pictogramme.",
+      "pixelBox": {
+        "x": 150,
+        "y": 998,
+        "w": 257,
+        "h": 25
+      }
+    },
+    {
+      "id": "job-2-time",
+      "kind": "text",
+      "note": "Horaire de la seconde ligne avec son pictogramme.",
+      "pixelBox": {
+        "x": 150,
+        "y": 1025,
+        "w": 300,
+        "h": 26
+      }
+    },
+    {
+      "id": "job-2-status",
+      "kind": "control",
+      "note": "Puce de statut de la seconde ligne.",
+      "pixelBox": {
+        "x": 557,
+        "y": 990,
+        "w": 122,
+        "h": 41
+      }
+    },
+    {
+      "id": "dock",
+      "kind": "plate",
+      "note": "Capsule horizontale flottante, verre épais, bords lumineux et réfraction en pied.",
+      "pixelBox": {
+        "x": 20,
+        "y": 1063,
+        "w": 680,
+        "h": 130
+      }
+    },
+    {
+      "id": "nav-home",
+      "kind": "control",
+      "note": "Première destination et sa sélection en relief.",
+      "pixelBox": {
+        "x": 47,
+        "y": 1083,
+        "w": 123,
+        "h": 94
+      }
+    },
+    {
+      "id": "nav-demo-work",
+      "kind": "control",
+      "note": "Deuxième destination de la maquette, adaptée aux routes existantes.",
+      "pixelBox": {
+        "x": 200,
+        "y": 1088,
+        "w": 72,
+        "h": 73
+      }
+    },
+    {
+      "id": "nav-demo-post",
+      "kind": "control",
+      "note": "Troisième destination illustrative, remplacée par les routes existantes.",
+      "pixelBox": {
+        "x": 318,
+        "y": 1088,
+        "w": 90,
+        "h": 73
+      }
+    },
+    {
+      "id": "nav-demo-saved",
+      "kind": "control",
+      "note": "Quatrième destination illustrative, regroupée dans la navigation réelle.",
+      "pixelBox": {
+        "x": 461,
+        "y": 1088,
+        "w": 67,
+        "h": 73
+      }
+    },
+    {
+      "id": "nav-profile",
+      "kind": "control",
+      "note": "Destination du profil personnel.",
+      "pixelBox": {
+        "x": 579,
+        "y": 1088,
+        "w": 75,
+        "h": 73
+      }
+    }
+  ]
+}

@@ -154,6 +154,10 @@ function missionCard(invitation, { busy, uncertain, confirmCancel, estimating, e
     + (busy || uncertain ? '' : reviewAction(mission, invitation.id) + resolutionButtons(mission, invitation.id, 'worker')) + '</section>';
 }
 
+export function missionStateLabel(state) {
+  return Object.hasOwn(missionLabels, state) ? missionLabels[state] : '';
+}
+
 export function upcomingMissionAction(upcoming) {
   const target = upcoming.mission?.actions?.find(action => action !== 'cancel' && Object.hasOwn(missionActions, action));
   const waiting = upcoming.presence?.state === 'waiting' && !upcoming.mission?.arrived_at;

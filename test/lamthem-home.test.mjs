@@ -26,7 +26,7 @@ test('L’accueil groupe les prochains créneaux par réservation et conserve le
 test('Les compteurs et les cartes de l’accueil utilisent les données fournies et ouvrent les parcours existants', () => {
   const item = booking('real', '14:00', '19:00', '<strong>Một công việc</strong>');
   const [mission] = collectHomeMissions([item], [{ id: item.id, area: 'Lộc Thọ', address: 'Địa chỉ riêng',
-    pay_type: 'hourly', pay_vnd: 35000 }], now);
+    pay_type: 'hourly', pay_vnd: 35000, mission: { state: 'reconfirmed' } }], now);
   const [withoutTerms] = collectHomeMissions([booking('missing', '18:00', '22:00')], [], now);
   const document = new JSDOM(renderHome({ today: day, pendingInvitations: 3, homeMissions: [mission, withoutTerms] },
     { availabilityStatus: 'ready' })).window.document;
@@ -37,7 +37,9 @@ test('Les compteurs et les cartes de l’accueil utilisent les données fournies
   assert.equal(document.querySelector('.jade-home-actions [data-action=worker-registration] strong').textContent, 'Tìm việc');
   assert.equal(document.querySelector('.jade-home-statuses [data-action=home-invitations] small').textContent, 'Lời mời mới');
   assert.equal(document.querySelector('.jade-home-actions [data-action=focus-recruitment] strong').textContent, 'Tìm người');
-  const [first, second] = document.querySelectorAll('[data-home-carousel] button');
+  const [first, second] = document.querySelectorAll('[data-home-missions] button');
+  assert.equal(first.querySelector('.jade-home-mission-state').textContent, 'Đã xác nhận có mặt');
+  assert.equal(second.querySelector('.jade-home-mission-state').textContent, 'Đã xác nhận công việc');
   assert.equal(first.dataset.value, 'real');
   assert.equal(first.querySelector('strong').textContent, item.title);
   assert.equal(first.querySelector('strong strong'), null);

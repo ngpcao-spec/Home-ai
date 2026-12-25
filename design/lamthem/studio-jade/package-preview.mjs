@@ -5,10 +5,12 @@ import { join, relative, resolve, sep } from 'node:path';
 
 const [destination, revision, ...options] = process.argv.slice(2);
 const local = options.includes('--local');
-const glass = options.includes('--glass');
-const namespace = glass ? 'lamthem.jade.glass.preview.' : 'lamthem.jade.preview.';
-const label = glass ? 'Studio Jade Glass' : 'Studio Jade';
-const publicScope = glass ? '/lamthem-studio-jade-preview/studio-jade-glass/lamthem/' : '/lamthem-studio-jade-preview/lamthem/';
+const glassV2 = options.includes('--glass-v2');
+const glass = glassV2 || options.includes('--glass');
+const namespace = glassV2 ? 'lamthem.jade.glass.v2.preview.' : glass ? 'lamthem.jade.glass.preview.' : 'lamthem.jade.preview.';
+const label = glassV2 ? 'Studio Jade Glass V2' : glass ? 'Studio Jade Glass' : 'Studio Jade';
+const route = glassV2 ? 'studio-jade-glass-v2/' : glass ? 'studio-jade-glass/' : '';
+const publicScope = '/lamthem-studio-jade-preview/' + route + 'lamthem/';
 assert.ok(destination, 'Provide a staging checkout outside the application repository.');
 assert.match(revision, /^[a-f0-9]{40}$/);
 const repo = resolve(import.meta.dirname, '../../..');
@@ -50,12 +52,12 @@ await edit('manifest.webmanifest', value => {
   return JSON.stringify(manifest, null, 2);
 });
 const fixtureControls = '<aside class="jade-fixture-banner" aria-label="Chế độ thử nghiệm">Dữ liệu minh họa <a href="?persona=worker#/home">Người làm</a> <a href="?persona=requester#/home">Người thuê</a></aside>';
+const fixtureTarget = glass && !glassV2 ? '<main class="shell screen"' : '</body>';
 await edit('index.html', value => value
   .replace("connect-src 'self' ws://127.0.0.1:*", "connect-src 'self'")
   .replace(/src="\.\/src\/account-app\.js[^"]+"/, 'src="./preview.mjs?v=' + revision.slice(0, 12) + '"')
   .replace('</head>', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="./preview.css"></head>')
-  .replace(glass ? '<main class="shell screen"' : '</body>',
-    fixtureControls + (glass ? '<main class="shell screen"' : '</body>')));
+  .replace(fixtureTarget, fixtureControls + fixtureTarget));
 await writeFile(join(app, 'preview.css'), [
   '.jade-fixture-banner{position:fixed;z-index:3;inset:auto 0 var(--nav-inset);padding:0 12px;display:flex;align-items:center;justify-content:center;gap:14px;background:#005d50;color:white;font:600 12px var(--jade-font)}',
   '.jade-fixture-banner a{display:inline-flex;align-items:center;min-height:44px;color:white;text-underline-offset:3px}',
@@ -65,9 +67,10 @@ await writeFile(join(app, 'preview.css'), [
     '.jade-fixture-banner a{color:#005D50}.screen{padding-block-end:calc(var(--nav-inset) + 22px)}',
     '@media(min-width:980px){.jade-fixture-banner{position:absolute;inset:calc(15px + env(safe-area-inset-top, 0px)) 0 auto;margin:0 auto}}',
   ].join('\n') : '',
+  glassV2 ? '.jade-fixture-banner{position:static;z-index:auto;inset:auto;margin:0 auto calc(var(--nav-inset) + 18px)}' : '',
 ].join('\n'));
 await writeFile(join(staging, 'index.html'), '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=./lamthem/"><title>Làm Thêm · ' + label + '</title><a href="./lamthem/">Mở bản thử nghiệm ' + label + '</a></html>\n');
 const branch = local ? execFileSync('git', ['branch', '--show-current'], { cwd: repo, encoding: 'utf8' }).trim()
-  : glass ? 'design/lamthem-studio-jade-glass' : 'design/lamthem-studio-jade';
+  : glassV2 ? 'design/lamthem-studio-jade-glass-v2' : glass ? 'design/lamthem-studio-jade-glass' : 'design/lamthem-studio-jade';
 await writeFile(join(staging, 'release.json'), JSON.stringify({ source: 'ngpcao-spec/Home-ai', branch, sha: revision, fixture: true }, null, 2) + '\n');
 await writeFile(join(staging, '.nojekyll'), '');

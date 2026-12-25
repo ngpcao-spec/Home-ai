@@ -7,15 +7,15 @@ related_targets: ["lamthem/admin"]
 
 ## Direction contract
 
-**THESIS** Studio Jade Glass fait du calendrier 3D la pièce centrale de l’accueil. Une seule lumière jade relie les raccourcis et la navigation, avec des zones de lecture stables.
+**THESIS** Les courbes en verre et le calendrier sur métal de la maquette structurent l’accueil Studio Jade Glass V2.
 
-**OWN-WORLD** Mode Operate. Jade foncé pour les actions majeures et la sélection, minéral et blanc teinté pour la profondeur. Le biseau des grandes surfaces et le même rayon sur les fiches lient le système. Be Vietnam Pro porte les textes vietnamiens.
+**OWN-WORLD** Mode Operate, méthode comp-led. Matières mesurées sur la maquette approuvée. Éclairage minéral, verre et jade, titres et commandes en Be Vietnam Pro.
 
-**STORY** En plein jour, le travailleur lit ses horaires et accède à son parcours par Tìm việc. Le demandeur lance le recrutement par Tìm người. La capsule donne accès aux quatre destinations existantes, avec le compteur rouge de Tin nhắn.
+**STORY** Le visiteur retrouve sa disponibilité, ses invitations et ses missions. Tìm việc ouvre le parcours professionnel et Tìm người ouvre le recrutement.
 
-**FIRST VIEWPORT** Logo à gauche et deux contrôles à droite, bandeau 3D avec titre sur la partie claire, trois indicateurs réels, deux actions côte à côte puis les missions. Le retour visuel de la capsule et des sélections reste perceptible avec le mouvement réduit.
+**FIRST VIEWPORT** En-tête léger, grand bandeau 3D, trois indicateurs, deux cartes illustrées, puis une liste verticale de missions. La capsule contient les quatre destinations réelles.
 
-**FORM** seed: none (pinned) « grand bandeau d’accueil arrondi, élégant et semi-transparent » et « navigation basse en capsule translucide ». La maquette oriente le matériau et la composition. Les routes et les données de la version actuelle fixent les contrôles.
+**FORM** seed: none (pinned) « Appliquer sa méthode comp-led » et « cartes horizontales pleine largeur ». Maquette approuvée `design/lamthem/studio-jade/studio-jade-glass-reference.jpg` au commit `f438439`. Comparaison sur 720 × 1216 px sous la barre d’état du téléphone.
 
 **FINISH** “unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance”
 
