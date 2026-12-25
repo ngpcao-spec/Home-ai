@@ -7,15 +7,15 @@ related_targets: ["lamthem/admin"]
 
 ## Direction contract
 
-**THESIS** Studio Jade fait du temps disponible le point d’entrée du recrutement. Le calendrier, les heures et la prochaine action donnent une présentation commune aux trois écrans.
+**THESIS** Studio Jade Glass fait du calendrier 3D la pièce centrale de l’accueil. Une seule lumière jade relie les raccourcis et la navigation, avec des zones de lecture stables.
 
-**OWN-WORLD** Le jade mat des contrôles répond au jade translucide du calendrier et au plateau argenté. Les titres Be Vietnam Pro donnent le rythme sur un fond minéral.
+**OWN-WORLD** Mode Operate. Jade foncé pour les actions majeures et la sélection, minéral et blanc teinté pour la profondeur. Le biseau des grandes surfaces et le même rayon sur les fiches lient le système. Be Vietnam Pro porte les textes vietnamiens.
 
-**STORY** Le travailleur repère ses prochaines heures et ouvre une affectation. Le demandeur peut lancer sa recherche depuis le même accueil.
+**STORY** En plein jour, le travailleur lit ses horaires et accède à son parcours par Tìm việc. Le demandeur lance le recrutement par Tìm người. La capsule donne accès aux quatre destinations existantes, avec le compteur rouge de Tin nhắn.
 
-**FIRST VIEWPORT** En-tête à trois repères et calendrier 3D dans un bandeau court et arrondi. Trois indicateurs du compte précèdent les deux grandes cartes et le carrousel de missions. Les quatre accès se trouvent au bas de l’écran.
+**FIRST VIEWPORT** Logo à gauche et deux contrôles à droite, bandeau 3D avec titre sur la partie claire, trois indicateurs réels, deux actions côte à côte puis les missions. Le retour visuel de la capsule et des sélections reste perceptible avec le mouvement réduit.
 
-**FORM** seed: none (pinned) « Conserver le logo, la charte Studio Jade et le bandeau graphique 3D. » « Ajouter sous le bandeau trois indicateurs dynamiques et cliquables ».
+**FORM** seed: none (pinned) « grand bandeau d’accueil arrondi, élégant et semi-transparent » et « navigation basse en capsule translucide ». La maquette oriente le matériau et la composition. Les routes et les données de la version actuelle fixent les contrôles.
 
 **FINISH** “unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance”
 

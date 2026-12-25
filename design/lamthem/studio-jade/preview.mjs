@@ -1,4 +1,4 @@
-import { shiftDays, todayInVietnam, vietnamInstant } from './src/domain/calendar.js';
+import { shiftDays, timeInVietnam, todayInVietnam, vietnamInstant, weekdayIndex } from './src/domain/calendar.js';
 import { compressChatPhoto } from './src/services/chat-photo.js';
 
 // This module is copied only to the separate Studio Jade preview site.
@@ -14,6 +14,7 @@ const previewApi = new URL('./__studio-jade/', import.meta.url);
 const actualFetch = window.fetch.bind(window);
 const search = new URLSearchParams(location.search);
 const persona = Object.hasOwn(identities, search.get('persona')) ? search.get('persona') : 'worker';
+const showcase = search.has('preview-missions') || location.pathname.includes('/studio-jade-glass/');
 const account = identities[persona];
 const inTwoDays = shiftDays(todayInVietnam(), 2);
 const inThreeDays = shiftDays(inTwoDays, 1);
@@ -28,7 +29,8 @@ const today = () => new Date().toISOString();
 
 function initialState() {
   return {
-    rules: { '4': [{ start: '18:00', end: '22:00' }] },
+    rules: { '4': [{ start: '18:00', end: '22:00' }],
+      ...(showcase ? { [weekdayIndex(todayInVietnam()) + 1]: [{ start: '07:00', end: '12:00' }] } : {}) },
     invited: 'open',
     messages: [
       { id: '1', by: 'requester', text: 'Chào An! Mình gửi ảnh minh họa quầy cà phê để bạn dễ hình dung.', at: today() },
@@ -58,6 +60,18 @@ const invited = () => ({ id: invitationId, activity: 'Hỗ trợ sự kiện', a
   requirements: 'Hỗ trợ sắp xếp trước khi chương trình bắt đầu.',
   ...(state.invited === 'accepted' ? { mission: { state: 'confirmed', actions: [] } } : {}),
 });
+const extraMission = () => ({
+  ...accepted(), id: '00000000-0000-4000-8000-000000000211', activity: 'Hỗ trợ đóng gói đơn hàng', area: 'Vĩnh Hải',
+  slots: [slot(inThreeDays, '08:00', '12:00')], category_code: 'handling', pay_vnd: 40000, individual_vnd: 160000,
+  requirements: 'Sắp xếp và đóng gói hàng theo đơn.', notes: 'Có hướng dẫn khi đến nơi.',
+});
+const acceptedMissions = () => persona === 'requester' || search.has('preview-empty') ? [] : [
+  accepted(), ...(showcase ? [extraMission()] : []), ...(state.invited === 'accepted' ? [invited()] : []),
+];
+const bookings = (from, to) => acceptedMissions().flatMap(mission => mission.slots.map(range => ({
+  id: mission.id, title: mission.activity, day: todayInVietnam(new Date(range.start)),
+  start: timeInVietnam(new Date(range.start)), end: timeInVietnam(new Date(range.end)),
+}))).filter(item => item.day >= from && item.day <= to);
 const ready = () => ({ owner: account.id });
 const chatReads = state.chatReads ??= {};
 const readThrough = () => chatReads[persona] ?? '0';
@@ -168,13 +182,15 @@ const routes = {
     remember();
     return { rules: worker.rules };
   },
-  lamthem_invitation_calendar: () => ({ bookings: persona === 'worker' ? [{ ...firstSlot, invitation: acceptedId, activity }] : [] }),
-  lamthem_mission_upcoming: () => ({ upcoming: persona === 'worker' ? { ...accepted(), next_slot: firstSlot } : null }),
-  lamthem_mission_invitation_detail: ({ p_invitation }) => ({ invitation: p_invitation === invitationId ? invited() : accepted(), server_now: today() }),
+  lamthem_invitation_calendar: ({ p_first, p_last }) => ({ bookings: bookings(p_first, p_last) }),
+  lamthem_mission_upcoming: () => ({ upcoming: acceptedMissions().length ? { ...accepted(), next_slot: firstSlot } : null }),
+  lamthem_mission_invitation_detail: ({ p_invitation }) => ({
+    invitation: acceptedMissions().find(item => item.id === p_invitation) ?? (p_invitation === invitationId ? invited() : accepted()),
+    server_now: today(),
+  }),
   lamthem_mission_inbox: ({ p_accepted }) => ({
-    invitations: persona === 'requester' ? [] : p_accepted
-      ? [accepted(), ...(state.invited === 'accepted' ? [invited()] : [])] : state.invited === 'accepted' ? [] : [invited()],
-    pending: Number(state.invited === 'open'),
+    invitations: p_accepted ? acceptedMissions() : persona === 'worker' && state.invited === 'open' ? [invited()] : [],
+    pending: Number(persona === 'worker' && state.invited === 'open'),
   }),
   lamthem_respond_invitation: ({ p_accept }) => {
     if (state.invited !== 'open') return { status: state.invited };
