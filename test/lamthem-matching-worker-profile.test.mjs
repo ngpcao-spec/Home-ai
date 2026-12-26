@@ -73,3 +73,35 @@ test('profile repository sends job-scoped criteria and rejects an unrelated resp
   data.owner = 'someone else';
   await assert.rejects(repository.profile('employer', 'job', candidate.id, state), /INVALID_MATCH_OWNER/);
 });
+
+test('matching cards and the worker profile use the same portrait key', () => {
+  const marker = 'data-match-photo="' + candidate.id + '"';
+  assert.ok(renderMatching(state).includes(marker));
+  assert.ok(renderMatching({ ...state, profile: { candidate, info, status: 'ready' } }).includes(marker));
+  assert.ok(!renderMatching({ ...state, profile: { candidate, status: 'unavailable' } }).includes(marker));
+});
+
+test('photos returned by the matching relay must belong to the current result', async () => {
+  const form = new FormData();
+  const photo = new Blob(['image'], { type: 'image/jpeg' });
+  const invalid = 'b'.repeat(64);
+  form.set('owner', 'employer');
+  form.set(candidate.id, photo, 'photo.jpg');
+  form.set(invalid, new Blob(['not a photo'], { type: 'text/html' }), 'file.html');
+  form.set('c'.repeat(64), photo, 'photo.jpg');
+  const signal = new AbortController().signal;
+  const calls = [];
+  const repository = createMatchingRepository({ functions: { invoke: async (...args) => {
+    calls.push(args);
+    return { data: form };
+  } } });
+  const list = await repository.photos('employer', 'job', state, [candidate.id, invalid], signal);
+  assert.deepEqual([...list.keys()], [candidate.id]);
+  assert.equal(await list.get(candidate.id).text(), 'image');
+  assert.deepEqual(calls[0], ['lamthem-match-workers', {
+    body: { owner: 'employer', job: 'job', mode: 'manual', radius: '10000', expand: false, photo_ids: [candidate.id, invalid] },
+    signal, timeout: 10000,
+  }]);
+  form.set('owner', 'unrelated');
+  await assert.rejects(repository.photos('employer', 'job', state, [candidate.id], signal), /INVALID_MATCH_PHOTOS/);
+});

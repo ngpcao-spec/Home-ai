@@ -40,7 +40,7 @@ export function renderProfileIdentity(profile, photo = {}, signingOut = false) {
   const busy = photo.busy || signingOut;
   return `<div class="profile-identity" data-profile-identity>
     <button class="profile-photo-pick" type="button" data-action="profile-photo-pick"
-      aria-label="Đổi ảnh đại diện" aria-disabled="${Boolean(busy)}">
+      aria-label="Đổi ảnh đại diện" aria-describedby="profile-photo-visibility" aria-disabled="${Boolean(busy)}">
       <span class="profile-picture">
         ${icon('person')}
         ${avatar ? `<img class="profile-photo account-avatar" src="${escapeHtml(avatar)}" referrerpolicy="no-referrer"
@@ -95,6 +95,7 @@ export function renderAccountProfile(profile, { error, loading, sandbox, signing
       <section class="card profile-card" aria-labelledby="profile-name">
         <div>
           ${renderProfileIdentity(profile, photo, signingOut)}
+          <p class="profile-photo-visibility" id="profile-photo-visibility">Người tuyển có thể xem ảnh khi bạn phù hợp với công việc.</p>
           <p class="profile-photo-message${photo.error ? ' form-error' : ''}" data-profile-photo-message
             role="status" aria-atomic="true">${escapeHtml(photo.message || '')}</p>
         </div>

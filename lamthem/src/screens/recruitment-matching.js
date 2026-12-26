@@ -3,6 +3,7 @@ import { currentPosition } from '../services/live-availability.js';
 import { RADIUS_OPTIONS } from '../services/profile-repository.js';
 import { escapeHtml as html } from '../utils/html.js';
 import { invitationConfirmation, invitationMessages } from './invitations.js';
+import { createMatchingPhotos } from './matching-photos.js';
 import { renderWorkerProfile, workerDistance, workerFavorite, workerName,
   workerPhoto, workerProfileTitle, workerRating } from './matching-worker-profile.js';
 
@@ -106,11 +107,18 @@ export function renderMatching(state) {
 
 export function createRecruitmentMatching({ body, showSheet, repository, invitationRepository, current, back, sent }) {
   let active;
+  const photos = createMatchingPhotos(body, ({ owner, job, ...criteria }, ids, signal) =>
+    repository().photos(owner, job, criteria, ids, signal));
   const valid = () => active && current(active.editor) && body.querySelector('[data-recruitment-view="matching"]');
+  const reset = () => {
+    photos.reset();
+    active = null;
+  };
   const paint = (scroll = 0) => {
     const heading = active.profile ? workerProfileTitle : active.confirmation ? 'Xác nhận gửi lời mời' : title;
     showSheet(heading, renderMatching(active));
     body.scrollTop = scroll;
+    photos.show(active);
   };
   const focusAction = (name, value) => {
     [...body.querySelectorAll('[data-match-action="' + name + '"]:not([disabled])')]
@@ -258,7 +266,7 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
       if (result.status === 'ready') {
         state.confirmation = { ...result, key: crypto.randomUUID() };
       } else if (result.status === 'sent') {
-        active = null;
+        reset();
         sent(state.editor, result.count);
         return;
       } else {
@@ -290,7 +298,7 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
       if (actionName === 'favorite') void changeFavorite(active, button.value);
     } else if (actionName === 'back' && !active.busy) {
       const { editor } = active;
-      active = null;
+      reset();
       back(editor);
     } else if (!active.busy) {
       if (actionName === 'search' || actionName === 'expand') {
@@ -336,5 +344,5 @@ export function createRecruitmentMatching({ body, showSheet, repository, invitat
     }
   });
 
-  return { open, reset: () => { active = null; } };
+  return { open, reset };
 }

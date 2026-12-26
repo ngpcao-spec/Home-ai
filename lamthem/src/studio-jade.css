@@ -2219,6 +2219,12 @@ body:has(#screen[data-screen]:not([data-screen="home"])) .app-header,
   cursor: wait;
 }
 .profile-photo-pick:active:not([aria-disabled="true"]) .profile-photo-caption { background: var(--jade-pale); }
+.profile-photo-visibility {
+  margin-block: 8px 0;
+  color: var(--home-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
 #screen[data-screen="profile"] p.profile-photo-message:not(:empty) {
   margin-block: 8px 0;
   padding: 7px 10px;

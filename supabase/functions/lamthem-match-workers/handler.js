@@ -1,4 +1,5 @@
 import { decideWorkers, searchModes, searchRadii } from './matching.js';
+import { readMatchingPhotos, validPhotoBatch } from './photos.js';
 
 const publicOrigin = 'https://ngpcao-spec.github.io';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -41,15 +42,18 @@ export function createMatchingHandler({ env, fetcher = fetch, log = (_metrics) =
 
     let input;
     try { input = await readInput(request); } catch { return json(400, { error: 'INVALID_INPUT' }); }
+    const photoIds = input?.photo_ids;
     if (!input || !uuid.test(input.owner ?? '') || !uuid.test(input.job ?? '') || !searchRadii.includes(input.radius)
       || !searchModes.includes(input.mode) || typeof input.expand !== 'boolean' || (input.expand && input.mode !== 'favorites')
-      || !Number.isSafeInteger(input.page) || input.page < 1) return json(400, { error: 'INVALID_INPUT' });
+      || (photoIds === undefined ? !Number.isSafeInteger(input.page) || input.page < 1 : !validPhotoBatch(photoIds))) {
+      return json(400, { error: 'INVALID_INPUT' });
+    }
 
     const base = env('SUPABASE_URL')?.replace(/\/$/, '');
     const anon = env('SUPABASE_ANON_KEY');
     const server = env('SUPABASE_SERVICE_ROLE_KEY');
     if (!base || !anon || !server) return json(503, { error: 'MATCH_UNAVAILABLE' });
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(18000)]);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(photoIds ? 8000 : 18000)]);
     const started = performance.now();
     try {
       const auth = await fetcher(base + '/auth/v1/user', { headers: { apikey: anon, Authorization: authorization }, signal });
@@ -62,16 +66,25 @@ export function createMatchingHandler({ env, fetcher = fetch, log = (_metrics) =
       if (actor.id !== input.owner) return json(403, { error: 'AUTH_REQUIRED' });
 
       const sqlStarted = performance.now();
-      const reply = await fetcher(base + '/rest/v1/rpc/lamthem_match_snapshot', {
-        method: 'POST', signal,
-        headers: { apikey: server, Authorization: 'Bearer ' + server, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_actor: actor.id, p_job_id: input.job, p_radius: input.radius, p_mode: input.mode,
-          p_expand_favorites: input.expand }),
+      const rpc = photoIds ? 'lamthem_match_photo_sources' : 'lamthem_match_snapshot';
+      const serverHeaders = { apikey: server, Authorization: 'Bearer ' + server };
+      const criteria = { p_actor: actor.id, p_job_id: input.job, p_radius: input.radius, p_mode: input.mode,
+        p_expand_favorites: input.expand };
+      const reply = await fetcher(base + '/rest/v1/rpc/' + rpc, {
+        method: 'POST', signal, headers: { ...serverHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(photoIds ? { ...criteria, p_candidates: photoIds } : criteria),
       });
       const payload = await reply.json();
       if (!reply.ok) return payload?.code === '42501'
         ? json(404, { error: 'MATCH_NOT_FOUND' })
         : json(503, { error: 'MATCH_UNAVAILABLE' });
+      if (photoIds) {
+        const form = await readMatchingPhotos({ base, fetcher, serverHeaders, signal, owner: actor.id, ids: photoIds, paths: payload });
+        const mediaHeaders = new Headers(headers);
+        mediaHeaders.delete('Content-Type');
+        mediaHeaders.set('X-Content-Type-Options', 'nosniff');
+        return new Response(form, { headers: mediaHeaders });
+      }
       const rpcMs = performance.now() - sqlStarted;
       const status = payload?.status;
       if (['unconfirmed', 'incomplete', 'activity_unavailable', 'instant_day_required', 'started',

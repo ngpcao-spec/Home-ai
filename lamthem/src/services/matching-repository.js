@@ -16,6 +16,21 @@ export function createMatchingRepository(client) {
       if (typeof data.result?.status !== 'string') throw new Error('INVALID_MATCH_RESULT');
       return data.result;
     },
+    async photos(owner, job, { mode, radius, expand }, ids, signal) {
+      const { data, error } = await client.functions.invoke('lamthem-match-workers', {
+        body: { owner, job, mode, radius, expand, photo_ids: ids }, signal, timeout: 10000,
+      });
+      if (error) throw error;
+      if (!(data instanceof FormData) || data.get('owner') !== owner) throw new Error('INVALID_MATCH_PHOTOS');
+      const photos = new Map();
+      for (const id of ids) {
+        const photo = data.get(id);
+        if (photo instanceof Blob && photo.type === 'image/jpeg' && photo.size > 0 && photo.size <= 420 * 1024) {
+          photos.set(id, photo);
+        }
+      }
+      return photos;
+    },
     setJobLocation: (owner, job, revision, position) => rpc('lamthem_set_match_job_location', owner, {
       p_job_id: job, p_revision: revision, ...coordinates(position),
     }),

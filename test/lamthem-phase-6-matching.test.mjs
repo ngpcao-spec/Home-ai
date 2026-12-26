@@ -142,3 +142,54 @@ test('favorites use authenticated, owner-checked RPCs and render escaped control
   assert.doesNotMatch(accountFavorites([favorite]),/<svg>/);
   assert.match(accountFavorites([]),/Chưa có người yêu thích/);
 });
+
+test('matching photos reuse authenticated job eligibility and keep object names out of the response', async () => {
+  const first = 'a'.repeat(64);
+  const second = 'b'.repeat(64);
+  const filePath = other + '/photo.jpg';
+  const queries = [];
+  const handler = createMatchingHandler({
+    env: name => ({
+      SUPABASE_URL: 'https://supabase-local.invalid',
+      SUPABASE_ANON_KEY: 'public-fixture',
+      SUPABASE_SERVICE_ROLE_KEY: 'server-fixture',
+    })[name],
+    fetcher: async (url, init) => {
+      queries.push(url);
+      if (url.endsWith('/auth/v1/user')) return Response.json({ id: owner });
+      if (url.endsWith('/lamthem_match_photo_sources')) {
+        const body = JSON.parse(init.body);
+        assert.equal(body.p_actor, owner);
+        assert.equal(init.headers.Authorization, 'Bearer server-fixture');
+        assert.equal(body.p_radius, '5000');
+        assert.equal(body.p_mode, 'manual');
+        assert.deepEqual(body.p_candidates, [first, second]);
+        if (body.p_job_id !== job) return Response.json({ code: '42501' }, { status: 403 });
+        return Response.json({ [first]: filePath, [second]: 'invalid-photo-path' });
+      }
+      assert.equal(url, 'https://supabase-local.invalid/storage/v1/object/authenticated/lamthem-profile-photos/' + filePath);
+      assert.equal(init.headers.Authorization, 'Bearer server-fixture');
+      assert.equal(init.redirect, 'error');
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { headers: { 'Content-Type': 'image/jpeg' } });
+    },
+  });
+  const photoQuery = { ...query, photo_ids: [first, second] };
+  assert.equal((await call(handler, photoQuery, { Authorization: '' })).status, 401);
+  assert.equal((await call(handler, { ...photoQuery, photo_ids: Array(9).fill(first) })).status, 400);
+  assert.equal(queries.length, 0);
+  assert.equal((await call(handler, { ...photoQuery, owner: other })).status, 403);
+  assert.equal((await call(handler, { ...photoQuery, job: other })).status, 404);
+  assert.equal(queries.some(url => url.includes('/storage/')), false);
+
+  const response = await call(handler, photoQuery);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  const raw = await response.clone().text();
+  assert.doesNotMatch(raw, new RegExp(other + '|server-fixture|invalid-photo-path'));
+  const form = await response.formData();
+  assert.equal(form.get('owner'), owner);
+  assert.deepEqual([...form.keys()].sort(), [first, 'owner']);
+  assert.equal(form.get(first).name, 'photo.jpg');
+  assert.equal(form.get(first).type, 'image/jpeg');
+  assert.deepEqual(new Uint8Array(await form.get(first).arrayBuffer()), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+});

@@ -1,7 +1,8 @@
 import { icon } from '../components/icons.js';
+import { googleAvatar } from '../services/profile-repository.js';
 import { escapeHtml as html } from '../utils/html.js';
 
-const photos = /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/;
+const candidateKey = /^[0-9a-f]{64}$/;
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const activityIcons = { food: 'utensils', hotel: 'briefcase', home: 'home', event: 'people',
   shop: 'bag', handling: 'box', delivery: 'box', education: 'list', media: 'photo', office: 'list' };
@@ -9,9 +10,11 @@ const activityIcons = { food: 'utensils', hotel: 'briefcase', home: 'home', even
 export const workerName = worker => html(worker.name || 'Ứng viên Làm Thêm');
 
 export function workerPhoto(worker, eager = false) {
-  const avatar = photos.test(worker.avatar ?? '') ? '<img src="' + html(worker.avatar)
+  const url = googleAvatar(worker.avatar);
+  const avatar = url ? '<img src="' + html(url)
     + '" alt="" loading="' + (eager ? 'eager' : 'lazy') + '" decoding="async" referrerpolicy="no-referrer">' : '';
-  return '<span class="match-photo">' + icon('person') + avatar + '</span>';
+  const target = !worker.unavailable && candidateKey.test(worker.id ?? '') ? ' data-match-photo="' + html(worker.id) + '"' : '';
+  return '<span class="match-photo"' + target + '>' + icon('person') + avatar + '</span>';
 }
 
 export function workerRating(worker) {
