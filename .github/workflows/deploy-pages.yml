@@ -10,7 +10,7 @@ on:
         type: boolean
         default: true
       publish_lamthem:
-        description: Include the authenticated Làm Thêm application
+        description: Include the compatibility copy published by the lamthem repository
         type: boolean
         default: true
 
@@ -79,10 +79,6 @@ jobs:
             npm run build
           fi
         env:
-          LAMTHEM_AUTH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_lamthem }}
-          LAMTHEM_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          LAMTHEM_PRODUCTION_PROJECT_REF: ${{ vars.LAMTHEM_PRODUCTION_PROJECT_REF }}
-          LAMTHEM_PRODUCTION_PUBLISHABLE_KEY: ${{ vars.LAMTHEM_PRODUCTION_PUBLISHABLE_KEY }}
           AMAZON_LOCATION_API_KEY: ${{ secrets.AMAZON_LOCATION_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -100,6 +96,10 @@ jobs:
           REQUIRE_SUPABASE_CONFIG: 'true'
           PROVIDER_TEST_MODE: 'true'
           PROVIDER_TEST_PROVIDER_ID: '2040840f-10c6-4acf-a800-1640e1520f4b'
+
+      - name: Import the published Làm Thêm compatibility copy
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_lamthem
+        run: node scripts/import-lamthem-pages.mjs
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
