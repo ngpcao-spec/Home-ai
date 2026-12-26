@@ -1,6 +1,6 @@
 import { icon } from '../components/icons.js';
 import { TIME_ZONE, timeInVietnam } from '../domain/calendar.js';
-import { googleAvatar } from '../services/profile-repository.js';
+import { participantAvatar } from '../components/participant-avatar.js';
 import { escapeHtml as html } from '../utils/html.js';
 
 const day = new Intl.DateTimeFormat('vi-VN', { timeZone: TIME_ZONE, dateStyle: 'short' });
@@ -17,10 +17,8 @@ export function chatClosure(thread) {
     : 'Trò chuyện sẽ đóng 48 giờ sau khi ca cuối cùng kết thúc.';
 }
 
-export function chatThread(thread) {
-  const avatar = googleAvatar(thread.avatar);
-  const partner = avatar ? '<img alt="" class="chat-avatar" src="' + html(avatar) + '" referrerpolicy="no-referrer">'
-    : '<span class="chat-avatar chat-avatar-placeholder">' + icon('person') + '</span>';
+export function chatThread(thread, invitation) {
+  const partner = participantAvatar(invitation, { className: 'chat-avatar chat-avatar-placeholder', avatar: thread.avatar });
   const slot = thread.next_slot;
   const time = slot ? dateTime(slot.start) + ' – ' + timeInVietnam(new Date(slot.end)) : '';
   return '<section class="chat-thread" data-chat-thread><div class="chat-context">'

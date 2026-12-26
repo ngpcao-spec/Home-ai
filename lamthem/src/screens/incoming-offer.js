@@ -1,5 +1,6 @@
 import { claimOfferAlert, claimOfferPresentation, pushState } from '../../push-state.js';
 import { icon } from '../components/icons.js';
+import { participantIdentity } from '../components/participant-avatar.js';
 import { timeInVietnam, TIME_ZONE } from '../domain/calendar.js';
 import { recruitmentVnd } from '../domain/recruitment.js';
 import { createOfferSound } from '../services/offer-sound.js';
@@ -24,6 +25,7 @@ function offerContent(invitation) {
     '<h2 id="incoming-offer-title">Bạn có lời mời làm việc mới!</h2>' +
     '<button class="incoming-offer-close" data-offer-action="dismiss" aria-label="Đóng lời mời">' + icon('close') + '</button></header>' +
     '<h3>' + html(invitation.activity) + '</h3>' +
+    (invitation.requester ? '<p class="incoming-offer-person">' + participantIdentity(invitation.id, invitation.requester) + '</p>' : '') +
     '<div class="incoming-offer-location">' + icon('pin') + '<span>' + html(invitation.area || 'Nha Trang') +
     (vicinity ? '<small>' + html(vicinity) + '</small>' : '') + '</span></div>' +
     '<div class="incoming-offer-times">' + icon('calendar') + '<ul>' + times.join('') + '</ul></div>' +

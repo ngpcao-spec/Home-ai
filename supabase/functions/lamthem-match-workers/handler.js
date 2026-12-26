@@ -1,5 +1,5 @@
 import { decideWorkers, searchModes, searchRadii } from './matching.js';
-import { readMatchingPhotos, validPhotoBatch } from './photos.js';
+import { readProfilePhotos, validParticipantPhotoBatch, validPhotoBatch } from './photos.js';
 
 const publicOrigin = 'https://ngpcao-spec.github.io';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -23,6 +23,26 @@ async function readInput(request) {
   return JSON.parse(new TextDecoder().decode(buffer.subarray(0, bytes)));
 }
 
+function validInput(input) {
+  if (!input || !uuid.test(input.owner ?? '')) return false;
+  if (input.participants !== undefined) {
+    return input.photo_ids === undefined && validParticipantPhotoBatch(input.participants);
+  }
+  if (!uuid.test(input.job ?? '') || !searchRadii.includes(input.radius) || !searchModes.includes(input.mode)
+    || typeof input.expand !== 'boolean' || (input.expand && input.mode !== 'favorites')) return false;
+  return input.photo_ids === undefined ? Number.isSafeInteger(input.page) && input.page >= 1 : validPhotoBatch(input.photo_ids);
+}
+
+function lookup(input, actor) {
+  if (input.participants) {
+    return { rpc: 'lamthem_participant_photo_sources', args: { p_actor: actor, p_refs: input.participants } };
+  }
+  const args = { p_actor: actor, p_job_id: input.job, p_radius: input.radius, p_mode: input.mode,
+    p_expand_favorites: input.expand };
+  return input.photo_ids ? { rpc: 'lamthem_match_photo_sources', args: { ...args, p_candidates: input.photo_ids } }
+    : { rpc: 'lamthem_match_snapshot', args };
+}
+
 export function createMatchingHandler({ env, fetcher = fetch, log = (_metrics) => {} }) {
   const origins = new Set([publicOrigin, ...(env('LAMTHEM_MATCH_ORIGINS') ?? '').split(',').map(item => item.trim()).filter(Boolean)]);
   return async request => {
@@ -42,12 +62,8 @@ export function createMatchingHandler({ env, fetcher = fetch, log = (_metrics) =
 
     let input;
     try { input = await readInput(request); } catch { return json(400, { error: 'INVALID_INPUT' }); }
-    const photoIds = input?.photo_ids;
-    if (!input || !uuid.test(input.owner ?? '') || !uuid.test(input.job ?? '') || !searchRadii.includes(input.radius)
-      || !searchModes.includes(input.mode) || typeof input.expand !== 'boolean' || (input.expand && input.mode !== 'favorites')
-      || (photoIds === undefined ? !Number.isSafeInteger(input.page) || input.page < 1 : !validPhotoBatch(photoIds))) {
-      return json(400, { error: 'INVALID_INPUT' });
-    }
+    if (!validInput(input)) return json(400, { error: 'INVALID_INPUT' });
+    const photoIds = input.participants ?? input.photo_ids;
 
     const base = env('SUPABASE_URL')?.replace(/\/$/, '');
     const anon = env('SUPABASE_ANON_KEY');
@@ -66,20 +82,18 @@ export function createMatchingHandler({ env, fetcher = fetch, log = (_metrics) =
       if (actor.id !== input.owner) return json(403, { error: 'AUTH_REQUIRED' });
 
       const sqlStarted = performance.now();
-      const rpc = photoIds ? 'lamthem_match_photo_sources' : 'lamthem_match_snapshot';
+      const { rpc, args } = lookup(input, actor.id);
       const serverHeaders = { apikey: server, Authorization: 'Bearer ' + server };
-      const criteria = { p_actor: actor.id, p_job_id: input.job, p_radius: input.radius, p_mode: input.mode,
-        p_expand_favorites: input.expand };
       const reply = await fetcher(base + '/rest/v1/rpc/' + rpc, {
         method: 'POST', signal, headers: { ...serverHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify(photoIds ? { ...criteria, p_candidates: photoIds } : criteria),
+        body: JSON.stringify(args),
       });
       const payload = await reply.json();
       if (!reply.ok) return payload?.code === '42501'
         ? json(404, { error: 'MATCH_NOT_FOUND' })
         : json(503, { error: 'MATCH_UNAVAILABLE' });
       if (photoIds) {
-        const form = await readMatchingPhotos({ base, fetcher, serverHeaders, signal, owner: actor.id, ids: photoIds, paths: payload });
+        const form = await readProfilePhotos({ base, fetcher, serverHeaders, signal, owner: actor.id, ids: photoIds, paths: payload });
         const mediaHeaders = new Headers(headers);
         mediaHeaders.delete('Content-Type');
         mediaHeaders.set('X-Content-Type-Options', 'nosniff');

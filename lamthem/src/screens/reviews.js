@@ -1,4 +1,5 @@
 import { icon } from '../components/icons.js';
+import { participantAvatar } from '../components/participant-avatar.js';
 import { TIME_ZONE } from '../domain/calendar.js';
 import { escapeHtml as html } from '../utils/html.js';
 
@@ -62,9 +63,8 @@ function ratingSummary(data) {
 
 function details(view, now) {
   const data = view.data;
-  const identity = '<section class="card review-person"><span class="profile-picture" aria-hidden="true">'
-    + icon('person')
-    + '</span><div><h3>' + html(data.counterparty || 'Thành viên Làm Thêm') + '</h3><p>' + html(data.activity) + '</p>'
+  const identity = '<section class="card review-person">' + participantAvatar(data.invitation, { className: 'profile-picture' })
+    + '<div><h3>' + html(data.counterparty || 'Thành viên Làm Thêm') + '</h3><p>' + html(data.activity) + '</p>'
     + (data.is_recipe ? '<p class="review-deadline">Đánh giá thử nghiệm · chỉ hai người tham gia xem được.</p>' : '')
     + '</div></section>';
   if (data.state === 'pending_resolution') {

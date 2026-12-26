@@ -1,4 +1,5 @@
 import { icon } from '../components/icons.js';
+import { participantIdentity } from '../components/participant-avatar.js';
 import { meta, rowButton } from '../components/cards.js';
 import { escapeHtml } from '../utils/html.js';
 import { googleAvatar, RADIUS_OPTIONS } from '../services/profile-repository.js';
@@ -95,7 +96,7 @@ export function renderAccountProfile(profile, { error, loading, sandbox, signing
       <section class="card profile-card" aria-labelledby="profile-name">
         <div>
           ${renderProfileIdentity(profile, photo, signingOut)}
-          <p class="profile-photo-visibility" id="profile-photo-visibility">Người tuyển có thể xem ảnh khi bạn phù hợp với công việc.</p>
+          <p class="profile-photo-visibility" id="profile-photo-visibility">Ảnh đại diện hiển thị với người cùng công việc và người tuyển phù hợp, kể cả trong danh sách yêu thích của họ.</p>
           <p class="profile-photo-message${photo.error ? ' form-error' : ''}" data-profile-photo-message
             role="status" aria-atomic="true">${escapeHtml(photo.message || '')}</p>
         </div>
@@ -149,10 +150,10 @@ export function accountSection(section) {
 export function accountFavorites(items) {
   if (!items.length) return '<p class="account-message">Chưa có người yêu thích.</p>';
   const rows = items.map(item => {
-    const name = escapeHtml(item.name || 'Ứng viên Làm Thêm');
-    return `<li class="card match-favorite-row"><strong>${name}</strong>
+    const name = item.name || 'Ứng viên Làm Thêm';
+    return `<li class="card match-favorite-row"><strong>${participantIdentity(item.id, name, { kind: 'favorite' })}</strong>
       <button class="icon-button match-heart" type="button" data-action="remove-match-favorite"
-        data-value="${escapeHtml(item.id)}" aria-label="Bỏ yêu thích ${name}">${icon('heart')}</button></li>`;
+        data-value="${escapeHtml(item.id)}" aria-label="Bỏ yêu thích ${escapeHtml(name)}">${icon('heart')}</button></li>`;
   }).join('');
   return `<section data-account-favorites><ul class="sheet-form match-favorites-list">${rows}</ul>
     <p class="form-error" role="status"></p></section>`;

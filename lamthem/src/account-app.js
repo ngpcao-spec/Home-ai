@@ -14,6 +14,7 @@ import { createInvitationInbox } from './screens/invitation-inbox.js';
 import { JOB_TABS, renderJobs } from './screens/jobs.js';
 import { liveAvailabilityEnd, liveAvailabilityForm } from './screens/live-availability.js';
 import { renderMessageCenter } from './screens/messages.js';
+import { createParticipantPhotos } from './screens/participant-photos.js';
 import { createReferenceLocationEditor } from './screens/match-reference.js';
 import { createRecruitmentEditor } from './screens/recruitment-editor.js';
 import { renderRecruitmentList } from './screens/recruitment.js';
@@ -88,6 +89,8 @@ let availabilityRequest = 0;
 let recruitment;
 let savedNeeds;
 let matching;
+const participantPhotos = createParticipantPhotos(document.body, (owner, refs, signal) =>
+  matching.participantPhotos(owner, refs, signal));
 let invitations;
 let chatRepository;
 let settlementRepository;
@@ -720,11 +723,13 @@ async function applySession(session, returnedDraft = null) {
   const id = session?.user?.id ?? null;
   const transition = ++sessionTransition;
   if (id !== userId || id === null) {
+    participantPhotos.setAccount(null);
     incomingOffers.account(null);
     await webPush?.account(id).catch(() => {});
   }
   if (sessionTransition !== transition) return;
   if (id === userId) {
+    participantPhotos.setAccount(id);
     if (!signingOut) incomingOffers.account(id);
     renderAccount();
     return;
@@ -770,6 +775,7 @@ async function applySession(session, returnedDraft = null) {
   profileLoad = null;
   toast.textContent = '';
   renderAccount();
+  participantPhotos.setAccount(id);
   if (id && screen === 'calendar') {
     void loadSchedule();
     void loadCalendarBookings();

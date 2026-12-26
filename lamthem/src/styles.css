@@ -1544,3 +1544,36 @@ button.chat-photo { inline-size: min(180px, 50vw); min-block-size: 62px; color: 
 .review-star.is-filled .star-shape { fill: #ffbd24; stroke: #a56700; }
 [data-review-view] .button.primary:disabled { background: #e3efeb; color: #506963; border-color: transparent; }
 .review-star:focus-within { outline: 2px solid var(--accent, #087b61); outline-offset: -4px; border-radius: 8px; }
+
+.participant-avatar {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.participant-avatar .participant-image {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.participant-avatar .participant-image[hidden] { display: none; }
+
+.participant-identity {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.participant-avatar-inline {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green-dark);
+}
+.participant-avatar-inline .icon { inline-size: 15px; block-size: 15px; }
+.incoming-offer-person { margin: 0; color: var(--muted); }

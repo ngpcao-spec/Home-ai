@@ -247,7 +247,7 @@ export function createChat({ sheet, body, show, repository, openMission, updateU
     try {
       const result = await repository().history(view.session.owner, id);
       if (!isCurrent(view)) return;
-      show('Nhắn tin', chatThread(result.thread));
+      show('Nhắn tin', chatThread(result.thread, view.id));
       view.root = body.querySelector('[data-chat-thread]');
       view.scroll = view.root.querySelector('[data-chat-scroll]');
       view.scroll.addEventListener('scroll', () => void markRead(view), { passive: true, signal: view.abort.signal });

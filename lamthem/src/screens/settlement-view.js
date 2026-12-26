@@ -1,3 +1,4 @@
+import { participantAvatar, participantIdentity } from '../components/participant-avatar.js';
 import { TIME_ZONE, timeInVietnam } from '../domain/calendar.js';
 import { recruitmentVnd as vnd } from '../domain/recruitment.js';
 import { escapeHtml as html } from '../utils/html.js';
@@ -65,7 +66,8 @@ function team(view) {
 }
 
 function listRow(payment, isIncome = false) {
-  return '<div class="card payment-list-row"><div><strong>' + html(isIncome ? payment.activity : payment.counterparty || 'Người làm')
+  const title = isIncome ? html(payment.activity) : participantIdentity(payment.invitation, payment.counterparty || 'Người làm');
+  return '<div class="card payment-list-row"><div><strong>' + title
     + '</strong>' + state(payment) + '<span>' + html(vnd(payment.planned_vnd)) + '</span>'
     + (payment.recipe ? '<span class="payment-note">Thử nghiệm</span>' : '') + '</div>'
     + button('detail', 'Chi tiết', { id: payment.invitation }) + '</div>';
@@ -168,8 +170,10 @@ function issueForm(view) {
 
 function detail(view) {
   const data = view.data;
-  return '<section class="card payment-panel payment-detail"><div><h3>' + html(data.counterparty || 'Thành viên Làm Thêm')
-    + '</h3><p>' + html(data.activity) + (data.area ? ' · ' + html(data.area) : '') + '</p></div>' + formattedSlots(data.slots)
+  return '<section class="card payment-panel payment-detail"><div class="participant-identity">'
+    + participantAvatar(data.invitation, { className: 'invitation-avatar' })
+    + '<div><h3>' + html(data.counterparty || 'Thành viên Làm Thêm')
+    + '</h3><p>' + html(data.activity) + (data.area ? ' · ' + html(data.area) : '') + '</p></div></div>' + formattedSlots(data.slots)
     + state(data) + (data.recipe ? recipeNote : '') + '<div class="payment-amount"><span>Tiền công đã thỏa thuận</span><strong>' + html(vnd(data.planned_vnd))
     + '</strong></div>'
     + (data.method ? totals([

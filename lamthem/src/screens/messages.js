@@ -1,4 +1,5 @@
 import { icon } from '../components/icons.js';
+import { participantAvatar } from '../components/participant-avatar.js';
 import { escapeHtml } from '../utils/html.js';
 
 export function renderMessageCenter(threads = [], accepted = {}) {
@@ -10,7 +11,7 @@ export function renderMessageCenter(threads = [], accepted = {}) {
   ];
   const rows = conversations.map(item => `<li>
     <button class="jade-conversation${item.unread ? ' jade-conversation-unread' : ''}" type="button" data-action="chat-open" data-value="${escapeHtml(item.id)}">
-      <span class="jade-thread-icon">${icon('chat')}</span>
+      ${participantAvatar(item.id, { className: 'jade-thread-icon', fallback: 'chat' })}
       <span><strong>${escapeHtml(item.title || 'Công việc')}</strong>
       <small>${item.unread ? 'Tin nhắn mới' : escapeHtml(item.subtitle || 'Cuộc trò chuyện của công việc')}</small></span>
       ${icon('chevronRight')}

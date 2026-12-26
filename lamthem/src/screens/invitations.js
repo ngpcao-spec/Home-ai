@@ -1,4 +1,5 @@
 import { icon } from '../components/icons.js';
+import { participantAvatar, participantIdentity } from '../components/participant-avatar.js';
 import { jadeMissionCover, jadeThumbnail } from '../components/jade-illustrations.js';
 import { TIME_ZONE, timeInVietnam } from '../domain/calendar.js';
 import { notificationLink } from '../domain/notification-links.js';
@@ -207,10 +208,9 @@ export function invitationProgress(progress, job) {
       : progress.confirmed > 0 ? 'Đã có người nhận việc' : 'Đang tuyển người';
   const confirmed = progress.invitations.filter(item => item.state === 'accepted');
   const others = progress.invitations.filter(item => item.state !== 'accepted');
-  const avatar = item => /^https:\/\/lh[3-6]\.googleusercontent\.com\/[^\s]+$/.test(item.avatar ?? '')
-    ? '<img src="' + html(item.avatar) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : icon('person');
-  const rows = items => '<ul class="invitation-people">' + items.map(item => '<li><span class="invitation-avatar">'
-    + avatar(item) + '</span><strong>' + html(item.name || 'Thành viên Làm Thêm') + '</strong>' + badge(item.state)
+  const rows = items => '<ul class="invitation-people">' + items.map(item => '<li>'
+    + participantAvatar(item.id, { className: 'invitation-avatar', avatar: item.avatar })
+    + '<strong>' + html(item.name || 'Thành viên Làm Thêm') + '</strong>' + badge(item.state)
     + (item.presence && !item.mission?.arrived_at ? '<span class="invitation-person-presence" data-alerted="' + Boolean(item.presence.alerted) + '">'
       + html(presenceLabel(item.presence)) + '</span>' : '')
     + (item.mission ? '<div class="mission-person">' + (item.mission.state !== 'reconfirmed'
@@ -242,7 +242,7 @@ export function invitationList(state, accepted) {
   if (state.error && !state.ready) return '<p role="alert">Chưa tải được công việc.</p>' + button('invitation-refresh', 'Thử lại');
   const cards = state.items.map(invitation => '<article class="card invitation-card"><div class="invitation-card-heading">'
     + '<span class="invitation-symbol">' + (jadeThumbnail(invitation.category_code, invitation.activity) || icon('briefcase')) + '</span><div><h2>' + html(invitation.activity) + '</h2>'
-    + '<p>' + html(invitation.requester || 'Thành viên Làm Thêm') + '</p></div>' + badge(invitation.state) + '</div>'
+    + '<p>' + participantIdentity(invitation.id, invitation.requester || 'Thành viên Làm Thêm') + '</p></div>' + badge(invitation.state) + '</div>'
     + '<p>' + html(slotLine(invitation.slots[0])) + (invitation.slots.length > 1 ? ' · ' + invitation.slots.length + ' khung giờ' : '') + '</p>'
     + '<p class="invite-price">' + recruitmentVnd(invitation.individual_vnd) + '</p>'
     + button('invitation-open', accepted ? 'Xem chi tiết' : 'Xem lời mời',
@@ -273,7 +273,7 @@ export function invitationDetail(invitation, options = {}) {
   return '<section class="sheet-form jade-mission" data-invitation-detail="' + html(invitation.id) + '">'
     + jadeMissionCover(invitation.category_code, invitation.activity)
     + '<header class="jade-mission-heading"><h3>' + html(invitation.activity) + '</h3>'
-    + status + '<p>' + html(invitation.requester || 'Thành viên Làm Thêm') + '</p></header>'
+    + status + '<p>' + participantIdentity(invitation.id, invitation.requester || 'Thành viên Làm Thêm') + '</p></header>'
     + '<div class="jade-mission-meta" aria-label="Tóm tắt công việc">'
     + '<span>' + icon('pin') + html(invitation.area || 'Nha Trang') + '</span>'
     + '<strong>' + icon('coins') + html(pay) + '</strong>'
