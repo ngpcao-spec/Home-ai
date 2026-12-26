@@ -114,7 +114,8 @@ export function createAuthGateway(client, apiUrl, address, storageKey = AUTH_STO
 
 export function openLamThemAccount(createClient, config, address) {
   const apiUrl = new URL(config.url, address).href;
-  const storageKey = config.mode === 'sandbox' ? SANDBOX_AUTH_STORAGE_KEY : AUTH_STORAGE_KEY;
+  const storageKey = config.mode === 'sandbox' ? SANDBOX_AUTH_STORAGE_KEY
+    : config.authNamespace ? `${AUTH_STORAGE_KEY}.${config.authNamespace}` : AUTH_STORAGE_KEY;
   const client = createClient(apiUrl, config.key, {
     auth: {
       storageKey,

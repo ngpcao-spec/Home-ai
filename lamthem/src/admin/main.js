@@ -9,7 +9,7 @@ const drawer = document.getElementById('drawer');
 const drawerTitle = document.getElementById('drawer-title');
 const drawerBody = document.getElementById('drawer-body');
 const menu = document.getElementById('menu');
-const storageKey = 'lamthem.admin.auth.v1';
+let storageKey = 'lamthem.admin.auth.v1';
 const narrow = matchMedia('(max-width: 860px)');
 const paged = new Set(['users','jobs','incidents','reviews']);
 const dated = new Set(['overview','jobs','incidents','reviews','costs']);
@@ -578,10 +578,11 @@ async function boot() {
   try { config=(await import('../auth-config.js')).default; }
   catch { gate('Môi trường hiện tại chưa kết nối với Làm Thêm.',false); return; }
   const api = new URL(config.url,location.href).href;
+  if (config.authNamespace) storageKey += '.' + config.authNamespace;
   client = globalThis.supabase.createClient(api, config.key, {
     auth:{ storageKey,flowType:'pkce',persistSession:true,detectSessionInUrl:false,autoRefreshToken:true },
   });
-  auth = createAuthGateway(client,api,location.href);
+  auth = createAuthGateway(client,api,location.href,storageKey);
   const returned = readOAuthReturn(location.href);
   if (returned.hasReturn) history.replaceState(null,'',returned.cleanUrl);
   try {

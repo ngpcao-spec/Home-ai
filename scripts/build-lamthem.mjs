@@ -12,12 +12,12 @@ const demoOnly = new Set([
   'src/services/search-preview.js',
 ]);
 
-export function isLamThemPublicKey(key) {
+export function isLamThemPublicKey(key, expectedProject = project) {
   if (/^sb_publishable_[A-Za-z0-9_-]{12,}$/.test(key)) return true;
   if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key)) return false;
   try {
     const claim = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8'));
-    return claim.role === 'anon' && claim.ref === project;
+    return claim.role === 'anon' && claim.ref === expectedProject;
   } catch {
     return false;
   }
@@ -33,6 +33,15 @@ export function lamThemBuildConfig(env) {
   if (modes.length > 1) throw new Error('Select only one Làm Thêm build mode.');
   const mode = modes[0]?.[0];
   if (mode === 'auth') {
+    const isolatedProject = env.LAMTHEM_PRODUCTION_PROJECT_REF?.trim() ?? '';
+    const isolatedKey = env.LAMTHEM_PRODUCTION_PUBLISHABLE_KEY?.trim() ?? '';
+    if (isolatedProject || isolatedKey) {
+      if (!/^[a-z][a-z0-9]{19}$/.test(isolatedProject) || isolatedProject === project
+          || !isLamThemPublicKey(isolatedKey, isolatedProject)) {
+        throw new Error('Làm Thêm requires a dedicated project reference and its public key.');
+      }
+      return { mode, url: `https://${isolatedProject}.supabase.co`, key: isolatedKey, authNamespace: isolatedProject };
+    }
     const key = env.LAMTHEM_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
     if (!isLamThemPublicKey(key)) throw new Error('Làm Thêm requires a valid publishable or project anon key.');
     return { mode, url: productionUrl, key };
